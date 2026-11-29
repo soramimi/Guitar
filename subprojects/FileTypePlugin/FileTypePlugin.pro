@@ -24,7 +24,7 @@ win32:LIBS += -lole32 -loleaut32
 
 # zlib / zstd
 
-LIBS += -lz
+# LIBS += -lz
 LIBS += -lzstd
 
 #

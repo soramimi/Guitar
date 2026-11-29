@@ -99,7 +99,7 @@ use_cudachi {
 # zlib
 
 win32 {
-	LIBS += -lz
+	LIBS += -llibz
 	LIBS += -lzstd
 }
 
