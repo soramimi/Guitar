@@ -33,9 +33,9 @@ $lib_dir = $project_dir + "/lib"
 $release_dir = "#{$project_dir}/_release"
 
 $deploy = ENV["DEPLOY"] || false
-$suffix = ENV["BRANCH_NAME"] || ""
-if $suffix == "master" or $suffix == "main" then
-	$suffix = ""
+$branch = ENV["BRANCH_NAME"] || ""
+if $branch == "master" or $branch == "main" then
+	$branch = ""
 end
 
 		
@@ -65,7 +65,7 @@ else
 	exit 1
 end
 
-$win_installer_name = "Setup-Guitar-#{$version_a}.#{$version_b}.#{$version_c}#{$suffix}-windows-x64"
+$win_installer_name = "Setup-Guitar-#{$version_a}.#{$version_b}.#{$version_c}#{$branch}-windows-x64"
 $win_installer_exe = "#{$win_installer_name}.exe"
 
 # Set environment variables used by the platform-specific build scripts.
@@ -151,7 +151,7 @@ end
 
 def deploy()
 	if $is_win then
-		run "curl -T #{$release_dir}/#{$win_installer_exe} ftp://#{$destination_path}/#{$win_installer_exe}"
+		run "curl -T #{$release_dir}/#{$win_installer_exe} --ftp-create-dirs ftp://#{$ftp_destination_path}/#{$branch}/#{$win_installer_exe}"
 	end
 	if $is_gcc then
 		puts "Linux deployment not implemented yet."
