@@ -62,11 +62,11 @@ else
 end
 
 ver = "#{$version_a}.#{$version_b}.#{$version_c}"
-if $branch == "master" or $branch == "main" then
-	# nop
-else
-	ver = ver + $branch
-end
+#if $branch == "master" or $branch == "main" then
+#	# nop
+#else
+#	ver = ver + $branch
+#end
 $win_installer_name = "Setup-Guitar-#{ver}-windows-x64"
 $win_installer_exe = "#{$win_installer_name}.exe"
 
