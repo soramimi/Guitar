@@ -34,11 +34,7 @@ $release_dir = "#{$project_dir}/_release"
 
 $deploy = ENV["DEPLOY"] || false
 $branch = ENV["BRANCH_NAME"] || ""
-if $branch == "master" or $branch == "main" then
-	$branch = ""
-end
 
-		
 # Deployment configuration.
 load "#{__dir__}/deployconf.rb"
 
@@ -65,7 +61,13 @@ else
 	exit 1
 end
 
-$win_installer_name = "Setup-Guitar-#{$version_a}.#{$version_b}.#{$version_c}#{$branch}-windows-x64"
+ver = "#{$version_a}.#{$version_b}.#{$version_c}"
+if $branch == "master" or $branch == "main" then
+	# nop
+else
+	ver = ver + $branch
+end
+$win_installer_name = "Setup-Guitar-#{ver}-windows-x64"
 $win_installer_exe = "#{$win_installer_name}.exe"
 
 # Set environment variables used by the platform-specific build scripts.
