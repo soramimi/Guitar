@@ -66,7 +66,7 @@ It provides an intuitive graphical interface for everyday Git workflows on Windo
 
 ## Download Nightly Builds
 
-* https://files.soramimi.jp/guitar/nightly/information.html
+* https://files.soramimi.jp/guitar/
 
 ---
 
