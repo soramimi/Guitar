@@ -82,6 +82,12 @@ struct AbstractTextEditorApplication::Private {
 	bool full_wrap_update_needed = true;
 	size_t layout_thread_count = 8; // 全行再折り返しの並列数
 	std::unique_ptr<texteditor::terminal::TerminalScreen> terminal_screen;
+	struct TerminalViewport {
+		int top_row;
+		int left_px;
+		bool at_bottom;
+	};
+	std::optional<TerminalViewport> normal_terminal_viewport;
 
 	bool scroll_enabled = true;
 };
@@ -284,7 +290,9 @@ int AbstractTextEditorApplication::scroll_horz_pos_px() const
 
 void AbstractTextEditorApplication::set_scroll_vert_pos_row(int row)
 {
-	if (!isScrollEnabled()) {
+	if (terminalAlternateScreenActive()) {
+		row = 0;
+	} else if (!isScrollEnabled()) {
 		int rows = cx()->viewport_height_rows;
 		int n = visual_nlines();
 		if (n > rows) {
@@ -302,6 +310,7 @@ void AbstractTextEditorApplication::set_scroll_vert_pos_row(int row)
 
 void AbstractTextEditorApplication::set_scroll_horz_pos_px(int col)
 {
+	if (terminalAlternateScreenActive()) col = 0;
 	if (cx()->scroll_horz_pos_px != col) {
 		cx()->scroll_horz_pos_px = col;
 		need_to_update_scroll_bar();
@@ -625,7 +634,7 @@ void AbstractTextEditorApplication::setScrollEnabled(bool enabled)
 
 bool AbstractTextEditorApplication::isScrollEnabled() const
 {
-	return m->scroll_enabled;
+	return m->scroll_enabled && !terminalAlternateScreenActive();
 }
 
 /**
@@ -1166,6 +1175,7 @@ void AbstractTextEditorApplication::clear()
 {
 	if (isTerminalMode() && m->terminal_screen) {
 		m->terminal_screen->reset();
+		m->normal_terminal_viewport.reset();
 	}
 	setDocument(nullptr);
 }
@@ -2263,6 +2273,7 @@ bool AbstractTextEditorApplication::isOverwriteMode() const
 
 void AbstractTextEditorApplication::setTerminalMode(bool f)
 {
+	if (!f) leaveTerminalAlternateScreen();
 	m->is_terminal_mode = f;
 	if (isTerminalMode()) {
 		setWrappingMode(WrappingMode::NoWrap);
@@ -2286,7 +2297,14 @@ bool AbstractTextEditorApplication::terminalOutputScrolled() const
 
 bool AbstractTextEditorApplication::terminalAlternateScreenActive() const
 {
-	return m->terminal_screen && m->terminal_screen->alternate_screen_active();
+	return isTerminalMode() && m->terminal_screen->alternate_screen_active();
+}
+
+void AbstractTextEditorApplication::leaveTerminalAlternateScreen()
+{
+	if (!terminalAlternateScreenActive()) return;
+	m->terminal_screen->leave_alternate_screen();
+	projectTerminalScreen();
 }
 
 texteditor::RowCol AbstractTextEditorApplication::terminalCursorPosition() const
@@ -2548,6 +2566,17 @@ void AbstractTextEditorApplication::projectTerminalScreen()
 	if (rendered.size() > static_cast<size_t>(std::numeric_limits<row_index_t>::max())) return;
 	for (size_t i = 0; i + 1 < rendered.size(); i++) rendered[i].push_back('\n');
 
+	bool const alternate_screen = terminalAlternateScreenActive();
+	if (alternate_screen && !m->normal_terminal_viewport) {
+		m->normal_terminal_viewport = Private::TerminalViewport {
+			scroll_vert_pos_row(), scroll_horz_pos_px(),
+			scroll_vert_pos_row() >= std::max(0, scrollBottomLimit2())
+		};
+		set_scroll_vert_pos_row(0);
+		set_scroll_horz_pos_px(0);
+		clear_selection();
+	}
+
 	std::vector<Document::Line> *lines = &document()->logical_lines;
 	size_t const common = std::min(lines->size(), rendered.size());
 	for (size_t i = 0; i < common; i++) {
@@ -2567,9 +2596,22 @@ void AbstractTextEditorApplication::projectTerminalScreen()
 		update_visual_line(lrow, false);
 	}
 	invalidate_nlines_cache();
+	if (!alternate_screen && m->normal_terminal_viewport) {
+		Private::TerminalViewport const viewport = *m->normal_terminal_viewport;
+		m->normal_terminal_viewport.reset();
+		int const top_row = viewport.at_bottom ? std::max(0, scrollBottomLimit2())
+			: std::min(viewport.top_row, std::max(0, scrollBottomLimit()));
+		set_scroll_vert_pos_row(top_row);
+		set_scroll_horz_pos_px(viewport.left_px);
+		clear_selection();
+	}
 	setCursorVisible(m->terminal_screen->cursor_visible());
 	Q_ASSERT(cx()->line_index_map.validate());
-	need_to_update_scroll_bar();
+	update_visibility_option_t opt;
+	opt.ensure_current_line_visible = false;
+	opt.auto_scroll = false;
+	opt.emit_event = false;
+	updateVisibility(opt);
 }
 
 void AbstractTextEditorApplication::setTerminalScreenSize(int columns, int rows)
@@ -2596,14 +2638,6 @@ void AbstractTextEditorApplication::appendBulk(std::string_view const &str)
 		std::string const responses = m->terminal_screen->take_pending_responses();
 		if (!responses.empty()) terminalResponseReady(responses);
 		projectTerminalScreen();
-		// PTY output often only rewrites the current row and does not scroll.  In
-		// that case MainWindow will not call moveToBottom(), so explicitly request
-		// a repaint while preserving the user's scroll position and selection.
-		update_visibility_option_t opt;
-		opt.ensure_current_line_visible = false;
-		opt.auto_scroll = false;
-		opt.emit_event = false;
-		updateVisibility(opt);
 		return;
 	}
 	std::vector<std::string_view> lines = split_lines_keep_nl(str.data(), str.size());

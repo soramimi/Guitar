@@ -7,6 +7,7 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QKeyEvent>
+#include <QScrollBar>
 #include <QThread>
 #include <QTimer>
 #include <gtest/gtest.h>
@@ -843,7 +844,8 @@ TEST(TextEditorViewInput, FollowsNormalTerminalScrollbackButNotAlternateScreen)
 	view.setTerminalScreenSize(10, 2);
 
 	auto write_like_main_window = [&view](std::string const &bytes){
-		bool const was_viewing_bottom = view.isViewingBottom();
+		bool const was_viewing_bottom = !view.terminalAlternateScreenActive()
+			&& view.isViewingBottom();
 		view.appendBulk(bytes);
 		if (was_viewing_bottom && view.terminalOutputScrolled()
 			&& !view.terminalAlternateScreenActive()) {
@@ -864,10 +866,63 @@ TEST(TextEditorViewInput, FollowsNormalTerminalScrollbackButNotAlternateScreen)
 	write_like_main_window(lines(2));
 	EXPECT_FALSE(view.isViewingBottom());
 
-	view.moveToBottom();
+	int const history_position = view.scrollTopRow();
 	write_like_main_window("\x1b[?1049h" + lines(2));
 	EXPECT_TRUE(view.terminalAlternateScreenActive());
+	EXPECT_EQ(view.scrollTopRow(), 0);
+	EXPECT_EQ(view.logical_line_count(), 2u);
+	write_like_main_window("\x1b[?1049l" + lines(2));
 	EXPECT_FALSE(view.isViewingBottom());
+	EXPECT_EQ(view.scrollTopRow(), history_position);
+
+	view.moveToBottom();
+	write_like_main_window("\x1b[?1049h" + lines(2));
+	write_like_main_window("\x1b[?1049l" + lines(2));
+	EXPECT_TRUE(view.isViewingBottom());
+}
+
+TEST(TextEditorViewInput, DisablesVisibleScrollBarsAndRestoresNormalTerminalText)
+{
+	InputTestView view;
+	QScrollBar vertical(Qt::Vertical, &view);
+	QScrollBar horizontal(Qt::Horizontal, &view);
+	view.bind_scroll_bar(&vertical, &horizontal);
+	view.setTerminalMode(true);
+	view.setTerminalScreenSize(16, 2);
+	view.appendBulk("history\r\nline\r\nprompt> ");
+	view.show();
+	ASSERT_TRUE(vertical.isEnabled());
+	ASSERT_TRUE(horizontal.isEnabled());
+	ASSERT_TRUE(vertical.isVisible());
+	ASSERT_TRUE(horizontal.isVisible());
+	ASSERT_EQ(view.first_line_text(), "history\n");
+
+	view.appendBulk("\x1b[?1049h\x1b[2Jfull screen");
+	EXPECT_FALSE(vertical.isEnabled());
+	EXPECT_FALSE(horizontal.isEnabled());
+	EXPECT_TRUE(vertical.isVisible());
+	EXPECT_TRUE(horizontal.isVisible());
+	EXPECT_EQ(view.first_line_text(), "full screen\n");
+	view.appendBulk("\x1b[?1049l");
+	EXPECT_TRUE(vertical.isEnabled());
+	EXPECT_TRUE(horizontal.isEnabled());
+	EXPECT_EQ(view.logical_line_count(), 3u);
+	EXPECT_EQ(view.first_line_text(), "history\n");
+
+	view.setScrollEnabled(false);
+	view.appendBulk("\x1b[?1049hfull screen");
+	view.leaveTerminalAlternateScreen();
+	EXPECT_FALSE(view.terminalAlternateScreenActive());
+	EXPECT_FALSE(vertical.isEnabled());
+	EXPECT_FALSE(horizontal.isEnabled());
+	EXPECT_EQ(view.first_line_text(), "history\n");
+
+	view.setScrollEnabled(true);
+	view.appendBulk("\x1b[?1049hfull screen");
+	view.clear();
+	EXPECT_FALSE(view.terminalAlternateScreenActive());
+	EXPECT_TRUE(vertical.isEnabled());
+	EXPECT_TRUE(horizontal.isEnabled());
 }
 
 TEST(TextEditorViewInput, NormalEditorKeysStillEditTheDocument)

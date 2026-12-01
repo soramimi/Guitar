@@ -434,6 +434,7 @@ void TextEditorView::bind_scroll_bar(QScrollBar *vsb, QScrollBar *hsb)
 {
 	m->scroll_bar_v = vsb;
 	m->scroll_bar_h = hsb;
+	updateScrollBarRange();
 }
 
 void TextEditorView::setup_for_log_widget(TextEditorThemePtr const &theme)
@@ -464,6 +465,7 @@ void TextEditorView::update_cursor_rect(bool auto_scroll)
 void TextEditorView::updateScrollBarRange()
 {
 	bool fixedwidth = (wrappingMode() != TextEditorView::WrappingMode::NoWrap);
+	bool const scroll_enabled = isScrollEnabled();
 	
 	QScrollBar *vsb = m->scroll_bar_v;
 	QScrollBar *hsb = m->scroll_bar_h;
@@ -476,7 +478,8 @@ void TextEditorView::updateScrollBarRange()
 	
 	if (vsb) {
 		vsb->blockSignals(true);
-		if (isScrollEnabled()) {
+		vsb->setEnabled(scroll_enabled);
+		if (scroll_enabled) {
 			vsb->setRange(0, std::max<row_index_t>(0, visual_nlines() - cx()->viewport_height_rows / 2));
 			vsb->setPageStep(editor_viewport_height());
 			vsb->setValue(scroll_vert_pos_row());
@@ -488,7 +491,8 @@ void TextEditorView::updateScrollBarRange()
 
 	if (hsb) {
 		hsb->blockSignals(true);
-		if (isScrollEnabled()) {
+		hsb->setEnabled(scroll_enabled);
+		if (scroll_enabled) {
 			if (fixedwidth) {
 				Disable(hsb);
 			} else {
@@ -498,10 +502,10 @@ void TextEditorView::updateScrollBarRange()
 				hsb->setPageStep(w / 10);
 				hsb->setValue(scroll_horz_pos_px());
 			}
-			hsb->setVisible(!fixedwidth);
 		} else {
 			Disable(hsb);
 		}
+		hsb->setVisible(!fixedwidth);
 		hsb->blockSignals(false);
 	}
 
@@ -1282,6 +1286,7 @@ void TextEditorView::inputMethodEvent(QInputMethodEvent *e)
 
 void TextEditorView::reflectScrollBar()
 {
+	if (!isScrollEnabled()) return;
 	int v = m->scroll_bar_v ? m->scroll_bar_v->value() : -1;
 	int h = m->scroll_bar_h ? m->scroll_bar_h->value() : -1;
 	move(-1, -1, v, h, false);
@@ -1399,12 +1404,6 @@ void TextEditorView::contextMenuEvent(QContextMenuEvent *event)
 void TextEditorView::setScrollEnabled(bool enabled)
 {
 	AbstractTextEditorApplication::setScrollEnabled(enabled);
-	if (m->scroll_bar_v) {
-		m->scroll_bar_v->setEnabled(enabled);
-	}
-	if (m->scroll_bar_h) {
-		m->scroll_bar_h->setEnabled(enabled);
-	}
 	updateScrollBarRange();
 }
 

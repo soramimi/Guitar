@@ -207,10 +207,16 @@ TEST(TerminalScreen, RecordsActiveScreenScrollAndAlternateScreenMode)
 	screen.feed("\x1b[?1049hA\r\nB\r\n");
 	EXPECT_TRUE(screen.last_feed_scrolled());
 	EXPECT_TRUE(screen.alternate_screen_active());
+	EXPECT_EQ(screen.scrollback_count(), 0u);
+	EXPECT_EQ(screen.rendered_lines(), (std::vector<std::string>{"B", ""}));
+	EXPECT_EQ(screen.cursor_document_row(), 1u);
 
 	screen.feed("\x1b[?1049l");
 	EXPECT_FALSE(screen.last_feed_scrolled());
 	EXPECT_FALSE(screen.alternate_screen_active());
+	EXPECT_EQ(screen.scrollback_count(), 1u);
+	EXPECT_EQ(screen.rendered_lines(), (std::vector<std::string>{"a", "b", ""}));
+	EXPECT_EQ(screen.cursor_document_row(), 2u);
 }
 
 TEST(TerminalScreen, RestoresTextStyleAfterLeavingAlternateScreen)
@@ -222,16 +228,53 @@ TEST(TerminalScreen, RestoresTextStyleAfterLeavingAlternateScreen)
 	EXPECT_TRUE(screen.current_style().foreground_specified);
 	EXPECT_EQ(screen.current_style().foreground, 0x008000u);
 	EXPECT_FALSE(screen.current_style().background_specified);
-	EXPECT_TRUE(screen.cell(0, 2).style.foreground_specified);
-	EXPECT_EQ(screen.cell(0, 2).style.foreground, 0x008000u);
-	EXPECT_FALSE(screen.cell(0, 2).style.background_specified);
+	EXPECT_EQ(active_text(screen, 0), U"MN");
+	EXPECT_TRUE(screen.cell(0, 1).style.foreground_specified);
+	EXPECT_EQ(screen.cell(0, 1).style.foreground, 0x008000u);
+	EXPECT_FALSE(screen.cell(0, 1).style.background_specified);
 
 	TerminalScreen default_style_screen(10, 2);
 	default_style_screen.feed("\x1b[?1049h\x1b[35;46mA\x1b[?1049lN");
 	EXPECT_FALSE(default_style_screen.current_style().foreground_specified);
 	EXPECT_FALSE(default_style_screen.current_style().background_specified);
-	EXPECT_FALSE(default_style_screen.cell(0, 1).style.foreground_specified);
-	EXPECT_FALSE(default_style_screen.cell(0, 1).style.background_specified);
+	EXPECT_EQ(active_text(default_style_screen, 0), U"N");
+	EXPECT_FALSE(default_style_screen.cell(0, 0).style.foreground_specified);
+	EXPECT_FALSE(default_style_screen.cell(0, 0).style.background_specified);
+}
+
+TEST(TerminalScreen, KeepsNormalCellsAndCursorWhileResizingTheAlternateScreen)
+{
+	TerminalScreen screen(8, 3);
+	screen.feed("history\r\n\xe7\x95\x8c" "e\xcc\x81\r\nlast\r\n");
+	screen.feed("\x1b[3;8H\x1b[s\x1b[?10");
+	EXPECT_FALSE(screen.alternate_screen_active());
+	screen.feed("49h\x1b[3J\x1b[2Jx");
+	ASSERT_TRUE(screen.alternate_screen_active());
+	EXPECT_EQ(screen.rendered_lines(), (std::vector<std::string>{"x", "", ""}));
+	screen.resize(7, 2);
+	screen.feed("\x1b[?1049l\x1b[6n");
+
+	EXPECT_EQ(screen.rendered_lines(), (std::vector<std::string>{
+		"history", "\xe7\x95\x8c" "e\xcc\x81", "last"}));
+	EXPECT_TRUE(screen.cell(0, 1).continuation);
+	EXPECT_EQ(screen.cell(0, 2).combining, U"\u0301");
+	EXPECT_EQ(screen.take_pending_responses(), "\x1b[2;7R");
+	screen.feed("\x1b[H\x1b[u\x1b[6n");
+	EXPECT_EQ(screen.take_pending_responses(), "\x1b[2;7R");
+}
+
+TEST(TerminalScreen, RetainsMode47ContentsAndClearsModes1047And1049)
+{
+	TerminalScreen screen(10, 2);
+	screen.feed("normal\x1b[?47hA\x1b[?47l\x1b[?47h");
+	EXPECT_EQ(active_text(screen, 0), U"A");
+	screen.feed("\x1b[?1047l\x1b[?1047h");
+	EXPECT_EQ(active_text(screen, 0), U"");
+	screen.feed("B\x1b[?1047l\x1b[?47hC\x1b[?47l\x1b[?1049h");
+	EXPECT_EQ(active_text(screen, 0), U"");
+	screen.feed("\x1b[?1049l");
+	EXPECT_EQ(active_text(screen, 0), U"normal");
+	EXPECT_EQ(screen.cursor_column(), 6u);
 }
 
 TEST(TerminalScreen, ScrollsAtBottomAndResizesWithoutReflow)

@@ -76,6 +76,7 @@ public:
 	void reset();
 	void resize(size_t columns, size_t rows);
 	void feed(std::string_view bytes);
+	void leave_alternate_screen();
 
 	size_t columns() const;
 	size_t row_count() const;
@@ -86,8 +87,6 @@ public:
 	size_t cursor_text_column() const;
 	bool cursor_visible() const;
 	bool auto_wrap() const;
-	// This is a mode marker only until P3 implements separate buffers.  It lets
-	// the view avoid treating full-screen applications as scrolling logs.
 	bool alternate_screen_active() const;
 	// True only when the most recent feed() scrolled the active screen upward.
 	bool last_feed_scrolled() const;
@@ -103,27 +102,33 @@ private:
 	friend class TerminalParser;
 	using Row = std::vector<TerminalCell>;
 
+	struct ScreenBuffer {
+		std::vector<Row> lines;
+		size_t cursor_row = 0;
+		size_t cursor_column = 0;
+		size_t saved_cursor_row = 0;
+		size_t saved_cursor_column = 0;
+		bool pending_wrap = false;
+		bool scrolled = false;
+	};
+
 	size_t columns_ = 80;
 	size_t rows_ = 25;
-	std::vector<Row> active_rows_;
+	ScreenBuffer active_;
+	ScreenBuffer inactive_;
 	std::vector<Row> scrollback_;
-	size_t cursor_row_ = 0;
-	size_t cursor_column_ = 0;
-	size_t saved_cursor_row_ = 0;
-	size_t saved_cursor_column_ = 0;
 	TerminalStyle style_;
 	TerminalStyle style_before_alternate_screen_;
-	bool alternate_screen_style_saved_ = false;
 	bool cursor_visible_ = true;
 	bool auto_wrap_ = true;
-	bool pending_wrap_ = false;
 	bool alternate_screen_active_ = false;
-	bool last_feed_scrolled_ = false;
 	std::string pending_responses_;
 	TerminalParser parser_;
 
 	Row blank_row() const;
 	void normalize_row(Row *row) const;
+	void resize_buffer(ScreenBuffer &buffer);
+	void enter_alternate_screen(bool clear);
 	void clear_cell(size_t row, size_t column);
 	void put_codepoint(char32_t codepoint);
 	void line_feed();

@@ -1077,6 +1077,7 @@ public:
 	bool isTerminalMode() const;
 	bool terminalOutputScrolled() const;
 	bool terminalAlternateScreenActive() const;
+	void leaveTerminalAlternateScreen();
 	void moveToTop();
 	void moveToBottom();
 	void set_line_margin(int n);

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace texteditor::terminal {
 
@@ -266,7 +267,7 @@ TerminalScreen::TerminalScreen(size_t columns, size_t rows)
 	: columns_(std::max<size_t>(1, columns))
 	, rows_(std::max<size_t>(1, rows))
 {
-	active_rows_.assign(rows_, blank_row());
+	active_.lines.assign(rows_, blank_row());
 }
 
 int TerminalScreen::cell_width(char32_t codepoint)
@@ -286,20 +287,15 @@ TerminalScreen::Row TerminalScreen::blank_row() const
 
 void TerminalScreen::reset()
 {
-	active_rows_.assign(rows_, blank_row());
+	active_ = {};
+	active_.lines.assign(rows_, blank_row());
+	inactive_ = {};
 	scrollback_.clear();
-	cursor_row_ = 0;
-	cursor_column_ = 0;
-	saved_cursor_row_ = 0;
-	saved_cursor_column_ = 0;
 	style_ = {};
 	style_before_alternate_screen_ = {};
-	alternate_screen_style_saved_ = false;
 	cursor_visible_ = true;
 	auto_wrap_ = true;
-	pending_wrap_ = false;
 	alternate_screen_active_ = false;
-	last_feed_scrolled_ = false;
 	pending_responses_.clear();
 	parser_.reset();
 }
@@ -327,39 +323,66 @@ void TerminalScreen::resize(size_t columns, size_t rows)
 	rows = std::max<size_t>(1, rows);
 	if (columns == columns_ && rows == rows_) return;
 	columns_ = columns;
-	for (Row &row : active_rows_) {
-		row.resize(columns_);
-		normalize_row(&row);
-	}
+	rows_ = rows;
+	resize_buffer(active_);
+	if (!inactive_.lines.empty()) resize_buffer(inactive_);
 	for (Row &row : scrollback_) {
 		row.resize(columns_);
 		normalize_row(&row);
 	}
-	rows_ = rows;
-	active_rows_.resize(rows_, blank_row());
-	cursor_row_ = std::min(cursor_row_, rows_ - 1);
-	cursor_column_ = std::min(cursor_column_, columns_ - 1);
-	saved_cursor_row_ = std::min(saved_cursor_row_, rows_ - 1);
-	saved_cursor_column_ = std::min(saved_cursor_column_, columns_ - 1);
-	pending_wrap_ = false;
+}
+
+void TerminalScreen::resize_buffer(ScreenBuffer &buffer)
+{
+	for (Row &row : buffer.lines) {
+		row.resize(columns_);
+		normalize_row(&row);
+	}
+	buffer.lines.resize(rows_, blank_row());
+	buffer.cursor_row = std::min(buffer.cursor_row, rows_ - 1);
+	buffer.cursor_column = std::min(buffer.cursor_column, columns_ - 1);
+	buffer.saved_cursor_row = std::min(buffer.saved_cursor_row, rows_ - 1);
+	buffer.saved_cursor_column = std::min(buffer.saved_cursor_column, columns_ - 1);
+	buffer.pending_wrap = false;
+}
+
+void TerminalScreen::enter_alternate_screen(bool clear)
+{
+	if (alternate_screen_active_) return;
+	if (clear || inactive_.lines.empty()) {
+		inactive_ = {};
+		inactive_.lines.assign(rows_, blank_row());
+	}
+	style_before_alternate_screen_ = style_;
+	std::swap(active_, inactive_);
+	alternate_screen_active_ = true;
+}
+
+void TerminalScreen::leave_alternate_screen()
+{
+	if (!alternate_screen_active_) return;
+	std::swap(active_, inactive_);
+	style_ = style_before_alternate_screen_;
+	alternate_screen_active_ = false;
 }
 
 void TerminalScreen::feed(std::string_view bytes)
 {
-	last_feed_scrolled_ = false;
+	active_.scrolled = false;
+	inactive_.scrolled = false;
 	parser_.feed(this, bytes);
 }
 
 size_t TerminalScreen::columns() const { return columns_; }
 size_t TerminalScreen::row_count() const { return rows_; }
-size_t TerminalScreen::scrollback_count() const { return scrollback_.size(); }
-size_t TerminalScreen::cursor_row() const { return cursor_row_; }
-size_t TerminalScreen::cursor_column() const { return cursor_column_; }
-size_t TerminalScreen::cursor_document_row() const { return scrollback_.size() + cursor_row_; }
+size_t TerminalScreen::scrollback_count() const { return alternate_screen_active_ ? 0 : scrollback_.size(); }
+size_t TerminalScreen::cursor_row() const { return active_.cursor_row; }
+size_t TerminalScreen::cursor_column() const { return active_.cursor_column; }
+size_t TerminalScreen::cursor_document_row() const { return scrollback_count() + active_.cursor_row; }
 bool TerminalScreen::cursor_visible() const { return cursor_visible_; }
 bool TerminalScreen::auto_wrap() const { return auto_wrap_; }
 bool TerminalScreen::alternate_screen_active() const { return alternate_screen_active_; }
-bool TerminalScreen::last_feed_scrolled() const { return last_feed_scrolled_; }
+bool TerminalScreen::last_feed_scrolled() const { return active_.scrolled; }
 TerminalStyle const &TerminalScreen::current_style() const { return style_; }
 
 std::string TerminalScreen::take_pending_responses()
@@ -371,14 +394,14 @@ std::string TerminalScreen::take_pending_responses()
 
 TerminalCell const &TerminalScreen::cell(size_t row, size_t column) const
 {
-	return active_rows_.at(row).at(column);
+	return active_.lines.at(row).at(column);
 }
 
 size_t TerminalScreen::cursor_text_column() const
 {
-	Row const &row = active_rows_[cursor_row_];
+	Row const &row = active_.lines[active_.cursor_row];
 	size_t result = 0;
-	for (size_t column = 0; column < cursor_column_ && column < row.size(); column++) {
+	for (size_t column = 0; column < active_.cursor_column && column < row.size(); column++) {
 		TerminalCell const &cell = row[column];
 		if (!cell.continuation) result += 1 + cell.combining.size();
 	}
@@ -388,7 +411,7 @@ size_t TerminalScreen::cursor_text_column() const
 void TerminalScreen::clear_cell(size_t row, size_t column)
 {
 	if (row >= rows_ || column >= columns_) return;
-	Row &line = active_rows_[row];
+	Row &line = active_.lines[row];
 	if (line[column].continuation && column > 0) {
 		line[column - 1] = {};
 		line[column] = {};
@@ -404,9 +427,9 @@ void TerminalScreen::put_codepoint(char32_t codepoint)
 {
 	int const width = cell_width(codepoint);
 	if (width == 0) {
-		size_t row = cursor_row_;
-		size_t column = cursor_column_;
-		if (!pending_wrap_) {
+		size_t row = active_.cursor_row;
+		size_t column = active_.cursor_column;
+		if (!active_.pending_wrap) {
 			if (column == 0) {
 				if (row == 0) return;
 				row--;
@@ -415,73 +438,75 @@ void TerminalScreen::put_codepoint(char32_t codepoint)
 				column--;
 			}
 		}
-		Row &line = active_rows_[row];
+		Row &line = active_.lines[row];
 		if (line[column].continuation && column > 0) column--;
 		line[column].combining.push_back(codepoint);
 		return;
 	}
-	if (pending_wrap_) {
+	if (active_.pending_wrap) {
 		if (auto_wrap_) {
 			line_feed();
-			cursor_column_ = 0;
+			active_.cursor_column = 0;
 		}
-		pending_wrap_ = false;
+		active_.pending_wrap = false;
 	}
-	if (width == 2 && cursor_column_ + 1 >= columns_) {
+	if (width == 2 && active_.cursor_column + 1 >= columns_) {
 		if (!auto_wrap_ || columns_ < 2) return;
 		line_feed();
-		cursor_column_ = 0;
+		active_.cursor_column = 0;
 	}
 
-	clear_cell(cursor_row_, cursor_column_);
-	TerminalCell &target = active_rows_[cursor_row_][cursor_column_];
+	clear_cell(active_.cursor_row, active_.cursor_column);
+	TerminalCell &target = active_.lines[active_.cursor_row][active_.cursor_column];
 	target.character = codepoint;
 	target.style = style_;
 	target.continuation = false;
 	if (width == 2) {
-		clear_cell(cursor_row_, cursor_column_ + 1);
-		TerminalCell &continuation = active_rows_[cursor_row_][cursor_column_ + 1];
+		clear_cell(active_.cursor_row, active_.cursor_column + 1);
+		TerminalCell &continuation = active_.lines[active_.cursor_row][active_.cursor_column + 1];
 		continuation.style = style_;
 		continuation.continuation = true;
 	}
 
-	if (cursor_column_ + static_cast<size_t>(width) >= columns_) {
-		cursor_column_ = columns_ - 1;
-		pending_wrap_ = auto_wrap_;
+	if (active_.cursor_column + static_cast<size_t>(width) >= columns_) {
+		active_.cursor_column = columns_ - 1;
+		active_.pending_wrap = auto_wrap_;
 	} else {
-		cursor_column_ += static_cast<size_t>(width);
+		active_.cursor_column += static_cast<size_t>(width);
 	}
 }
 
 void TerminalScreen::line_feed()
 {
-	pending_wrap_ = false;
-	if (cursor_row_ + 1 < rows_) {
-		cursor_row_++;
+	active_.pending_wrap = false;
+	if (active_.cursor_row + 1 < rows_) {
+		active_.cursor_row++;
 		return;
 	}
-	scrollback_.push_back(std::move(active_rows_.front()));
-	active_rows_.erase(active_rows_.begin());
-	active_rows_.push_back(blank_row());
-	last_feed_scrolled_ = true;
+	if (!alternate_screen_active_) {
+		scrollback_.push_back(std::move(active_.lines.front()));
+	}
+	active_.lines.erase(active_.lines.begin());
+	active_.lines.push_back(blank_row());
+	active_.scrolled = true;
 }
 
 void TerminalScreen::carriage_return()
 {
-	cursor_column_ = 0;
-	pending_wrap_ = false;
+	active_.cursor_column = 0;
+	active_.pending_wrap = false;
 }
 
 void TerminalScreen::backspace()
 {
-	if (cursor_column_ > 0) cursor_column_--;
-	pending_wrap_ = false;
+	if (active_.cursor_column > 0) active_.cursor_column--;
+	active_.pending_wrap = false;
 }
 
 void TerminalScreen::horizontal_tab()
 {
-	cursor_column_ = std::min(columns_ - 1, ((cursor_column_ / 8) + 1) * 8);
-	pending_wrap_ = false;
+	active_.cursor_column = std::min(columns_ - 1, ((active_.cursor_column / 8) + 1) * 8);
+	active_.pending_wrap = false;
 }
 
 void TerminalScreen::erase_in_display(int mode)
@@ -499,10 +524,10 @@ void TerminalScreen::erase_in_display(int mode)
 
 	switch (mode) {
 	case 0:
-		erase_range(cursor_row_, cursor_column_, rows_ - 1, columns_ - 1);
+		erase_range(active_.cursor_row, active_.cursor_column, rows_ - 1, columns_ - 1);
 		break;
 	case 1:
-		erase_range(0, 0, cursor_row_, cursor_column_);
+		erase_range(0, 0, active_.cursor_row, active_.cursor_column);
 		break;
 	case 2:
 		erase_range(0, 0, rows_ - 1, columns_ - 1);
@@ -510,7 +535,7 @@ void TerminalScreen::erase_in_display(int mode)
 	case 3:
 		// xterm extension: CSI 3 J removes saved history but not the active
 		// screen.  It is useful when a shell's clear-scrollback command is used.
-		scrollback_.clear();
+		if (!alternate_screen_active_) scrollback_.clear();
 		break;
 	default:
 		break;
@@ -522,14 +547,14 @@ void TerminalScreen::erase_in_line(int mode)
 	size_t first = 0;
 	size_t last = columns_ - 1;
 	if (mode == 0) {
-		first = cursor_column_;
+		first = active_.cursor_column;
 	} else if (mode == 1) {
-		last = cursor_column_;
+		last = active_.cursor_column;
 	} else if (mode != 2) {
 		return;
 	}
 	for (size_t column = first; column <= last; column++) {
-		clear_cell(cursor_row_, column);
+		clear_cell(active_.cursor_row, column);
 	}
 }
 
@@ -540,15 +565,15 @@ void TerminalScreen::queue_response(std::string_view response)
 
 void TerminalScreen::save_cursor()
 {
-	saved_cursor_row_ = cursor_row_;
-	saved_cursor_column_ = cursor_column_;
+	active_.saved_cursor_row = active_.cursor_row;
+	active_.saved_cursor_column = active_.cursor_column;
 }
 
 void TerminalScreen::restore_cursor()
 {
-	cursor_row_ = std::min(saved_cursor_row_, rows_ - 1);
-	cursor_column_ = std::min(saved_cursor_column_, columns_ - 1);
-	pending_wrap_ = false;
+	active_.cursor_row = std::min(active_.saved_cursor_row, rows_ - 1);
+	active_.cursor_column = std::min(active_.saved_cursor_column, columns_ - 1);
+	active_.pending_wrap = false;
 }
 
 void TerminalScreen::update_sgr(std::vector<int> const &parameters)
@@ -628,24 +653,21 @@ void TerminalScreen::dispatch_csi(std::string_view parameters, char command)
 	if (private_mode && (command == 'h' || command == 'l')) {
 		bool const enabled = command == 'h';
 		for (int value : values) {
-			if (value == 25) cursor_visible_ = enabled;
-			else if (value == 7) auto_wrap_ = enabled;
-			else if (value == 47 || value == 1047 || value == 1049) {
-				// P3 will give this mode its own cell buffer.  Tracking the request
-				// now is enough to keep full-screen TUIs from forcing log follow. Keep
-				// the normal screen's rendition state separate as well: applications
-				// such as msedit rely on leaving the alternate screen to restore it.
-				if (enabled && !alternate_screen_active_) {
-					style_before_alternate_screen_ = style_;
-					alternate_screen_style_saved_ = true;
-				} else if (!enabled && alternate_screen_active_) {
-					if (alternate_screen_style_saved_) style_ = style_before_alternate_screen_;
-					alternate_screen_style_saved_ = false;
+			if (value == 25) {
+				cursor_visible_ = enabled;
+				active_.pending_wrap = false;
+			} else if (value == 7) {
+				auto_wrap_ = enabled;
+				active_.pending_wrap = false;
+			} else if (value == 47 || value == 1047 || value == 1049) {
+				if (enabled) {
+					enter_alternate_screen(value == 1049);
+				} else if (alternate_screen_active_) {
+					leave_alternate_screen();
+					if (value == 1047) inactive_ = {};
 				}
-				alternate_screen_active_ = enabled;
 			}
 		}
-		pending_wrap_ = false;
 		return;
 	}
 	if (private_mode) return;
@@ -656,9 +678,9 @@ void TerminalScreen::dispatch_csi(std::string_view parameters, char command)
 		} else if (values.front() == 6) {
 			// Cursor Position Report uses one-origin row and column values.
 			std::string response = "\x1b[";
-			response += std::to_string(cursor_row_ + 1);
+			response += std::to_string(active_.cursor_row + 1);
 			response.push_back(';');
-			response += std::to_string(cursor_column_ + 1);
+			response += std::to_string(active_.cursor_column + 1);
 			response.push_back('R');
 			queue_response(response);
 		}
@@ -674,32 +696,32 @@ void TerminalScreen::dispatch_csi(std::string_view parameters, char command)
 	}
 
 	switch (command) {
-	case 'A': cursor_row_ = clamp_row(static_cast<long long>(cursor_row_) - movement_parameter(values)); break;
-	case 'B': cursor_row_ = clamp_row(static_cast<long long>(cursor_row_) + movement_parameter(values)); break;
-	case 'C': cursor_column_ = clamp_column(static_cast<long long>(cursor_column_) + movement_parameter(values)); break;
-	case 'D': cursor_column_ = clamp_column(static_cast<long long>(cursor_column_) - movement_parameter(values)); break;
+	case 'A': active_.cursor_row = clamp_row(static_cast<long long>(active_.cursor_row) - movement_parameter(values)); break;
+	case 'B': active_.cursor_row = clamp_row(static_cast<long long>(active_.cursor_row) + movement_parameter(values)); break;
+	case 'C': active_.cursor_column = clamp_column(static_cast<long long>(active_.cursor_column) + movement_parameter(values)); break;
+	case 'D': active_.cursor_column = clamp_column(static_cast<long long>(active_.cursor_column) - movement_parameter(values)); break;
 	case 'E':
-		cursor_row_ = clamp_row(static_cast<long long>(cursor_row_) + movement_parameter(values));
-		cursor_column_ = 0;
+		active_.cursor_row = clamp_row(static_cast<long long>(active_.cursor_row) + movement_parameter(values));
+		active_.cursor_column = 0;
 		break;
 	case 'F':
-		cursor_row_ = clamp_row(static_cast<long long>(cursor_row_) - movement_parameter(values));
-		cursor_column_ = 0;
+		active_.cursor_row = clamp_row(static_cast<long long>(active_.cursor_row) - movement_parameter(values));
+		active_.cursor_column = 0;
 		break;
-	case 'G': cursor_column_ = clamp_column(static_cast<long long>(movement_parameter(values)) - 1); break;
+	case 'G': active_.cursor_column = clamp_column(static_cast<long long>(movement_parameter(values)) - 1); break;
 	case 'J': erase_in_display(values.empty() ? 0 : values.front()); break;
 	case 'K': erase_in_line(values.empty() ? 0 : values.front()); break;
 	case 'H':
 	case 'f':
-		cursor_row_ = clamp_row(static_cast<long long>(movement_parameter(values, 0)) - 1);
-		cursor_column_ = clamp_column(static_cast<long long>(movement_parameter(values, 1)) - 1);
+		active_.cursor_row = clamp_row(static_cast<long long>(movement_parameter(values, 0)) - 1);
+		active_.cursor_column = clamp_column(static_cast<long long>(movement_parameter(values, 1)) - 1);
 		break;
 	case 's': save_cursor(); break;
 	case 'u': restore_cursor(); break;
 	case 'm': update_sgr(values); break;
 	default: break;
 	}
-	if (command != 'm') pending_wrap_ = false;
+	if (command != 'm') active_.pending_wrap = false;
 }
 
 std::string TerminalScreen::render_row(Row const &row) const
@@ -732,9 +754,11 @@ std::string TerminalScreen::render_row(Row const &row) const
 std::vector<std::string> TerminalScreen::rendered_lines() const
 {
 	std::vector<std::string> result;
-	result.reserve(scrollback_.size() + active_rows_.size());
-	for (Row const &row : scrollback_) result.push_back(render_row(row));
-	for (Row const &row : active_rows_) result.push_back(render_row(row));
+	result.reserve(scrollback_count() + active_.lines.size());
+	if (!alternate_screen_active_) {
+		for (Row const &row : scrollback_) result.push_back(render_row(row));
+	}
+	for (Row const &row : active_.lines) result.push_back(render_row(row));
 	return result;
 }
 

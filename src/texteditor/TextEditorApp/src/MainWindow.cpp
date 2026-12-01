@@ -76,6 +76,7 @@ MainWindow::MainWindow(QWidget *parent)
 		});
 	connect(&m->process_controller, &PtyProcessController::completed, this,
 		[this](int exit_code, QString const &error_message){
+			terminal()->leaveTerminalAlternateScreen();
 			if (exit_code == 0 && error_message.isEmpty()) {
 				statusBar()->showMessage(tr("端末プロセスが終了しました"), 3000);
 				return;
@@ -261,7 +262,8 @@ void MainWindow::on_action_edit_paste_triggered()
 
 void MainWindow::writeToTerminal(const std::string_view &str)
 {
-	bool const was_viewing_bottom = terminal()->isViewingBottom();
+	bool const was_viewing_bottom = !terminal()->terminalAlternateScreenActive()
+		&& terminal()->isViewingBottom();
 	terminal()->appendBulk(str);
 	terminal()->setChanged(false);
 	if (was_viewing_bottom && terminal()->terminalOutputScrolled()
@@ -303,8 +305,6 @@ void MainWindow::on_action_debug_triggered()
 	if (!m->process_controller.start(executable, arguments, terminal_size)) {
 		statusBar()->showMessage(tr("端末プロセスを起動できませんでした: %1").arg(program), 10000);
 	}
-
-	// terminal()->setScrollEnabled(false);
 }
 
 void MainWindow::test()
