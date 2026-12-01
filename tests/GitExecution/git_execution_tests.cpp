@@ -1095,6 +1095,92 @@ TEST_F(GitExecution, TagCompletionDoesNotRefreshAnotherRepository)
     EXPECT_EQ(direct({"tag", "--list", "old-repository-tag"}).trimmed(), "old-repository-tag");
 }
 
+
+TEST_F(GitExecution, GuitarPtyLogBatchesOutputAndFlushesBeforeTheNextRequest)
+{
+    if (runShutdownChild("GitExecution.GuitarPtyLogBatchesOutputAndFlushesBeforeTheNextRequest", 20000)) return;
+    QString const wrapper = root + "/git-wrapper";
+    QByteArray script = R"SH(#!/bin/sh
+for arg do
+    if [ "$arg" = push ]; then
+        if test -e "$GUITAR_TEST_PTY_MARKER"; then
+            printf 'next-request\n'
+        else
+            : > "$GUITAR_TEST_PTY_MARKER"
+            printf 'Receiving objects: 42%% ('
+            sleep .04
+            printf '42/100)\r'
+            awk 'BEGIN { for (i = 0; i < 8192; ++i) print "log 1234567 abcd efgh ijkl mnop qrst uvwx yzab cdef ghij klmn" }'
+            printf 'final-output'
+        fi
+        exit 0
+    fi
+done
+exec "$GUITAR_TEST_REAL_GIT" "$@"
+)SH";
+    write("git-wrapper", script);
+    ASSERT_TRUE(QFile::setPermissions(wrapper, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    qputenv("GUITAR_TEST_REAL_GIT", gitProgram.toUtf8());
+    qputenv("GUITAR_TEST_PTY_MARKER", (root + "/pty-marker").toUtf8());
+    auto unset = qScopeGuard([] {
+        qunsetenv("GUITAR_TEST_REAL_GIT");
+        qunsetenv("GUITAR_TEST_PTY_MARKER");
+    });
+    direct({"remote", "add", "origin", root + "/unused.git"});
+    RefreshTestWindow ui(wrapper, root);
+    auto &window = *ui.window;
+    auto *push = window.findChild<QAction *>("action_push_all_tags");
+    ASSERT_NE(push, nullptr);
+
+    QByteArray output;
+    qsizetype max_batch = 0;
+    int batches = 0;
+    bool reported_progress = false;
+    QElapsedTimer duration;
+    QElapsedTimer gap;
+    qint64 max_gap_us = 0;
+    QTimer heartbeat;
+    heartbeat.setInterval(1);
+    heartbeat.setTimerType(Qt::PreciseTimer);
+    QObject::connect(&heartbeat, &QTimer::timeout, &window, [&] {
+        max_gap_us = std::max(max_gap_us, gap.nsecsElapsed() / 1000);
+        gap.restart();
+    });
+    QObject::connect(&window, &MainWindow::sigWriteLog, &window, [&](LogData const &log, LogChannel channel) {
+        if (channel != LogChannel::PTY) return;
+        output += log.data;
+        max_batch = std::max(max_batch, log.data.size());
+        ++batches;
+    });
+    QObject::connect(&window, &MainWindow::signalShowStatusInfo, &window, [&](StatusInfo const &info) {
+        if (info.message_ && info.message_->text == "Receiving objects" && info.progress_
+                && std::abs(*info.progress_ - 0.42f) < 0.001f) reported_progress = true;
+    });
+    duration.start();
+    gap.start();
+    heartbeat.start();
+    push->trigger();
+    push->trigger();
+    while (!output.endsWith("next-request\r\n") && duration.elapsed() < 10000) {
+        QApplication::processEvents(QEventLoop::AllEvents);
+        QThread::msleep(1);
+    }
+    heartbeat.stop();
+    RecordProperty("pty_bytes", std::to_string(output.size()));
+    RecordProperty("pty_batches", batches);
+    RecordProperty("pty_max_batch_bytes", std::to_string(max_batch));
+    RecordProperty("pty_elapsed_ms", std::to_string(duration.elapsed()));
+    RecordProperty("pty_gui_max_gap_us", std::to_string(max_gap_us));
+    QByteArray const line = "log 1234567 abcd efgh ijkl mnop qrst uvwx yzab cdef ghij klmn\r\n";
+    QByteArray const expected = "Receiving objects: 42% (42/100)\r"
+        + line.repeated(8192) + "final-outputnext-request\r\n";
+    EXPECT_TRUE(output == expected);
+    EXPECT_GT(max_batch, 1024);
+    EXPECT_LE(max_batch, 32 * 1024);
+    EXPECT_LT(batches, 60);
+    EXPECT_TRUE(reported_progress);
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 2 && std::string(argv[1]) == "--echo-argv") {

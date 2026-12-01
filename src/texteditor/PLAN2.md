@@ -7,7 +7,7 @@
 | ☑ | 2 | 端末画面を差分反映 | 1行の追加や書き換えで全履歴を走査せず、差分適用後の画面が全量反映と一致する |
 | ☑ | 3 | スクロールバックに上限を導入 | 古い履歴を削除しても座標と索引が整合し、10万行を出力しても上限到達後のメモリ使用量が頭打ちになる |
 | ☑ | 4 | 出力と画面反映をまとめる | 大量出力中もGUIが応答し、入力エコー・端末返信・最終出力が順序どおり届く |
-| ☐ | 5 | Guitar本体と各PTYバックエンドを検証 | Guitar本体のログ経路を計測し、各バックエンドで動作と性能を記録する |
+| ◐ | 5 | Guitar本体と各PTYバックエンドを検証 | Guitar本体への適用とLinuxでの検証は完了。Windows ConPTY Direct／Workerの実機確認が残る |
 | ☐ | 6 | 追加のスレッド分離を判断 | 差分反映後に解析時間がGUIの処理予算を超えるか計測し、必要な場合に分離する |
 
 この計画は [PLAN.mdのP4](PLAN.md#p4-ターミナル投影の差分更新とスクロールバック制限) の実装順と検証方法を具体化する。
@@ -28,7 +28,7 @@ Linux、Qt 6.12、リリース相当、80列×25行、約60文字のログ。履
 
 - 5,000行時の末尾挿入と索引登録は平均0.39 µs、変更行のレイアウトと索引更新は平均1.68 µs。端末は `NoWrap` で、可視25行のオフスクリーン描画は履歴行数によらず約3 msだった。
 - 履歴5,000行からの1,024行追加は、描画を除く合計で1行ずつなら4.52秒、32行ずつなら147 ms、128行ずつなら41 msだった。
-- `TextEditorApp` のPTYで履歴5,000行から8,192行を受信した場合、受信のみで約23〜27 ms、画面反映込みで約325〜338 msだった。1 ms周期で監視したGUIタイマーの最大間隔は、画面反映込みで約76〜98 msだった。Guitar本体とWindowsは今後計測する。
+- `TextEditorApp` のPTYで履歴5,000行から8,192行を受信した場合、受信のみで約23〜27 ms、画面反映込みで約325〜338 msだった。1 ms周期で監視したGUIタイマーの最大間隔は、画面反映込みで約76〜98 msだった。Guitar本体の結果は優先順位5に記載する。
 
 ## 優先順位1　ベンチマークと比較用テスト
 
@@ -118,9 +118,35 @@ Linuxの `TerminalScreenTest` 25件、`TextEditorCoreTest` 33件、`PtyProcessTe
 
 ## 優先順位5　Guitar本体への適用と受入試験
 
-- Guitar本体はGUIタイマーでPTY出力を1 KiBずつ読み、各チャンクをログへ反映する。差分投影の共通変更に加え、本体側の読取り上限、まとめて反映する単位、`processEvents()` の呼び出し頻度を計測して見直す。進捗表示、プロンプト検出に使う生ログ、完了時の出力排出、`complete(request_id)` によるGit処理の順番を保つ。
-- `TerminalScreenTest`、`TextEditorCoreTest`、`PtyProcessTest` を実行する。GuitarのPTY経路を変更した場合は、アプリをリビルドして対応する `GitExecutionTest` も実行する。
-- LinuxのPOSIX PTYとWindowsのConPTY Direct／Workerで、出力順、入力エコー、リサイズ、最終出力、停止後の再起動を確認する。対応するTUIでは、代替画面のスクロールバー無効化と通常画面・履歴の復元を確認する。大量出力の計測結果とOSごとの検証状況を記録する。
+- Guitar本体の10 msタイマーは、PTY出力を1ターン最大32 KiB、読取り予算4 msで集約する。イベントループへ制御を返し、端末ビューが連続出力の描画をまとめる。端末表示とプロンプト検出には受信バイト列を渡す。進捗はCR／LFで区切り、読取りをまたいで行を組み立てる。
+- プロセス回収と最終出力の排出をイベントループ上で進める。キューが空になってから完了コールバックを実行し、`complete(request_id)` で次のGit要求を解放する。
+- Linux POSIX PTYではGuitarを再ビルドし、`GitExecutionTest` 72件、`TerminalScreenTest` 25件、`TextEditorCoreTest` 35件、`PtyProcessTest` 4件、`LineIndexMap` 23件が通過した。入力エコー、端末返信、リサイズ、停止・再起動、Vim終了時とPTY終了時の通常画面復元を確認した。FileTypePluginとIncrementalSearchPluginはGuitar起動時にロードできた。
+
+### Guitar本体の計測
+
+Linux／Qt 6.12、オフスクリーン。実際のGuitarのウィンドウとPOSIX PTYから、テスト用のGitコマンドで8,192行と分割された進捗を出力した。変更前は `1a0dde74` のログ経路。各条件を3回実行した。
+
+| 条件 | 指標 | 変更前 | 変更後 |
+|---|---|---:|---:|
+| 1要求 | 受信したバイト数 | 516,140 | 516,140 |
+| 1要求 | ログ反映回数 | 506〜507回 | 18〜19回 |
+| 1要求 | 最終出力を受信するまで | 1,402〜1,617 ms | 547〜580 ms |
+| 1要求 | GUIタイマーの最大間隔 | 167〜180 ms | 164〜177 ms |
+| 2要求を連続投入 | 受信したバイト数 | 15,406〜23,598 | 516,154 |
+
+旧経路では先行要求の出力が残ったまま次のGit要求が始まり、ログの一部が欠落した。新経路は3回とも最終出力を含めて受信順どおり保持した。GUIタイマーの計測にはGit操作の開始処理と描画も含まれる。
+
+2要求の計測は、リリースビルドの `_build-git-execution` で次のコマンドを実行すると再現できる。XMLに受信量、反映回数、最大バッチ、経過時間、GUIタイマーの最大間隔を記録する。1要求の比較は、2回目の起動を省き、先行要求の最終出力を待つ計測用ビルドで行った。
+
+```sh
+QT_QPA_PLATFORM=offscreen GUITAR_SHUTDOWN_CHILD=1 timeout 20s ./GitExecutionTest \
+	--gtest_filter=GitExecution.GuitarPtyLogBatchesOutputAndFlushesBeforeTheNextRequest \
+	--gtest_output=xml:/tmp/guitar-pty-log.xml
+```
+
+### Windowsの受入試験
+
+Windows実機でConPTY DirectとWorkerをそれぞれ選び、出力順、入力エコー、リサイズ、最終出力、停止後の再起動を確認する。Workerでは対応する `conpty-worker.exe` を同じ出力先に置く。全画面TUIを実行し、代替画面でのスクロールバー無効化と終了時の通常画面復元も確認する。
 
 関連実装は [Guitar本体のMainWindow.cpp](../MainWindow.cpp)。PTYの変更は [processのAGENTS.md](../process/AGENTS.md) に従う。
 

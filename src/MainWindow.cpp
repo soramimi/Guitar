@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "texteditor/PtyLogProgress.h"
 #include "ui_MainWindow.h"
 #include "AboutDialog.h"
 #include "AddRepositoriesCollectivelyDialog.h"
@@ -64,6 +65,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFontDatabase>
 #include <QMessageBox>
@@ -224,6 +226,8 @@ struct MainWindow::Private {
 
 	std::vector<char> log_history_bytes;
 	std::vector<char> log_history_bytes_pty;
+	texteditor::PtyLogProgress pty_log_progress;
+	bool pty_log_completion_pending = false;
 
 	QAction *action_edit_profile = nullptr;
 	QAction *action_detect_profile = nullptr;
@@ -522,17 +526,27 @@ void MainWindow::startTimers()
 /**
  * @brief PTYプロセスの出力をログに書き込む
  */
-void MainWindow::updatePtyPocessLog(bool processevents)
+bool MainWindow::drainPtyProcessLog()
 {
-	while (1) {
-		char tmp[1024];
-		int len = getPtyProcess()->read_output(tmp, sizeof(tmp));
-		if (len < 1) break;
-		emitWriteLog({ tmp, len }, LogChannel::PTY);
-		if (processevents) {
-			QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+	constexpr int byte_budget = 32 * 1024;
+	constexpr int time_budget_ms = 4;
+	char buffer[8 * 1024];
+	QByteArray batch;
+	QElapsedTimer elapsed;
+	elapsed.start();
+	bool drained = false;
+	while (batch.size() < byte_budget) {
+		int const capacity = std::min<int>(sizeof(buffer), byte_budget - batch.size());
+		int const size = getPtyProcess()->read_output(buffer, capacity);
+		if (size <= 0) {
+			drained = true;
+			break;
 		}
+		batch.append(buffer, size);
+		if (elapsed.elapsed() >= time_budget_ms) break;
 	}
+	if (!batch.isEmpty()) emitWriteLog(batch, LogChannel::PTY);
+	return drained;
 }
 
 /**
@@ -575,7 +589,7 @@ void MainWindow::onInterval10ms()
 		}
 
 		// PTYプロセスの出力をログに書き込む
-		updatePtyPocessLog(true);
+		if (!m->pty_log_completion_pending) drainPtyProcessLog();
 	}
 }
 
@@ -1002,6 +1016,15 @@ void MainWindow::internalWriteLog(LogData const &logdata, LogChannel channel)
 	QByteArray ba = logdata.data;
 
 	appendLogHistory(ba, channel);
+	if (channel == LogChannel::PTY) {
+		std::string_view const bytes(ba.constData(), static_cast<size_t>(ba.size()));
+		if (auto progress = m->pty_log_progress.feed(bytes)) {
+			showProgress(QString::fromStdString(progress->title), progress->fraction);
+		}
+		ui->widget_log->view()->appendTerminalOutput(bytes);
+		setInteractionEnabled(true);
+		return;
+	}
 
 	if (ba.size() > 0) {
 		int i = ba.size() - 1;
@@ -2629,17 +2652,33 @@ void MainWindow::onPtyProcessCompleted(bool ok, PtyProcessCompleted const &data)
 {
 	ASSERT_MAIN_THREAD();
 
-	clearStatusInfo();
-
-	if (ok) {
-		// Reap the completed PTY worker even when the callback skips reopening.
-		getPtyProcess()->wait(5000);
-		if (data.callback) {
-			data.callback(data.status.get(), data.userdata);
-		}
+	if (!ok) {
+		clearStatusInfo();
+		if (data.request_id) m->git_process_thread.complete(*data.request_id);
+		return;
 	}
 
-	// Advance only after the PTY was reaped and its UI callback has finished.
+	// Keep the shared PTY assigned to this request through the final drain.
+	m->pty_log_completion_pending = true;
+	finishPtyProcessLog(data);
+}
+
+void MainWindow::finishPtyProcessLog(PtyProcessCompleted const &data)
+{
+	if (getPtyProcess()->wait(0).running()) {
+		QTimer::singleShot(10, this, [this, data]{ finishPtyProcessLog(data); });
+		return;
+	}
+	if (!drainPtyProcessLog()) {
+		QTimer::singleShot(0, this, [this, data]{ finishPtyProcessLog(data); });
+		return;
+	}
+	m->pty_log_completion_pending = false;
+	m->pty_log_progress.finish();
+	ui->widget_log->view()->leaveTerminalAlternateScreen();
+	ui->widget_log->view()->update();
+	clearStatusInfo();
+	if (data.callback) data.callback(data.status.get(), data.userdata);
 	if (data.request_id) m->git_process_thread.complete(*data.request_id);
 }
 
@@ -2929,9 +2968,10 @@ void MainWindow::commit(bool amend)
 				ok = g.commit(text, sign, pty);
 			}
 			while (pty->wait(1).running()); // wait for the process to finish
+			while (!drainPtyProcessLog()) {}
+			m->pty_log_progress.finish();
 
 			if (ok && pty->get_exit_code() == 0) {
-				updatePtyPocessLog(false);
 				clearStatusInfo();
 				cancelUpdateFileList();
 				clearGitCommandCache();

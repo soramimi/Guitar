@@ -370,7 +370,8 @@ private:
 	void msgNoRepositorySelected();
 	bool isRepositoryOpened() const;
 	void initRepository(QString const &path, QString const &reponame, const GitRemote &remote);
-	void updatePtyPocessLog(bool processevents);
+	bool drainPtyProcessLog();
+	void finishPtyProcessLog(PtyProcessCompleted const &data);
 	void appendLogHistory(const QByteArray &str, LogChannel channel);
 	std::vector<std::string> readLogHistoryLines(LogChannel channel);
 	void clearLogHistory(LogChannel channel);

@@ -1,5 +1,6 @@
 #include "../AbstractTextEditorApplication.h"
 #include "../EscapeSequence.h"
+#include "../PtyLogProgress.h"
 #include "../TerminalScreen.h"
 #include "../TextEditorView.h"
 #include "../TextEditorApp/src/PtyProcessController.h"
@@ -549,6 +550,33 @@ TEST(Layout, SingleAndEightThreadsProduceIdenticalResults)
 	EXPECT_EQ(single.total_logical_rows, lines.size());
 	EXPECT_GT(single.total_visual_rows, single.total_logical_rows);
 	EXPECT_TRUE(single == parallel);
+}
+
+TEST(PtyLogProgress, ParsesTheLatestCompleteRecordAcrossReads)
+{
+	texteditor::PtyLogProgress parser;
+	EXPECT_FALSE(parser.feed(" Receiving objects: 42% ("));
+	auto progress = parser.feed("42/100)\r\nUnpacking: 7% (7/100)\r");
+	ASSERT_TRUE(progress);
+	EXPECT_EQ(progress->title, "Unpacking");
+	EXPECT_FLOAT_EQ(progress->fraction, 0.07f);
+	EXPECT_FALSE(parser.feed("Writing: 100% (1/1)"));
+	progress = parser.finish();
+	ASSERT_TRUE(progress);
+	EXPECT_EQ(progress->title, "Writing");
+	EXPECT_FLOAT_EQ(progress->fraction, 1.0f);
+	EXPECT_FALSE(parser.finish());
+}
+
+TEST(PtyLogProgress, IgnoresInvalidAndOverlongRecords)
+{
+	texteditor::PtyLogProgress parser;
+	EXPECT_FALSE(parser.feed("invalid: 50% (1/0)\rnumber: 5% (18446744073709551616/50)\n"));
+	EXPECT_FALSE(parser.feed(std::string(5000, 'a') + ": 100% (1/1)\r"));
+	auto const progress = parser.feed("recovered: 50% (1/2)\n");
+	ASSERT_TRUE(progress);
+	EXPECT_EQ(progress->title, "recovered");
+	EXPECT_FLOAT_EQ(progress->fraction, 0.5f);
 }
 
 TEST(TerminalLayout, ProjectsCursorMovementAndColorsToDocument)

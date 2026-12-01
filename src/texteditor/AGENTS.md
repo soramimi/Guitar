@@ -169,7 +169,7 @@ Qt非依存の`LineIndexMap`・`WrapAlgorithm`・`PtyProcessTest`・`TerminalScr
 # 期待出力: [  PASSED  ] 7 tests.
 
 (cd TextEditorCoreTest && qmake6 TextEditorCoreTest.pro && make && ./TextEditorCoreTest)
-# 期待出力: [  PASSED  ] 33 tests.
+# 期待出力: [  PASSED  ] 35 tests.
 
 (cd PtyProcessTest && qmake6 PtyProcessTest.pro && make && ./PtyProcessTest)
 # Linuxでneofetchがある場合の期待出力: [  PASSED  ] 4 tests.
@@ -185,6 +185,9 @@ Qt非依存の`LineIndexMap`・`WrapAlgorithm`・`PtyProcessTest`・`TerminalScr
 
 `TextEditorCoreTest.pro` の `CONFIG+=terminal_benchmark` で `TerminalBenchmark` をビルドできる。
 引数、再計測の手順、基準値は [PLAN2.md](PLAN2.md) を参照する。
+
+Guitar本体のPTYログは最大32 KiBずつ反映する。共有PTYの再利用はプロセス回収、最終出力の排出、
+完了コールバックの後に行う。回帰と計測は `GitExecution.GuitarPtyLogBatchesOutputAndFlushesBeforeTheNextRequest` で行う。
 
 ## 既知の未実装・不完全な箇所
 
