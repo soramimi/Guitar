@@ -68,6 +68,7 @@ public:
 	int basisCharWidth() const;
 	QSize terminalSizeInCells() const;
 	bool isViewingBottom() const;
+	void appendTerminalOutput(std::string_view bytes);
 protected:
 	void paintEvent(QPaintEvent *) override;
 	void keyPressEvent(QKeyEvent *event) override;

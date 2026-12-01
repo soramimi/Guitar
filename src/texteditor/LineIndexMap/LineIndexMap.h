@@ -385,6 +385,29 @@ public:
 			return; // Nodeに入ったら必ずLeaf内で解決する(ここには到達しない)
 		}
 	}
+
+	// Remove complete nodes and leaves in ranges, shifting each retained
+	// container at most once. Only one leaf can be partially removed.
+	void erase_prefix(size_t count)
+	{
+		auto node = nodes_.begin();
+		while (node != nodes_.end() && count >= node->num_items) {
+			count -= node->num_items;
+			++node;
+		}
+		if (node != nodes_.end() && count != 0) {
+			auto leaf = node->leaves.begin();
+			while (count >= leaf->items.size()) {
+				count -= leaf->items.size();
+				++leaf;
+			}
+			for (size_t i = 0; i < count; ++i) leaf->sum_values -= leaf->items[i].value();
+			leaf->items.erase(leaf->items.begin(), leaf->items.begin() + count);
+			node->leaves.erase(node->leaves.begin(), leaf);
+			recalc_node(&*node);
+		}
+		nodes_.erase(nodes_.begin(), node);
+	}
 	
 	// (論理行, 論理列) から表示位置を求める。countの順変換。
 	// 行頭の表示行(count)に、論理列が属する折り返し行のオフセット

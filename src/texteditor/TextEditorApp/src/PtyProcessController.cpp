@@ -4,6 +4,7 @@
 
 #include <QElapsedTimer>
 #include <QMetaObject>
+#include <QPointer>
 #include <QTimer>
 
 #include <algorithm>
@@ -13,17 +14,25 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 
 namespace {
 
 constexpr qsizetype maximum_pending_input_bytes = 1024 * 1024;
 constexpr int output_timer_interval_ms = 10;
-constexpr int output_drain_byte_budget = 64 * 1024;
+constexpr int output_drain_byte_budget = 32 * 1024;
 constexpr int output_drain_time_budget_ms = 4;
+constexpr int output_continuation_interval_ms = 0;
 
 struct CallbackGate {
 	std::mutex mutex;
 	PtyProcessController *controller = nullptr;
+};
+
+struct ResizeRequests {
+	std::mutex mutex;
+	QSize pending;
+	bool running = false;
 };
 
 struct InputRequest {
@@ -148,12 +157,15 @@ struct PtyProcessController::Private {
 	std::shared_ptr<AbstractPtyProcess> process;
 	std::shared_ptr<InputDispatcher> input_dispatcher = InputDispatcher::create();
 	std::shared_ptr<CallbackGate> callback_gate = std::make_shared<CallbackGate>();
+	std::shared_ptr<ResizeRequests> resize_requests;
 	QTimer output_timer;
 	QSize terminal_size = QSize(80, 25);
 	PtyProcessBackend backend = PtyProcessBackend::Worker;
 	State state = State::Idle;
 	uint64_t session_id = 0;
 	bool completion_pending = false;
+	bool draining_output = false;
+	bool notifying_exit = false;
 	ProcessResult completion_result;
 };
 
@@ -163,7 +175,8 @@ PtyProcessController::PtyProcessController(QObject *parent)
 {
 	std::lock_guard<std::mutex> lock(m->callback_gate->mutex);
 	m->callback_gate->controller = this;
-	m->output_timer.setInterval(output_timer_interval_ms);
+	m->output_timer.setSingleShot(true);
+	m->output_timer.setTimerType(Qt::PreciseTimer);
 	connect(&m->output_timer, &QTimer::timeout, this, [this](){
 		drainOutput(m->session_id);
 	});
@@ -192,7 +205,7 @@ bool PtyProcessController::start(
 	QStringList const &arguments,
 	QSize terminal_size)
 {
-	if (program.isEmpty() || isRunning()) return false;
+	if (program.isEmpty() || isRunning() || m->notifying_exit) return false;
 
 	m->process.reset();
 	m->completion_pending = false;
@@ -202,6 +215,7 @@ bool PtyProcessController::start(
 	uint64_t const session_id = m->session_id;
 	m->process = new_pty_process(m->backend);
 	if (!m->process) return false;
+	m->resize_requests = std::make_shared<ResizeRequests>();
 
 	m->process->set_capture_output_vector(false);
 	m->terminal_size = QSize(
@@ -236,9 +250,9 @@ bool PtyProcessController::start(
 	environment += "COLORTERM=truecolor";
 
 	m->state = State::Starting;
-	emit stateChanged(m->state, session_id);
-	m->output_timer.start();
 	m->process->start(command, environment, true);
+	m->output_timer.start(output_timer_interval_ms);
+	emit stateChanged(m->state, session_id);
 	return true;
 }
 
@@ -256,14 +270,13 @@ void PtyProcessController::writeInput(QByteArray const &input)
 
 void PtyProcessController::stop()
 {
-	if (!m->process || m->state == State::Stopping) return;
+	if (!m->process || m->state == State::Stopping || m->completion_pending) return;
 	if (m->state != State::Starting && m->state != State::Running) return;
 
 	uint64_t const session_id = m->session_id;
 	auto process = m->process;
 	m->input_dispatcher->discard(session_id);
 	m->state = State::Stopping;
-	emit stateChanged(m->state, session_id);
 
 	auto const gate = m->callback_gate;
 	std::thread([process, gate, session_id](){
@@ -276,9 +289,10 @@ void PtyProcessController::stop()
 				std::lock_guard<std::mutex> lock(gate->mutex);
 				controller = gate->controller;
 			}
-			if (controller) controller->handleCompleted(session_id);
+			if (controller) controller->handleCompleted(session_id, true);
 		}, Qt::QueuedConnection);
 	}).detach();
+	emit stateChanged(m->state, session_id);
 }
 
 bool PtyProcessController::isRunning() const
@@ -308,53 +322,82 @@ void PtyProcessController::resizeTerminal(QSize size)
 	if (!m->process || !isRunning()) return;
 
 	auto process = m->process;
-	int const columns = m->terminal_size.width();
-	int const rows = m->terminal_size.height();
-	std::thread([process, columns, rows](){
-		process->resize_terminal(columns, rows);
+	auto requests = m->resize_requests;
+	{
+		std::lock_guard lock(requests->mutex);
+		requests->pending = m->terminal_size;
+		if (requests->running) return;
+		requests->running = true;
+	}
+	std::thread([process, requests](){
+		for (;;) {
+			QSize pending;
+			{
+				std::lock_guard lock(requests->mutex);
+				pending = std::exchange(requests->pending, QSize());
+				if (!pending.isValid()) {
+					requests->running = false;
+					return;
+				}
+			}
+			process->resize_terminal(pending.width(), pending.height());
+		}
 	}).detach();
 }
 
 void PtyProcessController::drainOutput(uint64_t session_id)
 {
-	if (session_id != m->session_id || !m->process) return;
+	if (session_id != m->session_id || !m->process || m->draining_output) return;
+	m->output_timer.stop();
+	m->draining_output = true;
+	QPointer<PtyProcessController> const alive(this);
 	if (m->state == State::Starting && m->process->is_running()) {
 		m->state = State::Running;
 		emit stateChanged(m->state, session_id);
+		if (!alive) return;
 	}
 
+	// Only an empty read made after reaping proves that the final output
+	// has been delivered. A slot can process the completion event reentrantly.
+	bool const was_reaped = m->completion_pending;
 	QElapsedTimer elapsed;
 	elapsed.start();
 	char buffer[16384];
-	int bytes_drained = 0;
-	bool budget_exhausted = false;
-	while (bytes_drained < output_drain_byte_budget) {
-		int const capacity = std::min<int>(sizeof(buffer), output_drain_byte_budget - bytes_drained);
+	QByteArray output;
+	bool drained = false;
+	while (output.size() < output_drain_byte_budget) {
+		int const capacity = std::min<int>(sizeof(buffer), output_drain_byte_budget - output.size());
 		int const size = m->process->read_output(buffer, capacity);
-		if (size <= 0) break;
-		bytes_drained += size;
-		emit outputReady(QByteArray(buffer, size));
-		if (elapsed.elapsed() >= output_drain_time_budget_ms) {
-			budget_exhausted = true;
+		if (size <= 0) {
+			drained = true;
 			break;
 		}
+		output.append(buffer, size);
+		if (elapsed.elapsed() >= output_drain_time_budget_ms) break;
 	}
-	if (bytes_drained >= output_drain_byte_budget) budget_exhausted = true;
-
-	if (budget_exhausted) {
-		QTimer::singleShot(0, this, [this, session_id](){ drainOutput(session_id); });
+	if (!output.isEmpty()) {
+		emit outputReady(output);
+		if (!alive) return;
+	}
+	m->draining_output = false;
+	if (drained && was_reaped) {
+		finishCompletedSession(session_id);
 		return;
 	}
-	if (m->completion_pending) finishCompletedSession(session_id);
+	m->output_timer.start(drained && !m->completion_pending
+		? output_timer_interval_ms : output_continuation_interval_ms);
 }
 
-void PtyProcessController::handleCompleted(uint64_t session_id)
+void PtyProcessController::handleCompleted(uint64_t session_id, bool stop_finished)
 {
 	if (session_id != m->session_id || !m->process || m->completion_pending) return;
+	// stop() can reap the backend itself. Do not wait on that backend
+	// concurrently when its ordinary completion callback arrives first.
+	if (m->state == State::Stopping && !stop_finished) return;
 	ProcessResult const result = m->process->wait(0);
 	if (result.running()) {
-		QTimer::singleShot(output_timer_interval_ms, this, [this, session_id](){
-			handleCompleted(session_id);
+		QTimer::singleShot(output_timer_interval_ms, this, [this, session_id, stop_finished](){
+			handleCompleted(session_id, stop_finished);
 		});
 		return;
 	}
@@ -371,8 +414,13 @@ void PtyProcessController::finishCompletedSession(uint64_t session_id)
 	m->completion_pending = false;
 	m->output_timer.stop();
 	m->process.reset();
+	m->resize_requests.reset();
 	m->state = State::Exited;
+	m->notifying_exit = true;
+	QPointer<PtyProcessController> const alive(this);
 	emit stateChanged(m->state, session_id);
+	if (!alive) return;
+	m->notifying_exit = false;
 	emit completed(static_cast<int>(result.exit_code()),
 		QString::fromStdString(result.error_message()));
 }

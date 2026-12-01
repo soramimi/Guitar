@@ -12,6 +12,7 @@
 #include <QKeyEvent>
 #include <QMenu>
 #include <QPainter>
+#include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QTimer>
 #include <functional>
@@ -22,6 +23,9 @@ using namespace texteditor;
 constexpr int cursor_animation_cycle = 10;
 
 namespace {
+
+constexpr size_t terminal_repaint_batch_bytes = 16 * 1024;
+constexpr int terminal_repaint_interval_ms = 10;
 
 QByteArray terminal_input_for_key_event(QKeyEvent const *event)
 {
@@ -135,6 +139,8 @@ struct TextEditorView::Private {
 	
 	QTimer update_scroll_bar_timer; // 最大行幅の変化後、横スクロール範囲更新を遅延実行する
 	QTimer resize_timer; // 連続resize完了後に折り返し幅を反映するデバウンスタイマー
+	QTimer terminal_repaint_timer;
+	bool defer_terminal_repaint = false;
 	QSize terminal_size;
 };
 
@@ -189,6 +195,13 @@ TextEditorView::TextEditorView(QWidget *parent)
 
 	m->cursor_animation_counter = cursor_animation_cycle;
 	startTimer(100);
+	m->update_scroll_bar_timer.setSingleShot(true);
+	connect(&m->update_scroll_bar_timer, &QTimer::timeout, this, &TextEditorView::updateScrollBarRange);
+	m->terminal_repaint_timer.setSingleShot(true);
+	m->terminal_repaint_timer.setTimerType(Qt::PreciseTimer);
+	connect(&m->terminal_repaint_timer, &QTimer::timeout, this, [this](){
+		if (!isPaintingSuppressed()) update();
+	});
 	m->resize_timer.setSingleShot(true);
 	connect(&m->resize_timer, &QTimer::timeout, this, [this](){
 		layoutEditor();
@@ -530,7 +543,14 @@ void TextEditorView::updateVisibility(update_visibility_option_t const &arg)
 	}
 
 	m->cursor_animation_counter = cursor_animation_cycle;
-	update();
+	if (m->defer_terminal_repaint) {
+		if (!m->terminal_repaint_timer.isActive()) {
+			m->terminal_repaint_timer.start(terminal_repaint_interval_ms);
+		}
+	} else {
+		m->terminal_repaint_timer.stop();
+		update();
+	}
 	
 	if (arg.emit_event) {
 		emit moved(current_visual_row(), current_visual_col(), scroll_vert_pos_row(), scroll_horz_pos_px());
@@ -551,6 +571,20 @@ bool TextEditorView::isViewingBottom() const
 	row_index_t const bottom_top = std::max<row_index_t>(0,
 		visual_nlines() - editor_viewport_height());
 	return scrollTopRow() >= bottom_top;
+}
+
+void TextEditorView::appendTerminalOutput(std::string_view bytes)
+{
+	bool const was_viewing_bottom = !terminalAlternateScreenActive() && isViewingBottom();
+	// Parsing and replies run now. A deadline from the first large batch
+	// limits paint frequency even when output never pauses.
+	QScopedValueRollback const defer(m->defer_terminal_repaint,
+		bytes.size() >= terminal_repaint_batch_bytes);
+	appendBulk(bytes);
+	setChanged(false);
+	if (was_viewing_bottom && terminalOutputScrolled() && !terminalAlternateScreenActive()) {
+		moveToBottom();
+	}
 }
 
 void TextEditorView::move(int cur_row, int cur_col, int scr_y_px, int scr_x_px, bool auto_scroll)
@@ -695,6 +729,7 @@ void TextEditorView::drawCursor(QPainter *pr)
 
 void TextEditorView::paintEvent(QPaintEvent *)
 {
+	m->terminal_repaint_timer.stop();
 	bool has_focus = hasFocus();
 
 	// まずウィジェット全体を既定色で消去し、その上へ文書内・文書末尾以降・
@@ -1087,10 +1122,7 @@ void TextEditorView::paintEvent(QPaintEvent *)
 		if (m->max_text_width_px != max_text_width_px) {
 			m->max_text_width_px = max_text_width_px;
 			need_to_update_scroll_bar();
-			m->update_scroll_bar_timer.stop();
-			m->update_scroll_bar_timer.singleShot(100, [this](){
-				updateScrollBarRange();
-			});
+			m->update_scroll_bar_timer.start(100);
 		}
 	}
 	

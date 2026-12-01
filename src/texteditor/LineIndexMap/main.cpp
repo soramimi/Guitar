@@ -382,6 +382,35 @@ TEST(LineIndexMap, Clear)
 	EXPECT_TRUE(map.validate());
 }
 
+TEST(LineIndexMap, ErasesPrefixAcrossNodesAndLeaves)
+{
+	LineIndexMap map;
+	for (uint32_t row = 0; row < 70000; ++row) {
+		map.update(row, (row % 3) + 1);
+	}
+	map.erase_prefix(0);
+	EXPECT_EQ(map.total_logical_row_count(), 70000u);
+	map.erase_prefix(65536 + 512);
+	ASSERT_EQ(map.total_logical_row_count(), 3952u);
+	EXPECT_TRUE(map.validate());
+	map.erase_prefix(7);
+	ASSERT_EQ(map.total_logical_row_count(), 3945u);
+	EXPECT_TRUE(map.validate());
+	uint64_t sum = 0;
+	for (uint32_t row = 0; row < 3945; ++row) {
+		auto const value = map.find(row);
+		ASSERT_TRUE(value);
+		EXPECT_EQ(value->value(), ((66055 + row) % 3) + 1);
+		EXPECT_EQ(map.count(row), sum);
+		sum += value->value();
+	}
+	EXPECT_EQ(map.total_visual_row_count(), sum);
+	map.erase_prefix(5000);
+	EXPECT_TRUE(map.validate());
+	EXPECT_EQ(map.total_logical_row_count(), 0u);
+	EXPECT_EQ(map.total_visual_row_count(), 0u);
+}
+
 TEST(LineIndexMap, TotalRowCounts)
 {
 	LineIndexMap map;

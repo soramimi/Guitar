@@ -1074,6 +1074,7 @@ public:
 	bool isInsertMode() const;
 	bool isOverwriteMode() const;
 	void setTerminalMode(bool f);
+	void setTerminalScrollbackLimits(size_t max_lines, size_t max_bytes);
 	bool isTerminalMode() const;
 	bool terminalOutputScrolled() const;
 	bool terminalAlternateScreenActive() const;
@@ -1108,7 +1109,8 @@ private:
 	void wrap_line(Document::Line *ll, bool force, texteditor::Font const *textfont = nullptr);
 	void update_line_index_map(row_index_t lrow, Document::Line *ll);
 	
-	bool _update_line(row_index_t lrow, std::optional<std::vector<char>> text, bool force);
+	bool _update_line(row_index_t lrow, std::optional<std::vector<char>> text, bool force,
+		bool invalidate_count = true);
 protected:
 	bool update_visual_line(row_index_t lrow, bool force);
 	

@@ -4,7 +4,15 @@ TEMPLATE = app
 CONFIG += console c++20
 CONFIG -= app_bundle
 
-LIBS += -lgtest -lpthread
+contains(CONFIG, terminal_benchmark) {
+	TARGET = TerminalBenchmark
+	DEFINES += TERMINAL_BENCHMARK
+	SOURCES += TerminalBenchmark.cpp
+	HEADERS += TerminalBenchmark.h
+} else {
+	LIBS += -lgtest -lpthread
+	SOURCES += main.cpp
+}
 
 INCLUDEPATH += ..
 INCLUDEPATH += ../../
@@ -26,8 +34,7 @@ SOURCES += \
 	../WrapAlgorithm.cpp \
 	../unicode.cpp \
 	../TextEditorApp/src/PtyProcessController.cpp \
-	../TextEditorApp/src/PtyProcessFactory.cpp \
-	main.cpp
+	../TextEditorApp/src/PtyProcessFactory.cpp
 
 HEADERS += \
 	../AbstractTextEditorApplication.h \

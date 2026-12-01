@@ -17,7 +17,7 @@ private:
 	struct Private;
 	Private *m;
 	void drainOutput(uint64_t session_id);
-	void handleCompleted(uint64_t session_id);
+	void handleCompleted(uint64_t session_id, bool stop_finished = false);
 	void finishCompletedSession(uint64_t session_id);
 public:
 	enum class State {

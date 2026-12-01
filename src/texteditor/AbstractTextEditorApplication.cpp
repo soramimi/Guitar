@@ -16,6 +16,13 @@
 #include <memory>
 #include <thread>
 
+#ifdef TERMINAL_BENCHMARK
+#include "TextEditorCoreTest/TerminalBenchmark.h"
+#else
+#define TERMINAL_BENCHMARK_START(stage)
+#define TERMINAL_BENCHMARK_STOP(stage)
+#endif
+
 using WriteMode = AbstractTextEditorApplication::WriteMode;
 // using FormattedLine = AbstractTextEditorApplication::FormattedLine;
 
@@ -82,6 +89,7 @@ struct AbstractTextEditorApplication::Private {
 	bool full_wrap_update_needed = true;
 	size_t layout_thread_count = 8; // 全行再折り返しの並列数
 	std::unique_ptr<texteditor::terminal::TerminalScreen> terminal_screen;
+	bool terminal_projection_valid = false;
 	struct TerminalViewport {
 		int top_row;
 		int left_px;
@@ -810,7 +818,8 @@ void AbstractTextEditorApplication::update_line_index_map(row_index_t lrow, Docu
  * @param force 強制的に折り返し処理を行うかどうか
  * @return 物理行数が変化したかどうか
  */
-bool AbstractTextEditorApplication::_update_line(row_index_t lrow, std::optional<std::vector<char>> text, bool force)
+bool AbstractTextEditorApplication::_update_line(row_index_t lrow, std::optional<std::vector<char>> text,
+	bool force, bool invalidate_count)
 {
 	bool vline_count_changed = false;
 	
@@ -831,13 +840,15 @@ bool AbstractTextEditorApplication::_update_line(row_index_t lrow, std::optional
 		
 		// visual_linesとLineIndexMapは必ずこの順で同じ処理内から更新する。
 		// 片方だけが新しい状態になる期間を関数外へ持ち出さない。
+		TERMINAL_BENCHMARK_START(RowLayout);
 		wrap_line(ll, force); // 折り返し処理を行う
 		update_line_index_map(lrow, ll); // 論理行に対応する物理行数を更新
+		TERMINAL_BENCHMARK_STOP(RowLayout);
 		
 		vline_count_changed = (nvlines != ll->sp->meta.visual_lines.size()); // 折り返し後の物理行数が変化したかどうか
 	}
 	
-	if (vline_count_changed) { // 物理行数が変化した場合、物理行数キャッシュを無効化する
+	if (vline_count_changed && invalidate_count) {
 		invalidate_nlines_cache();
 	}
 	return vline_count_changed;
@@ -876,7 +887,13 @@ void AbstractTextEditorApplication::update_visual_lines_all()
 	}
 
 	// 全再計算では古い索引を段階的に更新せず、一度空にして同じ順序で再構築する。
-	cx->line_index_map.clear();
+	// A NoWrap terminal already has a one-to-one index. Font and viewport
+	// changes update the metrics revision without invalidating that index.
+	if (!isTerminalMode() || m->wrapping_mode != WrappingMode::NoWrap
+		|| !m->terminal_projection_valid) {
+		cx->line_index_map.clear();
+		m->terminal_projection_valid = false;
+	}
 	std::vector<Document::Line> *llines = &cx->engine->document.logical_lines;
 	// コンテナ間の浅いコピーなどで同じDを指す行があると、編集が別行へ波及し、
 	// WordWrapの並列処理ではdetail/visual_linesへの同時書き込みにもなる。
@@ -1065,6 +1082,7 @@ void AbstractTextEditorApplication::setDocument(std::vector<Document::Line> cons
 		lines->clear();
 	}
 	// 文書全体の置換では既存のLineIndexMapを流用できない。
+	m->terminal_projection_valid = false;
 	m->full_wrap_update_needed = true;
 	update_visual_lines_all();
 }
@@ -1150,6 +1168,7 @@ void AbstractTextEditorApplication::new_document()
 	// Document、座標変換索引、行数キャッシュを同時に初期化する。
 	// 空文書でも編集可能な論理行を必ず1行持たせる。
 	cx()->engine->document = {};
+	m->terminal_projection_valid = false;
 	cx()->cache = {};
 	cx()->line_index_map.clear();
 	m->full_wrap_update_needed = false;
@@ -1163,6 +1182,7 @@ void AbstractTextEditorApplication::setTextEditorEngine(TextEditorEngine_sp cons
 {
 	// 外部から渡されたエンジンのDocumentは共有データであり、ここで初期化してはならない。
 	cx()->engine = e ? e : std::make_shared<TextEditorEngine>();
+	m->terminal_projection_valid = false;
 	cx()->cache = {};
 	cx()->line_index_map.clear();
 	m->full_wrap_update_needed = true;
@@ -1296,6 +1316,7 @@ bool AbstractTextEditorApplication::openFile(QString const &path, QString *error
 	}
 
 	*document() = std::move(replacement);
+	m->terminal_projection_valid = false;
 	cx()->cache = {};
 	cx()->line_index_map.clear();
 	m->full_wrap_update_needed = true;
@@ -2274,6 +2295,7 @@ bool AbstractTextEditorApplication::isOverwriteMode() const
 void AbstractTextEditorApplication::setTerminalMode(bool f)
 {
 	if (!f) leaveTerminalAlternateScreen();
+	if (f != isTerminalMode()) m->terminal_projection_valid = false;
 	m->is_terminal_mode = f;
 	if (isTerminalMode()) {
 		setWrappingMode(WrappingMode::NoWrap);
@@ -2561,12 +2583,15 @@ static std::vector<std::string_view> split_lines_keep_nl(char const *begin, size
 
 void AbstractTextEditorApplication::projectTerminalScreen()
 {
-	if (!m->terminal_screen) return;
-	std::vector<std::string> rendered = m->terminal_screen->rendered_lines();
-	if (rendered.size() > static_cast<size_t>(std::numeric_limits<row_index_t>::max())) return;
-	for (size_t i = 0; i + 1 < rendered.size(); i++) rendered[i].push_back('\n');
+	TERMINAL_BENCHMARK_START(Serialize);
+	auto changes = m->terminal_screen->take_changes(!m->terminal_projection_valid);
+	TERMINAL_BENCHMARK_STOP(Serialize);
+	if (changes.line_count > static_cast<size_t>(std::numeric_limits<row_index_t>::max())) {
+		m->terminal_projection_valid = false;
+		return;
+	}
 
-	bool const alternate_screen = terminalAlternateScreenActive();
+	bool const alternate_screen = changes.alternate_screen;
 	if (alternate_screen && !m->normal_terminal_viewport) {
 		m->normal_terminal_viewport = Private::TerminalViewport {
 			scroll_vert_pos_row(), scroll_horz_pos_px(),
@@ -2576,26 +2601,79 @@ void AbstractTextEditorApplication::projectTerminalScreen()
 		set_scroll_horz_pos_px(0);
 		clear_selection();
 	}
+	row_index_t const removed_normal = texteditor::to_row_count(changes.removed_normal_front);
+	if (m->normal_terminal_viewport) {
+		auto &viewport = *m->normal_terminal_viewport;
+		viewport.top_row = std::max(0, viewport.top_row - removed_normal);
+	}
+	bool const adjust_normal_viewport = removed_normal != 0 && !alternate_screen
+		&& !m->normal_terminal_viewport;
+	bool const viewed_bottom = adjust_normal_viewport
+		&& scroll_vert_pos_row() >= std::max(0, scrollBottomLimit2());
 
+	TERMINAL_BENCHMARK_START(DocumentRows);
+	TERMINAL_BENCHMARK_START(RemoveRows);
 	std::vector<Document::Line> *lines = &document()->logical_lines;
-	size_t const common = std::min(lines->size(), rendered.size());
-	for (size_t i = 0; i < common; i++) {
-		if ((*lines)[i].text() == rendered[i]) continue;
-		std::vector<char> text(rendered[i].begin(), rendered[i].end());
-		_update_line(static_cast<row_index_t>(i), std::move(text), false);
+	LineIndexMap &index = cx()->line_index_map;
+	if (changes.full_refresh && index.total_logical_row_count() != lines->size()) {
+		lines->clear();
+		index.clear();
 	}
-	while (lines->size() > rendered.size()) {
-		delete_line(static_cast<row_index_t>(lines->size() - 1));
+	if (changes.removed_front != 0) {
+		Q_ASSERT(changes.removed_front <= lines->size());
+		lines->erase(lines->begin(), lines->begin() + changes.removed_front);
+		index.erase_prefix(changes.removed_front);
 	}
-	while (lines->size() < rendered.size()) {
-		size_t const i = lines->size();
-		Document::Line line(std::vector<char>(rendered[i].begin(), rendered[i].end()));
-		row_index_t const lrow = static_cast<row_index_t>(i);
-		lines->push_back(std::move(line));
-		cx()->line_index_map.insert(lrow, {});
-		update_visual_line(lrow, false);
+	size_t const old_count = lines->size();
+	while (lines->size() > changes.line_count) {
+		index.erase(static_cast<row_index_t>(lines->size() - 1));
+		lines->pop_back();
 	}
-	invalidate_nlines_cache();
+	TERMINAL_BENCHMARK_STOP(RemoveRows);
+	bool line_count_changed = false;
+	for (auto &line : changes.lines) {
+		if (line.row + 1 < changes.line_count) line.text.push_back('\n');
+		row_index_t const row = static_cast<row_index_t>(line.row);
+		if (line.row < lines->size()) {
+			if ((*lines)[line.row].text() != line.text) {
+				line_count_changed |= _update_line(row,
+					std::vector<char>(line.text.begin(), line.text.end()), false, false);
+			}
+			continue;
+		}
+		Q_ASSERT(line.row == lines->size());
+		if (line.row == old_count && !lines->empty() && !lines->back().ends_with_new_line()) {
+			// A scroll can move an otherwise unchanged last row into the middle.
+			std::string_view const last = lines->back().text();
+			std::vector<char> text(last.begin(), last.end());
+			text.push_back('\n');
+			line_count_changed |= _update_line(row - 1, std::move(text), false, false);
+		}
+		TERMINAL_BENCHMARK_START(InsertRows);
+		lines->emplace_back(std::vector<char>(line.text.begin(), line.text.end()));
+		TERMINAL_BENCHMARK_STOP(InsertRows);
+		_update_line(row, std::nullopt, false, false);
+	}
+	m->terminal_projection_valid = true;
+	if (changes.full_refresh || changes.removed_front || old_count != changes.line_count
+		|| line_count_changed) {
+		invalidate_nlines_cache();
+	}
+	TERMINAL_BENCHMARK_STOP(DocumentRows);
+	if (adjust_normal_viewport) {
+		int const top_row = viewed_bottom ? std::max(0, scrollBottomLimit2())
+			: std::max(0, scroll_vert_pos_row() - removed_normal);
+		set_scroll_vert_pos_row(top_row);
+		set_current_visual_row(std::max<row_index_t>(0, current_visual_row() - removed_normal));
+		if (m->selection.start.lrow < removed_normal && m->selection.end.lrow < removed_normal) {
+			clear_selection();
+		} else {
+			for (auto *anchor : {&m->selection.start, &m->selection.end}) {
+				if (anchor->lrow < removed_normal) anchor->lcol = 0;
+				anchor->lrow = std::max<row_index_t>(0, anchor->lrow - removed_normal);
+			}
+		}
+	}
 	if (!alternate_screen && m->normal_terminal_viewport) {
 		Private::TerminalViewport const viewport = *m->normal_terminal_viewport;
 		m->normal_terminal_viewport.reset();
@@ -2605,13 +2683,22 @@ void AbstractTextEditorApplication::projectTerminalScreen()
 		set_scroll_horz_pos_px(viewport.left_px);
 		clear_selection();
 	}
-	setCursorVisible(m->terminal_screen->cursor_visible());
-	Q_ASSERT(cx()->line_index_map.validate());
+	setCursorVisible(changes.cursor_visible);
+	Q_ASSERT(lines->size() == changes.line_count);
+	Q_ASSERT(index.total_logical_row_count() == changes.line_count);
 	update_visibility_option_t opt;
 	opt.ensure_current_line_visible = false;
 	opt.auto_scroll = false;
 	opt.emit_event = false;
 	updateVisibility(opt);
+}
+
+void AbstractTextEditorApplication::setTerminalScrollbackLimits(size_t max_lines, size_t max_bytes)
+{
+	auto &screen = *m->terminal_screen;
+	size_t const previous_bytes = screen.retained_scrollback_bytes();
+	screen.set_scrollback_limits(max_lines, max_bytes);
+	if (isTerminalMode() && screen.retained_scrollback_bytes() != previous_bytes) projectTerminalScreen();
 }
 
 void AbstractTextEditorApplication::setTerminalScreenSize(int columns, int rows)
@@ -2634,7 +2721,9 @@ void AbstractTextEditorApplication::appendBulk(std::string_view const &str)
 {
 	if (str.empty()) return;
 	if (isTerminalMode()) {
+		TERMINAL_BENCHMARK_START(Parse);
 		m->terminal_screen->feed(str);
+		TERMINAL_BENCHMARK_STOP(Parse);
 		std::string const responses = m->terminal_screen->take_pending_responses();
 		if (!responses.empty()) terminalResponseReady(responses);
 		projectTerminalScreen();

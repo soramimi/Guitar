@@ -40,10 +40,14 @@ MainWindow (QMainWindow, TextEditorApp/src)
   返信、スクロールバック、端末カーソル、全角・結合文字、前景・背景色を保持する。返信は
   `take_pending_responses()`で取り出し、画面テキストとして投影しない。`?47`/`?1047`/`?1049`
   で独立した代替画面に切り替える。スクロールバックは通常画面に属し、復帰時に通常画面のセル、
-  カーソル位置、文字属性を復元する。端末のEast Asian Ambiguous文字は既定で1セルとし、
+  カーソル位置、文字属性を復元する。`take_changes()` は変更行と先頭削除件数を返し、
+  初回・リサイズ・画面切り替えでは全行を返す。スクロールバックの既定上限は5,000行または
+  概算32 MiBの先に達した方で、`setTerminalScrollbackLimits()` で変更できる。
+  端末のEast Asian Ambiguous文字は既定で1セルとし、
   罫線を含む連続出力の行ずれを防ぐ。通常エディタの幅判定とは独立した方針とする
 - **TextEditorApp/src/PtyProcessController.h/.cpp** — `process/`のPTY実装をQtイベントループへ接続し、
-  プラットフォーム別生成、入力キュー、セッションID/状態、10msごとの逐次出力、終了通知、端末セルサイズ変更を担当する。
+  プラットフォーム別生成、入力キュー、セッションID/状態、出力の集約、終了通知、端末セルサイズ変更を担当する。
+  出力は待機時に10msごとに確認し、1ターンで最大32 KiBを通知する。最終出力の反映後に終了を通知する。
   PTY書込み・停止・resizeはGUIスレッドから実行しない。入力待ちキューは1 MiBで上限を設ける
 - **TextEditorApp/src/PtyProcessFactory.h/.cpp** — `createPtyProcess(PtyProcessBackend)`でPTYを生成する。
   Windowsは`Direct`で`ProcessWinConPty`、`Worker`で`ProcessWinConPtyWithWorker`を選択する。
@@ -54,11 +58,12 @@ MainWindow (QMainWindow, TextEditorApp/src)
 - **TextEditorCoreTest/** — 幅LRU、タブ幅による失効、前景・背景の文字色属性、ANSI色状態に加え、
   Qt 6.3以前向けタブ幅計測、PTY Controllerの起動時入力・入力未読時のGUI応答・argv境界・端末返信の往復、
   Viewの端末/通常入力分離、Tabのフォーカス抑止、端末固定セルのマウス座標、出力後の即時再描画、
-  代替画面でのスクロールバー無効化と通常画面の復元を確認するQt依存のGoogleTest
+  代替画面でのスクロールバー無効化と通常画面の復元、端末の差分反映と全量反映の一致を確認するQt依存のGoogleTest
 - **PtyProcessTest/** — POSIX PTYのTTY接続、初期サイズ、ANSI保持、終了時drain、resize/SIGWINCH、
   起動直後にキューした入力の到達を確認し、通常neofetch出力をTerminalScreenへ適用するQt非依存のGoogleTest
 - **TerminalScreenTest/** — カーソル移動、C0制御、チャンク分割、Unicodeセル、SGR、スクロール、
-  リサイズ、標準端末照会への返信、代替画面の切り替えと通常画面の復元、曖昧幅文字の1セル幅と
+  リサイズ、標準端末照会への返信、代替画面の切り替えと通常画面の復元、差分の文字列化行数、
+  曖昧幅文字の1セル幅と
   罫線行の自動折り返し（UTF-8の1バイト分割を含む）を確認するQt非依存のGoogleTest
 - **LineIndexMap/** — 折り返し行の論理行⇔表示行マッピング用 B+-tree(独立ライブラリ、
   GoogleTest によるテスト完備)。詳細は [LineIndexMap/AGENTS.md](LineIndexMap/AGENTS.md) を参照
@@ -68,6 +73,7 @@ MainWindow (QMainWindow, TextEditorApp/src)
     `bash --noprofile --norc -i`を`process_controller`経由でPTY上に起動し、入出力を端末Viewへ渡す
   - `writeToTerminal()`は、通常画面を表示中で出力前から末尾を表示しており、かつ出力が画面を
     実際にスクロールした場合だけ末尾へ追従する。代替画面モード中と履歴を閲覧中は追従しない。
+    `TextEditorView::appendTerminalOutput()`で16 KiB以上の出力の描画を約10ms以内にまとめる。
     PTYセッション終了時に代替画面が残っていれば通常画面へ戻す
   - `src/MySettings.*` — `QSettings` ラッパーによる設定の永続化(INI)
   - `src/main.cpp` — エントリポイント
@@ -80,8 +86,9 @@ MainWindow (QMainWindow, TextEditorApp/src)
 4. `TextEditorView::paintEvent()` → `property_of_visual_line()` → `parse_line()` で解析済み文字列を取得
    → `QPainter` で描画(テキスト・選択範囲・カーソル・行番号)
 
-端末モードではPTY出力を`TerminalParser`→`TerminalScreen`へ渡し、変更後の固定セル画面を
-自己完結したANSI論理行としてDocumentへ投影する。`TextEditorView`は端末フォーカス時に
+端末モードではPTY出力を`TerminalParser`→`TerminalScreen`へ渡し、変更された行を
+自己完結したANSI論理行としてDocumentへ反映する。行の追加・先頭削除と`LineIndexMap`を同時に更新する。
+`TextEditorView`は端末フォーカス時に
 `terminalInputRequested(QByteArray)`だけを発行し、`MainWindow`が`PtyProcessController::writeInput()`へ
 接続する。同じ画面への投影後は履歴閲覧位置と選択を保って再描画し、スクロールが発生しないキーエコーも
 即時反映する。代替画面では上下・左右のスクロールバーを表示したまま無効化し、通常画面への復帰時に
@@ -162,19 +169,22 @@ Qt非依存の`LineIndexMap`・`WrapAlgorithm`・`PtyProcessTest`・`TerminalScr
 # 期待出力: [  PASSED  ] 7 tests.
 
 (cd TextEditorCoreTest && qmake6 TextEditorCoreTest.pro && make && ./TextEditorCoreTest)
-# 期待出力: [  PASSED  ] 28 tests.
+# 期待出力: [  PASSED  ] 33 tests.
 
 (cd PtyProcessTest && qmake6 PtyProcessTest.pro && make && ./PtyProcessTest)
 # Linuxでneofetchがある場合の期待出力: [  PASSED  ] 4 tests.
 
 (cd TerminalScreenTest && qmake6 TerminalScreenTest.pro && make && ./TerminalScreenTest)
-# 期待出力: [  PASSED  ] 21 tests.
+# 期待出力: [  PASSED  ] 25 tests.
 
 # 並列折り返しのThreadSanitizer検証
 (cd TextEditorCoreTest && make distclean && \
  qmake6 TextEditorCoreTest.pro 'CONFIG+=thread_sanitizer' && make && \
  ./TextEditorCoreTest --gtest_filter=Layout.SingleAndEightThreadsProduceIdenticalResults)
 ```
+
+`TextEditorCoreTest.pro` の `CONFIG+=terminal_benchmark` で `TerminalBenchmark` をビルドできる。
+引数、再計測の手順、基準値は [PLAN2.md](PLAN2.md) を参照する。
 
 ## 既知の未実装・不完全な箇所
 

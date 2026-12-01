@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -38,6 +39,25 @@ struct TerminalCell {
 	}
 };
 
+struct TerminalScreenChanges {
+	struct Line {
+		size_t row;
+		std::string text;
+	};
+
+	// Rows use document coordinates after removing the prefix. Text excludes
+	// the logical line separator. A full refresh supplies every resulting row.
+	bool full_refresh = false;
+	size_t removed_front = 0;
+	size_t removed_normal_front = 0;
+	size_t line_count = 0;
+	std::vector<Line> lines;
+	size_t cursor_row = 0;
+	size_t cursor_column = 0;
+	bool cursor_visible = true;
+	bool alternate_screen = false;
+};
+
 class TerminalScreen;
 
 class TerminalParser {
@@ -68,6 +88,9 @@ private:
 
 class TerminalScreen {
 public:
+	static constexpr size_t default_scrollback_lines = 5000;
+	static constexpr size_t default_scrollback_bytes = 32 * 1024 * 1024;
+
 	TerminalScreen(size_t columns = 80, size_t rows = 25);
 	// Width used by the terminal cell model. Combining characters occupy no new
 	// cell; ambiguous characters occupy one, wide/fullwidth characters two.
@@ -77,10 +100,13 @@ public:
 	void resize(size_t columns, size_t rows);
 	void feed(std::string_view bytes);
 	void leave_alternate_screen();
+	// A zero limit retains no history. Active screen rows are always retained.
+	void set_scrollback_limits(size_t max_lines, size_t max_bytes);
 
 	size_t columns() const;
 	size_t row_count() const;
 	size_t scrollback_count() const;
+	size_t retained_scrollback_bytes() const;
 	size_t cursor_row() const;
 	size_t cursor_column() const;
 	size_t cursor_document_row() const;
@@ -93,6 +119,7 @@ public:
 	TerminalCell const &cell(size_t row, size_t column) const;
 	TerminalStyle const &current_style() const;
 	std::vector<std::string> rendered_lines() const;
+	TerminalScreenChanges take_changes(bool full_refresh = false);
 	// Returns terminal replies generated while parsing output, then clears them.
 	// Callers must send these bytes back through the PTY input path; they are
 	// protocol data and must never be projected as terminal text.
@@ -100,7 +127,15 @@ public:
 
 private:
 	friend class TerminalParser;
-	using Row = std::vector<TerminalCell>;
+	using Cells = std::vector<TerminalCell>;
+	struct Row {
+		Cells cells;
+		bool changed = true;
+	};
+	struct HistoryRow {
+		Cells cells;
+		size_t bytes;
+	};
 
 	struct ScreenBuffer {
 		std::vector<Row> lines;
@@ -116,7 +151,18 @@ private:
 	size_t rows_ = 25;
 	ScreenBuffer active_;
 	ScreenBuffer inactive_;
-	std::vector<Row> scrollback_;
+	std::deque<HistoryRow> scrollback_;
+	// Changed history rows use absolute positions so evicting the prefix
+	// does not require rewriting their positions.
+	std::deque<size_t> changed_scrollback_rows_;
+	size_t scrollback_origin_ = 0;
+	size_t scrollback_bytes_ = 0;
+	size_t max_scrollback_lines_ = default_scrollback_lines;
+	size_t max_scrollback_bytes_ = default_scrollback_bytes;
+	size_t projected_line_count_ = 0;
+	size_t removed_front_ = 0;
+	size_t removed_normal_front_ = 0;
+	bool full_refresh_ = true;
 	TerminalStyle style_;
 	TerminalStyle style_before_alternate_screen_;
 	bool cursor_visible_ = true;
@@ -126,9 +172,13 @@ private:
 	TerminalParser parser_;
 
 	Row blank_row() const;
-	void normalize_row(Row *row) const;
+	void normalize_row(Cells &row) const;
 	void resize_buffer(ScreenBuffer &buffer);
 	void enter_alternate_screen(bool clear);
+	static size_t estimate_history_bytes(Cells const &cells);
+	void trim_scrollback(bool leave_headroom);
+	void discard_scrollback_front();
+	void remove_projected_prefix(size_t count);
 	void clear_cell(size_t row, size_t column);
 	void put_codepoint(char32_t codepoint);
 	void line_feed();
@@ -142,7 +192,7 @@ private:
 	void update_sgr(std::vector<int> const &parameters);
 	void save_cursor();
 	void restore_cursor();
-	std::string render_row(Row const &row) const;
+	std::string render_row(Cells const &row) const;
 };
 
 }

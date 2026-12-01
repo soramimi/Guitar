@@ -297,3 +297,123 @@ TEST(TerminalScreen, ErasesDisplayAndDiscardsOscSequences)
 	screen.feed("A\x1b[2J\x1b]0;title\aB");
 	EXPECT_EQ(active_text(screen, 0), U" B");
 }
+
+TEST(TerminalScreen, SerializesOnlyChangedRowsWithLongHistory)
+{
+	TerminalScreen screen(16, 3);
+	std::string input;
+	for (int i = 0; i < 5000; ++i) input += "history\r\n";
+	screen.feed(input);
+	auto const initial = screen.take_changes();
+	ASSERT_TRUE(initial.full_refresh);
+	ASSERT_EQ(initial.lines.size(), initial.line_count);
+
+	screen.feed("progress");
+	auto const progress = screen.take_changes();
+	ASSERT_FALSE(progress.full_refresh);
+	ASSERT_EQ(progress.lines.size(), 1u);
+	EXPECT_EQ(progress.lines.front().row, progress.line_count - 1);
+	EXPECT_EQ(progress.lines.front().text, "progress");
+
+	screen.feed("\r\x1b[?25l\x1b[6n");
+	auto const cursor = screen.take_changes();
+	EXPECT_TRUE(cursor.lines.empty());
+	EXPECT_FALSE(cursor.cursor_visible);
+	EXPECT_EQ(cursor.cursor_row, cursor.line_count - 1);
+	EXPECT_EQ(cursor.cursor_column, 0u);
+	EXPECT_EQ(screen.take_pending_responses(), "\x1b[3;1R");
+
+	screen.feed("done\r\n");
+	auto const scroll = screen.take_changes();
+	ASSERT_FALSE(scroll.full_refresh);
+	EXPECT_EQ(scroll.removed_front, 0u);
+	EXPECT_EQ(scroll.line_count, initial.line_count + 1);
+	ASSERT_EQ(scroll.lines.size(), 2u);
+	EXPECT_EQ(scroll.lines.front().row, initial.line_count - 1);
+	EXPECT_EQ(scroll.lines.back().row, scroll.line_count - 1);
+}
+
+TEST(TerminalScreen, ReportsPrefixDeletionAfterScrollingAndClearingInOneChunk)
+{
+	TerminalScreen screen(12, 2);
+	screen.feed("one\r\ntwo\r\nthree");
+	auto const initial = screen.take_changes();
+	ASSERT_EQ(initial.line_count, 3u);
+
+	screen.feed("\r\nfour\r\nfive\r\nsix\r\n\x1b[3Jlast");
+	auto const cleared = screen.take_changes();
+	ASSERT_FALSE(cleared.full_refresh);
+	EXPECT_EQ(cleared.removed_front, initial.line_count);
+	ASSERT_EQ(cleared.lines.size(), 2u);
+	EXPECT_EQ(cleared.lines[0].row, 0u);
+	EXPECT_EQ(cleared.lines[0].text, "six");
+	EXPECT_EQ(cleared.lines[1].text, "last");
+
+	screen.feed("\x1b[?1049hA\r\nB");
+	auto const alternate = screen.take_changes();
+	EXPECT_TRUE(alternate.full_refresh);
+	EXPECT_TRUE(alternate.alternate_screen);
+	screen.feed("\r\nC");
+	auto const scrolled = screen.take_changes();
+	EXPECT_FALSE(scrolled.full_refresh);
+	EXPECT_EQ(scrolled.removed_front, 1u);
+	ASSERT_EQ(scrolled.lines.size(), 1u);
+	EXPECT_EQ(scrolled.lines.front().row, 1u);
+	EXPECT_EQ(scrolled.lines.front().text, "C");
+}
+
+TEST(TerminalScreen, BoundedScrollbackEvictsTheOldestRowsWithinOneFeed)
+{
+	TerminalScreen screen(12, 2);
+	screen.set_scrollback_limits(3, SIZE_MAX);
+	screen.feed("one\r\ntwo\r\nthree\r\nfour\r\n");
+	auto const first = screen.take_changes();
+	ASSERT_EQ(first.line_count, 5u);
+	screen.feed("five\r\nsix\r\n");
+	auto const next = screen.take_changes();
+	EXPECT_FALSE(next.full_refresh);
+	EXPECT_EQ(next.removed_front, 2u);
+	EXPECT_EQ(next.removed_normal_front, 2u);
+	EXPECT_EQ(next.line_count, 5u);
+	EXPECT_EQ(screen.cursor_document_row(), 4u);
+	EXPECT_EQ(screen.rendered_lines(), (std::vector<std::string>{"three", "four", "five", "six", ""}));
+
+	screen.feed("\x1b[3J");
+	auto const clear = screen.take_changes();
+	EXPECT_EQ(clear.removed_front, 3u);
+	EXPECT_EQ(screen.retained_scrollback_bytes(), 0u);
+	EXPECT_EQ(screen.rendered_lines(), (std::vector<std::string>{"six", ""}));
+
+	screen.set_scrollback_limits(0, SIZE_MAX);
+	screen.feed("new\r\n");
+	EXPECT_EQ(screen.scrollback_count(), 0u);
+	EXPECT_EQ(screen.retained_scrollback_bytes(), 0u);
+	EXPECT_EQ(screen.rendered_lines(), (std::vector<std::string>{"new", ""}));
+}
+
+TEST(TerminalScreen, ScrollbackByteBudgetCountsCombiningStorageAndResizingWhileHidden)
+{
+	TerminalScreen screen(12, 2);
+	screen.feed("plain\r\nsimple\r\n");
+	size_t const plain = screen.retained_scrollback_bytes();
+	std::string combined = "e";
+	for (int i = 0; i < 100; ++i) combined += "\xcc\x81";
+	screen.feed(combined + "\r\nlast\r\n");
+	EXPECT_GT(screen.retained_scrollback_bytes(), plain * 3);
+	ASSERT_EQ(screen.scrollback_count(), 3u);
+	screen.take_changes();
+	screen.set_scrollback_limits(100, plain * 2);
+	EXPECT_LE(screen.retained_scrollback_bytes(), plain * 2);
+	EXPECT_EQ(screen.scrollback_count(), 0u);
+	EXPECT_EQ(screen.take_changes().removed_normal_front, 3u);
+
+	screen.feed("more\r\n");
+	ASSERT_EQ(screen.scrollback_count(), 1u);
+	screen.feed("\x1b[?1049h");
+	screen.take_changes();
+	screen.resize(256, 2);
+	EXPECT_EQ(screen.retained_scrollback_bytes(), 0u);
+	EXPECT_EQ(screen.take_changes().removed_normal_front, 1u);
+	screen.leave_alternate_screen();
+	EXPECT_EQ(screen.rendered_lines(), (std::vector<std::string>{"more", ""}));
+}

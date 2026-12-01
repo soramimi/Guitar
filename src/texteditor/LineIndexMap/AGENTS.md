@@ -24,7 +24,7 @@ qmake プロジェクト(Qt Creator)。C++17、コンソールアプリ、Qt ラ
 
 ```
 cd build/Qt_6_9_0_Debug && qmake6 ../../LineIndexMap.pro && make && ./LineIndexMap
-# 期待出力: [  PASSED  ] 22 tests.
+# 期待出力: [  PASSED  ] 23 tests.
 ```
 
 ## データ構造の設計
@@ -57,7 +57,7 @@ cd build/Qt_6_9_0_Debug && qmake6 ../../LineIndexMap.pro && make && ./LineIndexM
   (private ヘルパー `insert_into_leaf` が一手に引き受ける)
 - `key_type` は `uint32_t`。`sum_values` と `count` の戻り値はオーバーフロー回避のため `uint64_t`
 - `Leaf` / `Node` / `root_` / `max_leaf_capacity` は private。外部 API は
-  find / count / insert / update / erase のみ
+  find / count / insert / update / erase / erase_prefix を提供する
 
 ### 不変条件
 
@@ -87,6 +87,7 @@ cd build/Qt_6_9_0_Debug && qmake6 ../../LineIndexMap.pro && make && ./LineIndexM
 | `insert(key, item)` | key の位置に**挿入**し、後続のキーは 1 つ後ろへずれる。key が末尾より先なら隙間をデフォルト構築(value 0)で埋めてから配置 |
 | `update(key, item)` | 既存キーなら**上書き**(シフトなし)。最大キーを超えていたら**末尾に追加**(隙間埋めはしない)。連続 append にも使う |
 | `erase(key)` | key 位置の要素を削除し、後続のキーは 1 つ前へ詰まる |
+| `erase_prefix(count)` | 先頭から最大 count 要素をまとめて削除し、残りのキーと集計値を更新する |
 | `logical_to_visual(lrow, lcol)` | **(論理行, 論理列) → `VisualPosition{vrow(uint64_t), vcol}`**。行頭の表示行(count)に、論理列が属する折り返し行のオフセット(`locate_column`)を加え、vcol は折り返し行内の列。列 == 桁数の境界は次の折り返し行頭へ、行末超過は最終折り返し行に丸め、vcol_len 未設定(0)の行は境界にならない。論理行が範囲外なら {総表示行数, 0} |
 | `visual_to_logical(vrow)` | count の逆変換。`count(i) <= vrow < count(i+1)` となる **`LogicalPosition{lrow, lcol, wrap_index}`** を返す(wrap_index = 行内で何番目の折り返し行か、lcol = その折り返し行の先頭論理列)。Node → Leaf → item の順に `sum_values` でスキップ。value 0 の行は表示行を持たないためスキップされる。総表示行数以上は lrow = 総論理行数(末尾の次) |
 | `clear()` | 全消去(画面幅変更時の全再構築などに使う) |
@@ -107,7 +108,7 @@ cd build/Qt_6_9_0_Debug && qmake6 ../../LineIndexMap.pro && make && ./LineIndexM
 
 - 境界値: 空マップ、隙間0埋め、insert のシフト、update の非シフト・末尾追加、
   erase のシフト・範囲外 no-op・全削除、count の前置和と範囲外
-- 分割: Leaf 分割(300要素)、Node 分割(7万要素 + 中間挿入で連鎖分割)
+- 分割: Leaf 分割(300要素)、Node 分割(7万要素 + 中間挿入で連鎖分割)、複数NodeとLeafにまたがる先頭削除
 - **オラクル比較**: `std::vector<uint32_t>` を正とし、ランダム1万操作後に
   全キーの find / count を照合
 - 逆変換: 基本対応表([1,3,1,2] の全表示行)、value 0 のスキップ、
@@ -142,5 +143,5 @@ insert/erase ×2万: 35ms vs 142ms。
   現在 O(Node数)。呼び出し頻度が高ければ root レベルにキャッシュを持つ
 - **value 0 のアロケーション回避**: `data_` が null なら value() は 0 とみなす設計にすれば、
   隙間埋めのヒープ確保をなくせる(現状は `assert(data_)` で null 禁止)
-- **erase の一括版**: 複数行削除(範囲 erase)を 1 要素ずつの erase より効率的に行う
+- **任意範囲の一括削除**: 先頭削除に加えて、文書内の任意の範囲を一括削除する
 - **容量のテンプレートパラメータ化**: 小容量での分割ストレステストを常設できるようにする

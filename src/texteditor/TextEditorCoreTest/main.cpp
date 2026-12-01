@@ -1,5 +1,6 @@
 #include "../AbstractTextEditorApplication.h"
 #include "../EscapeSequence.h"
+#include "../TerminalScreen.h"
 #include "../TextEditorView.h"
 #include "../TextEditorApp/src/PtyProcessController.h"
 
@@ -12,6 +13,7 @@
 #include <QTimer>
 #include <gtest/gtest.h>
 
+#include <random>
 #include <tuple>
 
 namespace {
@@ -102,6 +104,25 @@ public:
 	{
 		return document()->logical_lines.size();
 	}
+
+	std::vector<std::string> terminal_lines() const
+	{
+		std::vector<std::string> result;
+		for (auto const &line : document()->logical_lines) result.emplace_back(line.text());
+		return result;
+	}
+
+	size_t indexed_line_count() const
+	{
+		return cx()->line_index_map.total_logical_row_count();
+	}
+
+	void set_terminal_top_row(int row) { set_scroll_vert_pos_row(row); }
+	int terminal_top_row() const { return scroll_vert_pos_row(); }
+	using AbstractTextEditorApplication::selection_start;
+	using AbstractTextEditorApplication::selection_end;
+	using AbstractTextEditorApplication::set_selection_start;
+	using AbstractTextEditorApplication::set_selection_end;
 
 	bool visual_fragment_positions_match_text_width() const
 	{
@@ -593,6 +614,105 @@ TEST(TerminalLayout, ProjectsScrollbackWithoutBreakingLineIndexMap)
 	EXPECT_EQ(std::u32string({third[0], third[1], third[2], third[3], third[4]}), U"three");
 }
 
+TEST(TerminalLayout, DifferentialProjectionMatchesFullProjectionAcrossChunks)
+{
+	LayoutTestApplication app(1);
+	app.setTerminalMode(true);
+	texteditor::terminal::TerminalScreen reference(12, 3);
+	app.resize_terminal(12, 3);
+	auto verify = [&](){
+		auto expected = reference.rendered_lines();
+		for (size_t i = 0; i + 1 < expected.size(); ++i) expected[i].push_back('\n');
+		ASSERT_EQ(app.terminal_lines(), expected);
+		EXPECT_EQ(app.indexed_line_count(), expected.size());
+		EXPECT_TRUE(app.line_index_map_valid());
+		EXPECT_EQ(app.terminal_cursor().row, reference.cursor_document_row());
+		EXPECT_EQ(app.terminal_cursor().col, reference.cursor_column());
+		EXPECT_EQ(app.isCursorVisible(), reference.cursor_visible());
+		EXPECT_EQ(app.terminalAlternateScreenActive(), reference.alternate_screen_active());
+	};
+	auto feed = [&](std::string_view chunk){
+		reference.feed(chunk);
+		app.feed_terminal(chunk);
+		verify();
+	};
+
+	feed("one\r\ntwo\r\n\x1b[31;44m\xe7\x95\x8c" "e\xcc\x81");
+	feed("\r\n"); // The previous last row now needs a newline.
+	feed("\r\nfour\r\nfive\x1b[3Jlast");
+	feed("\x1b[?1049hX\r\nY\r\nZ\r\n\x1b[?25l");
+	reference.resize(9, 2);
+	app.resize_terminal(9, 2);
+	verify();
+	reference.leave_alternate_screen();
+	app.leaveTerminalAlternateScreen();
+	verify();
+
+	std::string const sequences[] = {
+		"word\r\n", "\x1b[2J", "\x1b[1K", "\x1b[3J",
+		"\x1b[2;2H\xe7\x95\x8c" "e\xcc\x81", "\x1b[32m", "\x1b[m",
+		"\x1b[?25h", "\x1b[?25l", "\x1b[?1049h", "\x1b[?1049l",
+		"\x1b]0;test\x1b\\", "\x1b[2D", "\n\n\n"
+	};
+	std::mt19937 random(0x71e2);
+	std::string stream;
+	for (int i = 0; i < 300; ++i) stream += sequences[random() % std::size(sequences)];
+	for (std::string_view rest = stream; !rest.empty();) {
+		SCOPED_TRACE(stream.size() - rest.size());
+		size_t const size = std::min<size_t>(rest.size(), 1 + random() % 17);
+		feed(rest.substr(0, size));
+		rest.remove_prefix(size);
+	}
+
+	// Replacing the document invalidates a previously consumed delta, even
+	// when the new document has the same number of rows.
+	std::vector<Document::Line> replacement(app.logical_line_count(), Document::Line(std::string("stale")));
+	app.load(replacement);
+	feed("\x1b[H");
+
+	app.clear();
+	reference.reset();
+	feed("fresh");
+}
+
+TEST(TerminalLayout, EvictionPreservesViewportSelectionAndIndex)
+{
+	LayoutTestApplication app(1);
+	app.setTerminalMode(true);
+	app.set_client_size(180, app.line_height_px() * 2, true);
+	app.resize_terminal(16, 2);
+	app.setTerminalScrollbackLimits(4, SIZE_MAX);
+	app.feed_terminal("one\r\ntwo\r\nthree\r\nfour\r\nfive\r\n");
+	app.set_terminal_top_row(1);
+	app.set_selection_start({true, 0, 2});
+	app.set_selection_end({true, 2, 3});
+	app.feed_terminal("six\r\n");
+
+	EXPECT_EQ(app.terminal_top_row(), 0);
+	EXPECT_EQ(app.selection_start(), (SelectionAnchor {true, 0, 0}));
+	EXPECT_EQ(app.selection_end(), (SelectionAnchor {true, 1, 3}));
+	EXPECT_EQ(app.terminal_lines(), (std::vector<std::string>{"two\n", "three\n", "four\n", "five\n", "six\n", ""}));
+	EXPECT_EQ(app.indexed_line_count(), 6u);
+	EXPECT_TRUE(app.line_index_map_valid());
+
+	app.set_selection_end({true, 0, 3});
+	app.set_terminal_top_row(4);
+	app.feed_terminal("seven\r\n");
+	EXPECT_EQ(app.terminal_top_row(), 4);
+	EXPECT_FALSE(app.selection_start());
+	EXPECT_FALSE(app.selection_end());
+	EXPECT_EQ(app.terminal_lines().front(), "three\n");
+
+	app.set_terminal_top_row(3);
+	app.feed_terminal("\x1b[?1049h");
+	app.setTerminalScrollbackLimits(2, SIZE_MAX);
+	app.feed_terminal("\x1b[?1049l");
+	EXPECT_EQ(app.terminal_top_row(), 1);
+	EXPECT_EQ(app.terminal_lines(), (std::vector<std::string>{"five\n", "six\n", "seven\n", ""}));
+	EXPECT_EQ(app.indexed_line_count(), 4u);
+	EXPECT_TRUE(app.line_index_map_valid());
+}
+
 #ifndef _WIN32
 TEST(PtyProcessController, QueuesLaunchInputAndKeepsChildOutputSeparate)
 {
@@ -729,6 +849,64 @@ TEST(PtyProcessController, PreservesProgramArgumentBoundaries)
 	ASSERT_TRUE(completed);
 	EXPECT_EQ(output, QByteArray("<><contains space><quote\"slash\\") + "日本語><>");
 }
+
+TEST(PtyProcessController, FlushesBatchedOutputBeforeRestartAndKeepsResizeInSession)
+{
+	PtyProcessController controller;
+	QByteArray output;
+	QByteArray restarted_output;
+	QByteArray const row = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+	QByteArray const expected = (row + "\r\n").repeated(2048) + "old-tail";
+	int completed = 0;
+	bool delivering = false;
+	int chunks = 0;
+	bool timer_ran_between_batches = false;
+	bool nested_timer_ran = false;
+	QObject::connect(&controller, &PtyProcessController::outputReady, &controller,
+		[&](QByteArray const &bytes){
+			EXPECT_FALSE(delivering);
+			EXPECT_LE(bytes.size(), 32 * 1024);
+			if (completed) {
+				restarted_output += bytes;
+				return;
+			}
+			delivering = true;
+			output += bytes;
+			if (++chunks == 1) {
+				controller.resizeTerminal({90, 30});
+				controller.resizeTerminal({91, 31});
+				QTimer::singleShot(0, &controller, [&] { nested_timer_ran = true; });
+				QCoreApplication::processEvents(QEventLoop::AllEvents);
+			} else if (nested_timer_ran) {
+				timer_ran_between_batches = true;
+			}
+			delivering = false;
+		});
+	QObject::connect(&controller, &PtyProcessController::completed, &controller,
+		[&](int code, QString const &error){
+			EXPECT_FALSE(delivering);
+			EXPECT_EQ(code, 0);
+			EXPECT_TRUE(error.isEmpty());
+			if (++completed == 1) {
+				EXPECT_EQ(output, expected);
+				EXPECT_TRUE(controller.start("/bin/sh",
+					{"-c", "stty size; printf 'new-tail'"}, {62, 17}));
+			}
+		});
+
+	QString const script =
+		"i=0; while [ \"$i\" -lt 2048 ]; do printf '%s\\n' \"$1\"; i=$((i+1)); done; printf old-tail";
+	ASSERT_TRUE(controller.start("/bin/sh", {"-c", script, "child", QString::fromLatin1(row)}, {80, 25}));
+	QElapsedTimer timer;
+	timer.start();
+	while (completed < 2 && timer.elapsed() < 5000) {
+		QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+		QThread::msleep(1);
+	}
+	EXPECT_EQ(completed, 2);
+	EXPECT_TRUE(timer_ran_between_batches);
+	EXPECT_EQ(restarted_output, "17 62\r\nnew-tail");
+}
 #endif
 
 TEST(TextEditorViewInput, TerminalKeysAreRequestedWithoutEditingTheDocument)
@@ -812,6 +990,65 @@ TEST(TextEditorViewInput, TerminalOutputRequestsImmediateRepaintWithoutScrolling
 
 	EXPECT_GT(view.paint_count, 0);
 	EXPECT_EQ(view.scrollTopRow(), scroll_top_before);
+}
+
+TEST(TextEditorViewInput, LargeTerminalBatchesShareARepaintAndReplyImmediately)
+{
+	RepaintTrackingInputTestView view;
+	view.setTerminalMode(true);
+	view.set_client_size(400, 200, true);
+	view.setTerminalScreenSize(80, 5);
+	view.resize(400, 200);
+	view.show();
+	QCoreApplication::processEvents();
+	view.paint_count = 0;
+	QByteArray replies;
+	QObject::connect(&view, &TextEditorView::terminalInputRequested, &view,
+		[&](QByteArray const &reply){ replies += reply; });
+
+	std::string const batch(16 * 1024, '\r');
+	view.appendTerminalOutput(batch + "A\x1b[6n");
+	view.appendTerminalOutput(batch + "B\x1b[6n");
+	EXPECT_EQ(replies, "\x1b[1;2R\x1b[1;2R");
+	EXPECT_EQ(view.first_line_text(), "B\n");
+	QCoreApplication::sendPostedEvents(nullptr, QEvent::UpdateRequest);
+	EXPECT_EQ(view.paint_count, 0);
+
+	QElapsedTimer timer;
+	timer.start();
+	while (view.paint_count == 0 && timer.elapsed() < 1000) {
+		QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+		QThread::msleep(1);
+	}
+	EXPECT_EQ(view.paint_count, 1);
+	view.paint_count = 0;
+	view.appendTerminalOutput(batch + "C");
+	view.appendTerminalOutput("D");
+	QCoreApplication::sendPostedEvents(nullptr, QEvent::UpdateRequest);
+	EXPECT_EQ(view.first_line_text(), "CD\n");
+	EXPECT_EQ(view.paint_count, 1);
+}
+
+TEST(TextEditorViewInput, DestroyingTerminalCancelsDelayedViewUpdates)
+{
+	{
+		auto view = std::make_unique<RepaintTrackingInputTestView>();
+		view->setTerminalMode(true);
+		view->set_client_size(400, 200, true);
+		view->setTerminalScreenSize(80, 5);
+		view->resize(400, 200);
+		view->appendTerminalOutput("terminal text");
+		view->show();
+		QCoreApplication::processEvents();
+		ASSERT_GT(view->paint_count, 0);
+		view->appendTerminalOutput(std::string(16 * 1024, '\r') + "pending");
+	}
+	QElapsedTimer timer;
+	timer.start();
+	while (timer.elapsed() < 120) {
+		QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+		QThread::msleep(1);
+	}
 }
 
 TEST(TextEditorViewInput, TerminalMouseHitTestingUsesFixedCells)

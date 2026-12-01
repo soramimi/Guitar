@@ -77,6 +77,7 @@ MainWindow::MainWindow(QWidget *parent)
 	connect(&m->process_controller, &PtyProcessController::completed, this,
 		[this](int exit_code, QString const &error_message){
 			terminal()->leaveTerminalAlternateScreen();
+			terminal()->update();
 			if (exit_code == 0 && error_message.isEmpty()) {
 				statusBar()->showMessage(tr("端末プロセスが終了しました"), 3000);
 				return;
@@ -262,14 +263,7 @@ void MainWindow::on_action_edit_paste_triggered()
 
 void MainWindow::writeToTerminal(const std::string_view &str)
 {
-	bool const was_viewing_bottom = !terminal()->terminalAlternateScreenActive()
-		&& terminal()->isViewingBottom();
-	terminal()->appendBulk(str);
-	terminal()->setChanged(false);
-	if (was_viewing_bottom && terminal()->terminalOutputScrolled()
-		&& !terminal()->terminalAlternateScreenActive()) {
-		terminal()->moveToBottom();
-	}
+	terminal()->appendTerminalOutput(str);
 }
 
 
