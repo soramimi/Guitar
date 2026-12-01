@@ -826,17 +826,14 @@ struct TextEditorContext {
 	QRect cursor_rect; // IMEへ通知する、ウィジェット座標系のカーソル矩形
 	row_index_t current_visual_row = 0; // 表示行（物理行）
 	col_index_t current_visual_col = 0; // 表示列（物理列）
-	// int current_visual_vcol_hint = 0; // 上下移動時に維持したい表示列
 	texteditor::PositionX current_pos; // 桁ピクセル座標
 	int current_visual_y_px = 0; // 行ピクセル座標
 	
-	// row_index_t saved_pos.vrow = 0; // terminal modeなどで一時退避する表示行
-	// col_index_t saved_pos.vcol = 0; // 同上の表示列
 	texteditor::SavedPos saved_pos;
 	
 	int current_char_span = 1; // 現在文字が占める表示セル数
 	int scroll_horz_pos_px = 0; // 水平スクロール量（ピクセル）
-	int scroll_vert_pos_px = 0; // 垂直スクロール量（実態は表示行数）
+	int scroll_vert_pos_row = 0; // 垂直スクロール量（行数）
 	col_index_t viewport_org_x_cols = 0; // テキスト領域の原点（桁位置）（行番号表示領域の幅の文字数）
 	row_index_t viewport_org_y_rows = 0; // ビューポート上端の行オフセット
 	int viewport_width_px = 640;         // ビューポート幅（ピクセル）
@@ -916,13 +913,13 @@ protected:
 	int current_visual_col() const;
 	int current_visual_x_px() const;
 	
-	int scroll_vert_pos_px() const;
+	int scroll_vert_pos_row() const;
 	int scroll_horz_pos_px() const;
 
 	int cursor_col_px() const;
 	int cursor_row_px() const;
 
-	void set_scroll_vert_pos_px(int row);
+	void set_scroll_vert_pos_row(int row);
 	void set_scroll_horz_pos_px(int col);
 	
 	int editor_viewport_width_px() const;
@@ -1152,6 +1149,9 @@ public:
 	void setLayoutThreadCount(size_t count);
 	size_t layoutThreadCount() const;
 
+	virtual void setScrollEnabled(bool enabled);
+	bool isScrollEnabled() const;
+	
 	bool save(std::function<bool (char const *p, size_t n)> callback) const
 	{
 		std::vector<Document::Line> const &llines = document()->logical_lines;

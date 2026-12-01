@@ -132,6 +132,10 @@ signals:
 	
 public:
 	void debug();
+	
+	// AbstractTextEditorApplication interface
+public:
+	void setScrollEnabled(bool enabled) override;
 };
 
 #endif // TEXTEDITORVIEW_H

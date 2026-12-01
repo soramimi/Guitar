@@ -82,6 +82,8 @@ struct AbstractTextEditorApplication::Private {
 	bool full_wrap_update_needed = true;
 	size_t layout_thread_count = 8; // 全行再折り返しの並列数
 	std::unique_ptr<texteditor::terminal::TerminalScreen> terminal_screen;
+
+	bool scroll_enabled = true;
 };
 
 AbstractTextEditorApplication::AbstractTextEditorApplication()
@@ -270,9 +272,9 @@ int AbstractTextEditorApplication::current_visual_x_px() const
 	return cx()->current_pos.visual_x_px;
 }
 
-int AbstractTextEditorApplication::scroll_vert_pos_px() const
+int AbstractTextEditorApplication::scroll_vert_pos_row() const
 {
-	return cx()->scroll_vert_pos_px;
+	return cx()->scroll_vert_pos_row;
 }
 
 int AbstractTextEditorApplication::scroll_horz_pos_px() const
@@ -280,10 +282,20 @@ int AbstractTextEditorApplication::scroll_horz_pos_px() const
 	return cx()->scroll_horz_pos_px;
 }
 
-void AbstractTextEditorApplication::set_scroll_vert_pos_px(int row)
+void AbstractTextEditorApplication::set_scroll_vert_pos_row(int row)
 {
-	if (cx()->scroll_vert_pos_px != row) {
-		cx()->scroll_vert_pos_px = row;
+	if (!isScrollEnabled()) {
+		int rows = cx()->viewport_height_rows;
+		int n = visual_nlines();
+		if (n > rows) {
+			row = n - rows;
+		} else {
+			row = 0;
+		}
+	}
+	
+	if (cx()->scroll_vert_pos_row != row) {
+		cx()->scroll_vert_pos_row = row;
 		need_to_update_scroll_bar();
 	}
 }
@@ -303,7 +315,7 @@ int AbstractTextEditorApplication::cursor_col_px() const
 
 int AbstractTextEditorApplication::cursor_row_px() const
 {
-	return current_visual_row() - scroll_vert_pos_px();
+	return current_visual_row() - scroll_vert_pos_row();
 }
 
 /**
@@ -604,6 +616,16 @@ void AbstractTextEditorApplication::setLayoutThreadCount(size_t count)
 size_t AbstractTextEditorApplication::layoutThreadCount() const
 {
 	return m->layout_thread_count;
+}
+
+void AbstractTextEditorApplication::setScrollEnabled(bool enabled)
+{
+	m->scroll_enabled = enabled;	
+}
+
+bool AbstractTextEditorApplication::isScrollEnabled() const
+{
+	return m->scroll_enabled;
 }
 
 /**
@@ -1339,13 +1361,13 @@ void AbstractTextEditorApplication::set_line_margin(int n)
 void AbstractTextEditorApplication::ensure_current_line_visible()
 {
 	int margin = (cx()->viewport_height_rows >= m->line_margin * 2) ? m->line_margin : 0;
-	int pos = scroll_vert_pos_px();
+	int pos = scroll_vert_pos_row();
 	int top = current_visual_row() - margin;
 	int bottom = current_visual_row() + 1 - editor_viewport_height() + margin;
 	pos = std::min(pos, top);
 	pos = std::max(pos, bottom);
 	pos = std::max(pos, 0);
-	set_scroll_vert_pos_px(pos);
+	set_scroll_vert_pos_row(pos);
 }
 
 bool AbstractTextEditorApplication::isWidthFixed() const
@@ -1902,8 +1924,8 @@ void AbstractTextEditorApplication::moveCursorEnd()
 
 void AbstractTextEditorApplication::scrollUp()
 {
-	if (scroll_vert_pos_px() > 0) {
-		set_scroll_vert_pos_px(scroll_vert_pos_px() - 1);
+	if (scroll_vert_pos_row() > 0) {
+		set_scroll_vert_pos_row(scroll_vert_pos_row() - 1);
 		
 		update_visibility_option_t opt;
 		opt.ensure_current_line_visible = false;
@@ -1915,8 +1937,8 @@ void AbstractTextEditorApplication::scrollUp()
 void AbstractTextEditorApplication::scrollDown()
 {
 	int limit = scrollBottomLimit();
-	if (scroll_vert_pos_px() < limit) {
-		set_scroll_vert_pos_px(scroll_vert_pos_px() + 1);
+	if (scroll_vert_pos_row() < limit) {
+		set_scroll_vert_pos_row(scroll_vert_pos_row() + 1);
 		
 		update_visibility_option_t opt;
 		opt.ensure_current_line_visible = false;
@@ -1949,7 +1971,7 @@ void AbstractTextEditorApplication::scrollToTop()
 {
 	setCursorRow(0);
 	setCursorCol(0);
-	set_scroll_vert_pos_px(0);
+	set_scroll_vert_pos_row(0);
 	updateVisibility();
 }
 
@@ -2048,12 +2070,12 @@ void AbstractTextEditorApplication::movePageUp()
 {
 	int step = editor_viewport_height();
 	setCursorRow(current_visual_row() - step);
-	set_scroll_vert_pos_px(scroll_vert_pos_px() - step);
+	set_scroll_vert_pos_row(scroll_vert_pos_row() - step);
 	if (current_visual_row() < 0) {
 		set_current_visual_row(0);
 	}
-	if (scroll_vert_pos_px() < 0) {
-		set_scroll_vert_pos_px(0);
+	if (scroll_vert_pos_row() < 0) {
+		set_scroll_vert_pos_row(0);
 	}
 	updateVisibility();
 }
@@ -2066,13 +2088,13 @@ void AbstractTextEditorApplication::movePageDown()
 		int step = editor_viewport_height();
 		row_index_t curr_vrow = current_visual_row();
 		row_index_t next_vrow = std::min(curr_vrow + step, vrow_limit);
-		int scroll_pos = scroll_vert_pos_px() + (next_vrow - curr_vrow);
+		int scroll_pos = scroll_vert_pos_row() + (next_vrow - curr_vrow);
 		scroll_pos = std::min(scroll_pos, scrollBottomLimit());
 		setCursorRow(next_vrow);
-		set_scroll_vert_pos_px(scroll_pos);
+		set_scroll_vert_pos_row(scroll_pos);
 	} else {
 		setCursorRow(0);
-		set_scroll_vert_pos_px(0);
+		set_scroll_vert_pos_row(0);
 	}
 	updateVisibility();
 }
@@ -2119,7 +2141,7 @@ void AbstractTextEditorApplication::paintLineNumbers(std::function<void(int, QSt
 	int left_margin = editor_cx->viewport_org_x_cols;
 
 	for (int i = 0; i <= editor_cx->viewport_height_rows; i++) {
-		row_index_t vrow = editor_cx->scroll_vert_pos_px + i;
+		row_index_t vrow = editor_cx->scroll_vert_pos_row + i;
 		auto LineNumberText = [&](int linenum){
 			if (linenum > 0) {
 				return QString::asprintf("%*u ", left_margin - rightpadding, linenum);
@@ -2285,7 +2307,7 @@ void AbstractTextEditorApplication::moveToTop()
 	set_current_visual_row(0);
 	set_current_visual_col(0);
 	// cx()->current_visual_vcol_hint = 0;
-	set_scroll_vert_pos_px(0);
+	set_scroll_vert_pos_row(0);
 	scrollToTop();
 	updateVisibility();
 }

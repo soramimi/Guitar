@@ -352,7 +352,7 @@ texteditor::RowCol TextEditorView::vpos_from_px(QPoint const &pt)
 {
 	TextEditorContext *cx = this->cx();
 	const int y = pt.y() / line_height_px();
-	const row_index_t vrow = y + scroll_vert_pos_px() - cx->viewport_org_y_rows;
+	const row_index_t vrow = y + scroll_vert_pos_row() - cx->viewport_org_y_rows;
 	const int max_vrow = visual_nlines();
 	if (vrow >= max_vrow) {
 		// 最終行より下だったら、最終行の列数を返す
@@ -468,28 +468,40 @@ void TextEditorView::updateScrollBarRange()
 	QScrollBar *vsb = m->scroll_bar_v;
 	QScrollBar *hsb = m->scroll_bar_h;
 	
+	auto Disable = [](QScrollBar *sb){
+		sb->setRange(0, 0);
+		sb->setPageStep(0);
+		sb->setValue(0);
+	};
+	
 	if (vsb) {
 		vsb->blockSignals(true);
-		vsb->setRange(0, std::max<row_index_t>(0, visual_nlines() - cx()->viewport_height_rows / 2));
-		vsb->setPageStep(editor_viewport_height());
-		vsb->setValue(scroll_vert_pos_px());
+		if (isScrollEnabled()) {
+			vsb->setRange(0, std::max<row_index_t>(0, visual_nlines() - cx()->viewport_height_rows / 2));
+			vsb->setPageStep(editor_viewport_height());
+			vsb->setValue(scroll_vert_pos_row());
+		} else {
+			Disable(vsb);
+		}
 		vsb->blockSignals(false);
 	}
 
 	if (hsb) {
 		hsb->blockSignals(true);
-		if (fixedwidth) {
-			hsb->setRange(0, 0);
-			hsb->setPageStep(0);
-			hsb->setValue(0);
+		if (isScrollEnabled()) {
+			if (fixedwidth) {
+				Disable(hsb);
+			} else {
+				auto half_of_textarea_width_px = (client_width_px() - linenum_area_width_px()) / 2; // テキスト表示領域の半分の幅
+				int w = m->max_text_width_px - half_of_textarea_width_px; // テキスト表示領域の半分の幅を引くことで、スクロールバーの最大値を調整する
+				hsb->setRange(0, w);
+				hsb->setPageStep(w / 10);
+				hsb->setValue(scroll_horz_pos_px());
+			}
+			hsb->setVisible(!fixedwidth);
 		} else {
-			auto half_of_textarea_width_px = (client_width_px() - linenum_area_width_px()) / 2; // テキスト表示領域の半分の幅
-			int w = m->max_text_width_px - half_of_textarea_width_px; // テキスト表示領域の半分の幅を引くことで、スクロールバーの最大値を調整する
-			hsb->setRange(0, w);
-			hsb->setPageStep(w / 10);
-			hsb->setValue(scroll_horz_pos_px());
+			Disable(hsb);
 		}
-		hsb->setVisible(!fixedwidth);
 		hsb->blockSignals(false);
 	}
 
@@ -517,7 +529,7 @@ void TextEditorView::updateVisibility(update_visibility_option_t const &arg)
 	update();
 	
 	if (arg.emit_event) {
-		emit moved(current_visual_row(), current_visual_col(), scroll_vert_pos_px(), scroll_horz_pos_px());
+		emit moved(current_visual_row(), current_visual_col(), scroll_vert_pos_row(), scroll_horz_pos_px());
 	}
 }
 
@@ -542,10 +554,10 @@ void TextEditorView::move(int cur_row, int cur_col, int scr_y_px, int scr_x_px, 
 	if (isWidthFixed()) {
 		scr_x_px = 0;
 	}
-	if ((cur_row >= 0 && current_visual_row() != cur_row) || (cur_col >= 0 && current_visual_col() != cur_col) || scroll_vert_pos_px() != scr_y_px || scroll_horz_pos_px() != scr_x_px) {
+	if ((cur_row >= 0 && current_visual_row() != cur_row) || (cur_col >= 0 && current_visual_col() != cur_col) || scroll_vert_pos_row() != scr_y_px || scroll_horz_pos_px() != scr_x_px) {
 		if (cur_row >= 0) set_current_visual_row(cur_row);
 		if (cur_col >= 0) set_current_visual_col(cur_col);
-		if (scr_y_px >= 0) set_scroll_vert_pos_px(scr_y_px);
+		if (scr_y_px >= 0) set_scroll_vert_pos_row(scr_y_px);
 		if (scr_x_px >= 0) set_scroll_horz_pos_px(scr_x_px);
 		update_visibility_option_t opt;
 		opt.ensure_current_line_visible = false;
@@ -610,7 +622,7 @@ void TextEditorView::drawFocusFrame(QPainter *pr)
  */
 int TextEditorView::scrollTopRow() const
 {
-	return editor_cx->scroll_vert_pos_px;
+	return editor_cx->scroll_vert_pos_row;
 }
 
 int TextEditorView::view_y_from_vrow(row_index_t vrow) const
@@ -713,10 +725,10 @@ void TextEditorView::paintEvent(QPaintEvent *)
 
 	// 文書全体に存在する表示行数。空Documentでは0であり、仮想行は含まない。
 	const uint64_t total_rows = total_visual_row_count();
-	// 名前にpxが残っているが、scroll_vert_pos_px()の実態はビューポート上端の表示行番号。
+	// 名前にpxが残っているが、scroll_vert_pos_row()の実態はビューポート上端の表示行番号。
 	// 負値をuint64_tへ変換して巨大値にしないよう、描画計算では0へ丸める。
-	const uint64_t scroll_row = scroll_vert_pos_px() > 0
-		? static_cast<uint64_t>(scroll_vert_pos_px()) : 0;
+	const uint64_t scroll_row = scroll_vert_pos_row() > 0
+		? static_cast<uint64_t>(scroll_vert_pos_row()) : 0;
 	// ビューポート上端から文書末尾までに実在する表示行数。末尾以降では0。
 	const uint64_t remaining_rows = total_rows > scroll_row ? total_rows - scroll_row : 0;
 	// 空DocumentでもpaintLineNumbers()は編集開始位置として行番号1を描く。
@@ -1309,6 +1321,11 @@ void TextEditorView::resizeEvent(QResizeEvent * /*event*/)
 
 void TextEditorView::wheelEvent(QWheelEvent *event)
 {
+	if (!isScrollEnabled()) {
+		event->ignore();
+		return;
+	}
+	
 	int pos = 0;
 	m->wheel_delta += event->angleDelta().y();
 	while (m->wheel_delta >= 40) {
@@ -1377,6 +1394,18 @@ void TextEditorView::contextMenuEvent(QContextMenuEvent *event)
 			return;
 		}
 	}
+}
+
+void TextEditorView::setScrollEnabled(bool enabled)
+{
+	AbstractTextEditorApplication::setScrollEnabled(enabled);
+	if (m->scroll_bar_v) {
+		m->scroll_bar_v->setEnabled(enabled);
+	}
+	if (m->scroll_bar_h) {
+		m->scroll_bar_h->setEnabled(enabled);
+	}
+	updateScrollBarRange();
 }
 
 void TextEditorView::debug()

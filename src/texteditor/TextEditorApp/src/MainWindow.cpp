@@ -303,6 +303,8 @@ void MainWindow::on_action_debug_triggered()
 	if (!m->process_controller.start(executable, arguments, terminal_size)) {
 		statusBar()->showMessage(tr("端末プロセスを起動できませんでした: %1").arg(program), 10000);
 	}
+
+	// terminal()->setScrollEnabled(false);
 }
 
 void MainWindow::test()
