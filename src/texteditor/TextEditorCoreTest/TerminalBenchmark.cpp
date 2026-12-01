@@ -81,6 +81,7 @@ public:
 
 	void receive(std::string_view bytes, bool from_pty = false)
 	{
+		auto const before = elapsed;
 		auto const start = Clock::now();
 		if (from_pty) {
 			appendTerminalOutput(bytes);
@@ -89,7 +90,15 @@ public:
 			appendBulk(bytes);
 			if (follow && terminalOutputScrolled() && !terminalAlternateScreenActive()) moveToBottom();
 		}
-		if (enabled) updates.push_back(Clock::now() - start);
+		if (enabled) {
+			updates.push_back(Clock::now() - start);
+			Duration const parsed = elapsed[Parse] - before[Parse];
+			Duration const serialized = elapsed[Serialize] - before[Serialize];
+			parse.push_back(parsed);
+			serialize.push_back(serialized);
+			screen_model.push_back(parsed + serialized);
+			document_rows.push_back(elapsed[DocumentRows] - before[DocumentRows]);
+		}
 	}
 
 	int line_count() const { return visual_nlines(); }
@@ -103,6 +112,10 @@ public:
 	}
 	std::vector<Duration> updates;
 	std::vector<Duration> paints;
+	std::vector<Duration> parse;
+	std::vector<Duration> serialize;
+	std::vector<Duration> screen_model;
+	std::vector<Duration> document_rows;
 	std::optional<Clock::time_point> echo_sent;
 	bool exit_after_echo_paint = false;
 	bool echo_received = false;
@@ -280,6 +293,10 @@ int main(int argc, char **argv)
 	report_rss(history + count);
 	std::printf("retained_history_rows=%d\n", std::max(0, view.line_count() - rows));
 	report("append", std::move(view.updates));
+	report("parse", std::move(view.parse));
+	report("serialize", std::move(view.serialize));
+	report("screen_model", std::move(view.screen_model));
+	report("document_rows", std::move(view.document_rows));
 	report(repaint ? "forced_paint" : "event_loop_paint", std::move(view.paints));
 	std::printf("parse_total_ms=%.4f serialize_total_ms=%.4f document_rows_excluding_layout_ms=%.4f "
 		"row_insert_total_ms=%.4f row_remove_total_ms=%.4f row_layout_and_index_ms=%.4f\n",
