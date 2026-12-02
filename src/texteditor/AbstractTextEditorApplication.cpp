@@ -37,32 +37,30 @@ row_index_t to_row_count(uint64_t count)
 	return static_cast<row_index_t>(std::min<uint64_t>(count, static_cast<uint64_t>(std::numeric_limits<row_index_t>::max())));
 }
 
-
-
 }
 
 using namespace texteditor;
 
 struct AbstractTextEditorApplication::Private {
-	bool is_changed = false;        // 保存後に文書が変更されたか
-	bool is_read_only = false;      // trueなら文書を変更する操作を拒否する
-	bool is_terminal_mode = false;  // 端末出力向けの追記・エスケープ処理を使うか
-	bool is_cursor_visible = true;  // カーソル描画を許可するか
-	State state = State::Normal;    // エディタの実行状態
-	int client_width_px = 0;     // ウィジェット全体の幅
-	int client_height_px = 0;    // ウィジェット全体の高さ
-	int content_width_px = -1;      // 行番号領域を除く折り返し可能幅
-	bool auto_layout = false;       // resize時にビューポートと折り返しを更新するか
-	QString recently_used_path;     // Open/Saveダイアログの基準パス
-	bool show_line_number = true;  // 行番号領域を描画するか
+	bool is_changed = false; // 保存後に文書が変更されたか
+	bool is_read_only = false; // trueなら文書を変更する操作を拒否する
+	bool is_terminal_mode = false; // 端末出力向けの追記・エスケープ処理を使うか
+	bool is_cursor_visible = true; // カーソル描画を許可するか
+	State state = State::Normal; // エディタの実行状態
+	int client_width_px = 0; // ウィジェット全体の幅
+	int client_height_px = 0; // ウィジェット全体の高さ
+	int content_width_px = -1; // 行番号領域を除く折り返し可能幅
+	bool auto_layout = false; // resize時にビューポートと折り返しを更新するか
+	QString recently_used_path; // Open/Saveダイアログの基準パス
+	bool show_line_number = true; // 行番号領域を描画するか
 	int left_margin = AbstractTextEditorApplication::LINE_NUMBER_AREA_WIDTH; // 左余白（基準文字数）
 
 	bool is_painting_suppressed = false; // 一括更新中などに再描画を抑える
-	int line_margin = 3;                  // カーソル自動スクロール時に確保する上下行数
+	int line_margin = 3; // カーソル自動スクロール時に確保する上下行数
 	WriteMode write_mode = WriteMode::Insert; // 挿入または上書きモード
 	Qt::KeyboardModifiers keyboard_modifiers = Qt::KeyboardModifier::NoModifier; // 最後の入力修飾キー
-	bool ctrl_modifier = false;           // keyboard_modifiersから展開したCtrl状態
-	bool shift_modifier = false;          // keyboard_modifiersから展開したShift状態
+	bool ctrl_modifier = false; // keyboard_modifiersから展開したCtrl状態
+	bool shift_modifier = false; // keyboard_modifiersから展開したShift状態
 
 	bool cursor_moved_by_mouse = false; // terminal modeで末尾追従を判断するための移動元
 
@@ -71,16 +69,16 @@ struct AbstractTextEditorApplication::Private {
 
 	struct Selection {
 		SelectionAnchor start; // 選択開始位置（論理座標）
-		SelectionAnchor end;   // 選択終了位置（論理座標）
+		SelectionAnchor end; // 選択終了位置（論理座標）
 	};
 	Selection selection;
-	
+
 	struct {
 		texteditor::Font fixed; // タブ・基準セル・行番号に使う等幅フォント
-		texteditor::Font text;  // 本文描画と実際の文字幅計測に使うフォント
+		texteditor::Font text; // 本文描画と実際の文字幅計測に使うフォント
 	} font;
-	
-	int top_margin_px = 0;    // 1表示行の上側余白
+
+	int top_margin_px = 0; // 1表示行の上側余白
 	int bottom_margin_px = 1; // 1表示行の下側余白
 	// fixed/textフォントのいずれかが変わるたび増加する。LinePropertyの
 	// metrics_revisionと比較して、文字位置計算結果を再利用できるか判定する。
@@ -240,7 +238,7 @@ void AbstractTextEditorApplication::_update_logical_pos_cache() const
 
 	row_index_t vrow = current_visual_row();
 	col_index_t vcol = current_visual_col();
-	
+
 	// カーソルは描画・上下移動に都合のよい表示座標で保持する。
 	// 編集操作の直前に、折り返し断片の先頭論理列と表示列を合成して論理座標へ戻す。
 	// NoWrapではLineIndexMapを構築しないため、必ずモードを考慮する共通変換を使う。
@@ -309,7 +307,7 @@ void AbstractTextEditorApplication::set_scroll_vert_pos_row(int row)
 			row = 0;
 		}
 	}
-	
+
 	if (cx()->scroll_vert_pos_row != row) {
 		cx()->scroll_vert_pos_row = row;
 		need_to_update_scroll_bar();
@@ -371,22 +369,22 @@ Document::Line const *AbstractTextEditorApplication::currentLine() const
 
 //
 
-const SelectionAnchor &AbstractTextEditorApplication::selection_start() const
+SelectionAnchor const &AbstractTextEditorApplication::selection_start() const
 {
 	return m->selection.start;
 }
 
-const SelectionAnchor &AbstractTextEditorApplication::selection_end() const
+SelectionAnchor const &AbstractTextEditorApplication::selection_end() const
 {
 	return m->selection.end;
 }
 
-void AbstractTextEditorApplication::set_selection_start(const SelectionAnchor &anchor)
+void AbstractTextEditorApplication::set_selection_start(SelectionAnchor const &anchor)
 {
 	m->selection.start = anchor;
 }
 
-void AbstractTextEditorApplication::set_selection_end(const SelectionAnchor &anchor)
+void AbstractTextEditorApplication::set_selection_end(SelectionAnchor const &anchor)
 {
 	m->selection.end = anchor;
 }
@@ -408,10 +406,9 @@ void AbstractTextEditorApplication::sync_selection()
 
 void AbstractTextEditorApplication::clear_selection()
 {
-	m->selection.start = {};
-	m->selection.end = {};
+	m->selection.start = { };
+	m->selection.end = { };
 }
-
 
 /**
  * @brief UTF-8行をCharacter列へ変換する。X座標はCharBufferが必要時に一括計算する
@@ -424,28 +421,28 @@ void AbstractTextEditorApplication::clear_selection()
  */
 CharBuffer AbstractTextEditorApplication::_parse_line(TextEditorContext const *cx, Document::Line const *line) const
 {
-	if (!line) return {};
+	if (!line) return { };
 
 	// 解析結果は表示行番号ではなくLine自身に帰属させる。行の挿入・削除で
 	// 表示行番号が変化しても、同じLineのキャッシュはそのまま利用できる。
 	Document::LineProperty *detail = line->detail();
 	if (detail
-			&& detail->text_revision == line->sp->meta.text_revision
-			&& detail->metrics_revision == m->metrics_revision) {
+		&& detail->text_revision == line->sp->meta.text_revision
+		&& detail->metrics_revision == m->metrics_revision) {
 		return detail->chars;
 	}
-	
+
 	CharBuffer ret;
-	
+
 	std::string_view text = line->text();
 
 	// experimental: keyword matching
 	constexpr bool experimental_keyword_matching = false;
 	std::vector<std::unique_ptr<PatternState>> patterns;
 	Keywords keywords;
-	
+
 	EscapeSequence escseq;
-	
+
 	int col = 0;
 	size_t len = text.size();
 	if (len > 0) {
@@ -454,7 +451,7 @@ CharBuffer AbstractTextEditorApplication::_parse_line(TextEditorContext const *c
 		utf8 u8(src, len);
 		while (1) {
 			int n = 0;
-			const size_t offset_before = u8.offset();
+			size_t const offset_before = u8.offset();
 			char32_t c = u8.next();
 			// next()は入力終端とU+0000の双方で0を返す。入力位置が進んだ場合は
 			// 実際のNUL文字なので、後続テキストを失わず1文字として保持する。
@@ -472,9 +469,9 @@ CharBuffer AbstractTextEditorApplication::_parse_line(TextEditorContext const *c
 			col += n;
 
 			size_t curr_offset = ret.size();
-			
+
 			bool printable = true;
-			
+
 			if (isTerminalMode()) {
 				if (escseq.update(c)) {
 					printable = false;
@@ -482,7 +479,7 @@ CharBuffer AbstractTextEditorApplication::_parse_line(TextEditorContext const *c
 					printable = false;
 				}
 			}
-			
+
 			if (printable != false) {
 				Character r(c);
 				if (escseq.has_color()) {
@@ -493,7 +490,7 @@ CharBuffer AbstractTextEditorApplication::_parse_line(TextEditorContext const *c
 				}
 				ret.emplace_back(r);
 			}
-			
+
 			if (experimental_keyword_matching) {
 				// debug_textの検出は、パターンの長さが一致するまで保持し、最後に一致した範囲を赤色にする。
 				for (size_t i = patterns.size(); i > 0; i--) {
@@ -515,7 +512,7 @@ CharBuffer AbstractTextEditorApplication::_parse_line(TextEditorContext const *c
 			}
 		}
 	}
-	
+
 	if (!detail) {
 		detail = const_cast<Document::Line *>(line)->new_detail();
 	}
@@ -556,16 +553,15 @@ CharBuffer *AbstractTextEditorApplication::parse_line(row_index_t vrow) const
  */
 LineIndexMap::LogicalPosition AbstractTextEditorApplication::query_logical_for_visual_row(row_index_t vrow) const
 {
-	if (vrow < 0) return {};
-	
+	if (vrow < 0) return { };
+
 	LineIndexMap::LogicalPosition ret;
-	
+
 	if (wrappingMode() == WrappingMode::NoWrap) {
 		ret.lrow = std::min(vrow, visual_nlines()); // NoWrapの場合、論理行と物理行は同じ
 		ret.lcol = 0;
 	} else {
 		ret = cx()->line_index_map.visual_to_logical(vrow);
-		
 	}
 	return ret;
 }
@@ -596,8 +592,8 @@ void AbstractTextEditorApplication::invalidate_visual_line_details(row_index_t v
 	// 表示行は安定IDではないため、LineIndexMapで現在の断片へ解決してから破棄する。
 	// n == size_t(-1) は末尾までを表す。
 	if (vrow < 0) return;
-	const row_index_t count = visual_nlines();
-	const row_index_t end = (n == size_t(-1))
+	row_index_t const count = visual_nlines();
+	row_index_t const end = (n == size_t(-1))
 		? count
 		: std::min<row_index_t>(count, vrow + static_cast<row_index_t>(n));
 	while (vrow < end) {
@@ -637,7 +633,7 @@ size_t AbstractTextEditorApplication::layoutThreadCount() const
 
 void AbstractTextEditorApplication::setScrollEnabled(bool enabled)
 {
-	m->scroll_enabled = enabled;	
+	m->scroll_enabled = enabled;
 }
 
 bool AbstractTextEditorApplication::isScrollEnabled() const
@@ -664,21 +660,21 @@ bool AbstractTextEditorApplication::isScrollEnabled() const
  */
 std::vector<Document::Line> AbstractTextEditorApplication::_wrap_line(Document::Line line, texteditor::Font const *textfont) const
 {
-	if (wrappingMode() == WrappingMode::NoWrap) return {};
-	
+	if (wrappingMode() == WrappingMode::NoWrap) return { };
+
 	if (!textfont) {
 		textfont = &text_font();
 	}
-	
-	const int width_px = m->content_width_px; // 折り返し幅（ピクセル単位）
-	
+
+	int const width_px = m->content_width_px; // 折り返し幅（ピクセル単位）
+
 	std::vector<CharBuffer> chrs_out;
 	// _parse_line()はtext/metrics revisionが一致すればデコード・文字幅計算済みの
 	// CharBufferを返す。したがって幅だけの変更では分割位置の探索だけをやり直す。
-	const CharBuffer chrs_in = _parse_line(&line);
-	
+	CharBuffer const chrs_in = _parse_line(&line);
+
 	if (chrs_in.empty()) {
-		chrs_out.push_back({});
+		chrs_out.push_back({ });
 	} else {
 		std::u32string text;
 		text.reserve(chrs_in.size());
@@ -689,11 +685,12 @@ std::vector<Document::Line> AbstractTextEditorApplication::_wrap_line(Document::
 		// 論理行を一度だけQStringへ変換し、コードポイント位置からUTF-16位置への
 		// 対応表を使って計測範囲を切り出す。サロゲートペアも2 code unitとして扱う。
 		texteditor::Utf16Text utf16_text(text);
-		auto measure = [&](size_t from, size_t to){
+		auto measure = [&](size_t from, size_t to) {
 			return textfont->text_width(utf16_text.mid(from, to));
 		};
 		wrap_algorithm::Mode mode = wrappingMode() == WrappingMode::WordWrap
-			? wrap_algorithm::Mode::WordWrap : wrap_algorithm::Mode::CharWrap;
+			? wrap_algorithm::Mode::WordWrap
+			: wrap_algorithm::Mode::CharWrap;
 		std::vector<size_t> points = wrap_algorithm::compute_wrap_points(text, width_px, mode, measure);
 
 		size_t begin = 0;
@@ -710,7 +707,7 @@ std::vector<Document::Line> AbstractTextEditorApplication::_wrap_line(Document::
 		}
 		Q_ASSERT(begin == chrs_in.size());
 	}
-	
+
 	std::vector<Document::Line> ret;
 	{
 		// 現段階では各断片を独立したUTF-8 Lineとして保持する。
@@ -719,7 +716,7 @@ std::vector<Document::Line> AbstractTextEditorApplication::_wrap_line(Document::
 		for (CharBuffer const &w : chrs_out) {
 			std::vector<char> v;
 			for (Character const &c : *w.vec) {
-				unicode_helper_::encode_utf8(c.unicode, [&](char d){v.push_back(d);});
+				unicode_helper_::encode_utf8(c.unicode, [&](char d) { v.push_back(d); });
 			}
 			Document::Line line(std::move(v));
 			line.sp->meta.logical_col_pos = logical_col;
@@ -769,7 +766,7 @@ row_index_t AbstractTextEditorApplication::lrow_to_vrow(row_index_t lrow) const
 	if (wrappingMode() == WrappingMode::NoWrap) {
 		return std::min(lrow, visual_nlines());
 	}
-	
+
 	auto pos = cx()->line_index_map.logical_to_visual(lrow, 0);
 	return pos.vrow;
 }
@@ -779,7 +776,7 @@ row_index_t AbstractTextEditorApplication::vrow_to_lrow(row_index_t vrow) const
 	if (wrappingMode() == WrappingMode::NoWrap) {
 		return std::min(vrow, visual_nlines());
 	}
-	
+
 	auto pos = cx()->line_index_map.visual_to_logical(vrow);
 	return pos.lrow;
 }
@@ -787,7 +784,7 @@ row_index_t AbstractTextEditorApplication::vrow_to_lrow(row_index_t vrow) const
 RowCol AbstractTextEditorApplication::visual_position(SelectionAnchor const &a) const
 {
 	if (wrappingMode() == WrappingMode::NoWrap) {
-		return {a.lrow, a.lcol};
+		return { a.lrow, a.lcol };
 	} else {
 		auto pos = cx()->line_index_map.logical_to_visual(a.lrow, a.lcol);
 		return RowCol(pos.vrow, pos.vcol);
@@ -822,14 +819,14 @@ bool AbstractTextEditorApplication::_update_line(row_index_t lrow, std::optional
 	bool force, bool invalidate_count)
 {
 	bool vline_count_changed = false;
-	
+
 	Document *doc = &cx()->engine->document;
 	std::vector<Document::Line> *llines = &doc->logical_lines;
 	if (lrow >= 0 && static_cast<size_t>(lrow) < llines->size()) {
 		Document::Line *ll = &(*llines)[lrow];
-		
-		const size_t nvlines = ll->sp->meta.visual_lines.size(); // 折り返し前の物理行数
-		
+
+		size_t const nvlines = ll->sp->meta.visual_lines.size(); // 折り返し前の物理行数
+
 		if (text) { // テキストが指定されている場合、論理行のテキストを更新する
 			// set_text()で解析revisionを進め、その行の派生データだけを失効させる。
 			// 後続論理行の折り返し結果は内容に依存しないので再計算しない。
@@ -837,17 +834,17 @@ bool AbstractTextEditorApplication::_update_line(row_index_t lrow, std::optional
 			ll->clear_visual_lines();
 			ll->sp->meta.detail.reset();
 		}
-		
+
 		// visual_linesとLineIndexMapは必ずこの順で同じ処理内から更新する。
 		// 片方だけが新しい状態になる期間を関数外へ持ち出さない。
 		TERMINAL_BENCHMARK_START(RowLayout);
 		wrap_line(ll, force); // 折り返し処理を行う
 		update_line_index_map(lrow, ll); // 論理行に対応する物理行数を更新
 		TERMINAL_BENCHMARK_STOP(RowLayout);
-		
+
 		vline_count_changed = (nvlines != ll->sp->meta.visual_lines.size()); // 折り返し後の物理行数が変化したかどうか
 	}
-	
+
 	if (vline_count_changed && invalidate_count) {
 		invalidate_nlines_cache();
 	}
@@ -900,7 +897,7 @@ void AbstractTextEditorApplication::update_visual_lines_all()
 	for (Document::Line &line : *llines) {
 		line.detach_if_shared();
 	}
-	
+
 	if (m->wrapping_mode != WrappingMode::NoWrap) {
 		size_t const num_threads = std::min(m->layout_thread_count, std::max<size_t>(1, llines->size()));
 		if (num_threads == 1) { // シングルスレッド
@@ -916,9 +913,9 @@ void AbstractTextEditorApplication::update_visual_lines_all()
 				std::mutex mutex;
 				std::vector<std::thread> thread(num_threads);
 				std::atomic<size_t> index = 0;
-				const size_t nlines = llines->size();
+				size_t const nlines = llines->size();
 				for (size_t i = 0; i < num_threads; i++) {
-					thread[i] = std::thread([&](){
+					thread[i] = std::thread([&]() {
 						texteditor::Font textfont;
 						{
 							// 複製中に他スレッドのmutex保護区間で元のFontが使われないよう排他する
@@ -956,7 +953,7 @@ void AbstractTextEditorApplication::update_visual_lines_all()
 		Q_ASSERT(cx->line_index_map.total_logical_row_count() == document()->logical_lines.size());
 	}
 	m->full_wrap_update_needed = false;
-	
+
 	updateScrollBarRange();
 }
 
@@ -976,7 +973,7 @@ bool AbstractTextEditorApplication::commit_line(row_index_t lrow, CharBuffer con
 	// 終端として扱うため、1コードポイントずつ直接エンコードする。
 	std::vector<char> ba;
 	for (Character const &c : *vec.vec) {
-		unicode_helper_::encode_utf8(c.unicode, [&](char byte){
+		unicode_helper_::encode_utf8(c.unicode, [&](char byte) {
 			ba.push_back(byte);
 		});
 	}
@@ -987,9 +984,9 @@ bool AbstractTextEditorApplication::commit_line(row_index_t lrow, CharBuffer con
 		newline.sp->meta.type = Document::LineType::Normal;
 		llines->push_back(newline);
 	}
-	
+
 	invalidate_logical_row_info(lrow);
-	
+
 	return _update_line(lrow, ba, false);
 }
 
@@ -1067,7 +1064,7 @@ void AbstractTextEditorApplication::setDocument(std::vector<Document::Line> cons
 {
 	std::vector<Document::Line> *lines = documentLinesForWrite(false);
 	if (!lines) return;
-	
+
 	if (source) {
 		// 編集やレイアウトキャッシュの更新が呼び出し元のLineへ波及しないよう、
 		// テキストと表示属性だけを複製する。
@@ -1097,7 +1094,7 @@ void AbstractTextEditorApplication::insert_line(row_index_t lrow)
 	llines->insert(llines->begin() + lrow, Document::Line::NormalEmptyLine());
 	// LineIndexMapのキーは論理行の位置なので、同じ位置へ空エントリを挿入し、
 	// 後続キーもDocumentと一緒にシフトさせる。commit_line()が直後に実値へ更新する。
-	cx()->line_index_map.insert(lrow, {});
+	cx()->line_index_map.insert(lrow, { });
 
 	invalidate_nlines_cache();
 }
@@ -1109,7 +1106,7 @@ CharBuffer AbstractTextEditorApplication::parse_logical_line(TextEditorContext c
 		Document::Line const *line = &lines[lrow];
 		return _parse_line(line);
 	}
-	return {};
+	return { };
 }
 
 bool AbstractTextEditorApplication::is_current_line_writable() const
@@ -1152,7 +1149,7 @@ TextEditorContext *AbstractTextEditorApplication::cx()
 	return editor_cx.get();
 }
 
-const TextEditorContext *AbstractTextEditorApplication::cx() const
+TextEditorContext const *AbstractTextEditorApplication::cx() const
 {
 	return const_cast<AbstractTextEditorApplication *>(this)->cx();
 }
@@ -1167,14 +1164,14 @@ void AbstractTextEditorApplication::new_document()
 {
 	// Document、座標変換索引、行数キャッシュを同時に初期化する。
 	// 空文書でも編集可能な論理行を必ず1行持たせる。
-	cx()->engine->document = {};
+	cx()->engine->document = { };
 	m->terminal_projection_valid = false;
-	cx()->cache = {};
+	cx()->cache = { };
 	cx()->line_index_map.clear();
 	m->full_wrap_update_needed = false;
 	insert_line(0);
-	commit_line(0, {});
-	setCursorPos({});
+	commit_line(0, { });
+	setCursorPos({ });
 	updateVisibility();
 }
 
@@ -1183,11 +1180,11 @@ void AbstractTextEditorApplication::setTextEditorEngine(TextEditorEngine_sp cons
 	// 外部から渡されたエンジンのDocumentは共有データであり、ここで初期化してはならない。
 	cx()->engine = e ? e : std::make_shared<TextEditorEngine>();
 	m->terminal_projection_valid = false;
-	cx()->cache = {};
+	cx()->cache = { };
 	cx()->line_index_map.clear();
 	m->full_wrap_update_needed = true;
 	update_visual_lines_all();
-	setCursorPos({});
+	setCursorPos({ });
 	updateVisibility();
 }
 
@@ -1198,6 +1195,8 @@ void AbstractTextEditorApplication::clear()
 		m->normal_terminal_viewport.reset();
 	}
 	setDocument(nullptr);
+
+	set_scroll_vert_pos_row(0);
 }
 
 void AbstractTextEditorApplication::writeNewLine()
@@ -1208,7 +1207,7 @@ void AbstractTextEditorApplication::writeNewLine()
 		if (document()->logical_lines.empty()) return;
 		// WordWrapでは空の索引エントリを逆引きすると末尾の次の論理行になる。
 		// 座標変換より先に空行を確定し、1表示行として索引へ登録する。
-		commit_line(0, {});
+		commit_line(0, { });
 	}
 
 	row_index_t vrow = current_visual_row();
@@ -1216,24 +1215,24 @@ void AbstractTextEditorApplication::writeNewLine()
 	col_index_t lcol = current_logical_col();
 	std::vector<Document::Line> const &lines = document()->logical_lines;
 	if (lrow < 0 || (size_t)lrow >= lines.size()) return;
-	
+
 	invalidate_visual_row_info(vrow);
-	
+
 	CharBuffer curr_line;
 	CharBuffer next_line;
-	
+
 	curr_line = parse_logical_line(cx(), lrow);
 	if (lcol < 0) {
 		lcol = 0;
 	} else if ((size_t)lcol > curr_line.size()) {
 		lcol = (col_index_t)curr_line.size();
 	}
-	
+
 	// 行を分割
 	next_line.insert(next_line.end(), curr_line.begin() + lcol, curr_line.end());
 	curr_line.resize(lcol);
 	curr_line.emplace_back('\n');
-	
+
 	// 現在の行を確定
 	commit_line(lrow, curr_line);
 
@@ -1251,7 +1250,7 @@ void AbstractTextEditorApplication::writeNewLine()
 
 bool AbstractTextEditorApplication::openFile(QString const &path, QString *error_message)
 {
-	auto SetError = [&](QString const &message){
+	auto SetError = [&](QString const &message) {
 		if (error_message) *error_message = message;
 	};
 	if (error_message) error_message->clear();
@@ -1317,11 +1316,11 @@ bool AbstractTextEditorApplication::openFile(QString const &path, QString *error
 
 	*document() = std::move(replacement);
 	m->terminal_projection_valid = false;
-	cx()->cache = {};
+	cx()->cache = { };
 	cx()->line_index_map.clear();
 	m->full_wrap_update_needed = true;
 	update_visual_lines_all();
-	
+
 	scrollToTop();
 
 	setRecentlyUsedPath(path);
@@ -1330,7 +1329,7 @@ bool AbstractTextEditorApplication::openFile(QString const &path, QString *error
 
 bool AbstractTextEditorApplication::saveFile(QString const &path, QString *error_message)
 {
-	auto SetError = [&](QString const &message){
+	auto SetError = [&](QString const &message) {
 		if (error_message) *error_message = message;
 	};
 	if (error_message) error_message->clear();
@@ -1341,10 +1340,10 @@ bool AbstractTextEditorApplication::saveFile(QString const &path, QString *error
 		return false;
 	}
 
-	const bool written = save([&file](char const *p, size_t n){
+	bool const written = save([&file](char const *p, size_t n) {
 		while (n > 0) {
-			const size_t chunk_size = std::min(n, (size_t)std::numeric_limits<qint64>::max());
-			const qint64 written_size = file.write(p, (qint64)chunk_size);
+			size_t const chunk_size = std::min(n, (size_t)std::numeric_limits<qint64>::max());
+			qint64 const written_size = file.write(p, (qint64)chunk_size);
 			if (written_size <= 0) return false;
 			p += written_size;
 			n -= (size_t)written_size;
@@ -1393,8 +1392,14 @@ void AbstractTextEditorApplication::ensure_current_line_visible()
 {
 	int margin = (cx()->viewport_height_rows >= m->line_margin * 2) ? m->line_margin : 0;
 	int pos = scroll_vert_pos_row();
-	int top = current_visual_row() - margin;
-	int bottom = current_visual_row() + 1 - editor_viewport_height() + margin;
+	int top = current_visual_row();
+	int bottom = current_visual_row() + 1 - editor_viewport_height();
+	if (isTerminalMode()) {
+		// nop
+	} else {
+		top -= margin;
+		bottom += margin;
+	}
 	pos = std::min(pos, top);
 	pos = std::max(pos, bottom);
 	pos = std::max(pos, 0);
@@ -1409,7 +1414,7 @@ bool AbstractTextEditorApplication::isWidthFixed() const
 texteditor::SavedPos AbstractTextEditorApplication::savePos()
 {
 	TextEditorContext *p = editor_cx.get();
-	if (!p) return {};
+	if (!p) return { };
 
 	texteditor::SavedPos pos;
 	pos.vrow = current_visual_row();
@@ -1422,7 +1427,7 @@ void AbstractTextEditorApplication::restorePos()
 {
 	TextEditorContext *p = editor_cx.get();
 	if (!p) return;
-	
+
 	set_current_visual_row(p->saved_pos.vrow);
 	set_current_visual_col(p->saved_pos.vcol);
 }
@@ -1431,7 +1436,7 @@ void AbstractTextEditorApplication::restorePos(texteditor::SavedPos const &pos)
 {
 	TextEditorContext *p = editor_cx.get();
 	if (!p) return;
-	
+
 	set_current_visual_row(pos.vrow);
 	set_current_visual_col(pos.vcol);
 }
@@ -1475,13 +1480,13 @@ void AbstractTextEditorApplication::update_font()
 	m->full_wrap_update_needed = true;
 }
 
-void AbstractTextEditorApplication::set_fixed_font(const QFont &font)
+void AbstractTextEditorApplication::set_fixed_font(QFont const &font)
 {
 	m->font.fixed.set_font(font);
 	update_font(); // タブ幅や基準セル幅が変わるため、全LinePropertyの計測結果を世代で失効させる。
 }
 
-void AbstractTextEditorApplication::set_text_font(const QFont &font)
+void AbstractTextEditorApplication::set_text_font(QFont const &font)
 {
 	m->font.text.set_font(font);
 	update_font(); // 本文の実ピクセル幅が変わるため、計測と折り返しの両方をやり直す。
@@ -1520,12 +1525,12 @@ void AbstractTextEditorApplication::setCursorRow(row_index_t vrow, bool auto_scr
 	if (vrow < 0) {
 		vrow = 0;
 	} else {
-		const row_index_t n = visual_nlines();
+		row_index_t const n = visual_nlines();
 		if (vrow >= n) {
 			vrow = (n > 0) ? (n - 1) : 0;
 		}
 	}
-	
+
 	if (current_visual_row() == vrow) return;
 
 	updateSelectionAnchor1(false);
@@ -1556,7 +1561,7 @@ void AbstractTextEditorApplication::setCursorCol(col_index_t vcol)
 	cx()->current_pos = currentPixelX(); // カーソルのピクセル位置を更新する
 }
 
-void AbstractTextEditorApplication::setCursorPos(const RowCol &vpos)
+void AbstractTextEditorApplication::setCursorPos(RowCol const &vpos)
 {
 	setCursorRow(vpos.row, false);
 	setCursorCol(vpos.col);
@@ -1569,7 +1574,7 @@ void AbstractTextEditorApplication::setCursorPosByMouse(RowCol vpos, QPoint pt)
 	cx()->current_pos.visual_x_px = pt.x(); // マウスでクリックした位置にカーソルを移動した場合は、現在のピクセル位置をマウスの位置に合わせる
 }
 
-int AbstractTextEditorApplication::nextTabStop(const TextEditorContext *cx, int x)
+int AbstractTextEditorApplication::nextTabStop(TextEditorContext const *cx, int x)
 {
 	x += cx->tab_indent_size;
 	x -= x % cx->tab_indent_size;
@@ -1597,11 +1602,10 @@ std::optional<CharBuffer> AbstractTextEditorApplication::edit_selection(EditOper
 	std::vector<Document::Line> const *llines = &document()->logical_lines;
 	// SelectionAnchorはイベント処理や座標変換から来るが、編集処理の境界でも検証する。
 	// 不正な行は拒否し、列は実際のコードポイント数へ丸めてiterator範囲を保証する。
-	if (a.lrow < 0 || b.lrow < 0 ||
-		a.lrow >= (row_index_t)llines->size() || b.lrow >= (row_index_t)llines->size()) {
+	if (a.lrow < 0 || b.lrow < 0 || a.lrow >= (row_index_t)llines->size() || b.lrow >= (row_index_t)llines->size()) {
 		return std::nullopt;
 	}
-	auto ClampColumn = [&](SelectionAnchor *anchor){
+	auto ClampColumn = [&](SelectionAnchor *anchor) {
 		CharBuffer chars = parse_logical_line(cx(), anchor->lrow);
 		if (anchor->lcol < 0) {
 			anchor->lcol = 0;
@@ -1613,7 +1617,7 @@ std::optional<CharBuffer> AbstractTextEditorApplication::edit_selection(EditOper
 	ClampColumn(&b);
 	if (a == b) return std::nullopt;
 
-	auto UpdateVisibility = [&](){
+	auto UpdateVisibility = [&]() {
 		update_visibility_option_t opt;
 		opt.ensure_current_line_visible = false;
 		opt.auto_scroll = false;
@@ -1625,16 +1629,16 @@ std::optional<CharBuffer> AbstractTextEditorApplication::edit_selection(EditOper
 		invalidate_visual_row_info(lrow_to_vrow(a.lrow));
 		cut_or_delete = true;
 	}
-	
+
 	CharBuffer out;
-	
-	auto AppendClipText = [&out](CharBuffer &chars, size_t begin, size_t end){
+
+	auto AppendClipText = [&out](CharBuffer &chars, size_t begin, size_t end) {
 		// 空行では&chars[0]を作れない。iteratorの範囲も空ならinsert自体を省略する。
 		if (&out && begin < end) {
 			out.insert(out.end(), chars.begin() + begin, chars.begin() + end);
 		}
 	};
-	
+
 	row_index_t end_lrow = std::min(b.lrow + 1, (row_index_t)llines->size());
 	if (a.lrow == b.lrow) { // 選択範囲が1行のみの場合
 		if (a.lcol < b.lcol) {
@@ -1700,18 +1704,18 @@ std::optional<CharBuffer> AbstractTextEditorApplication::edit_selection(EditOper
 	}
 
 	UpdateVisibility();
-	
-	return out;	
+
+	return out;
 }
 
 void AbstractTextEditorApplication::_edit_op(EditOperation op)
 {
 	auto opt = edit_selection(op);
 	if (!opt) return;
-	
+
 	CharBuffer const &cutbuf = *opt;
 
-	std::vector<char32_t > c32buf;
+	std::vector<char32_t> c32buf;
 	c32buf.reserve(cutbuf.size());
 	for (Character const &c : cutbuf) {
 		c32buf.push_back(c.unicode);
@@ -1719,7 +1723,7 @@ void AbstractTextEditorApplication::_edit_op(EditOperation op)
 
 	std::vector<char16_t> u16buf;
 	u16buf.reserve(1024);
-	utf32(c32buf.data(), c32buf.size()).to_utf16([&](uint16_t c){
+	utf32(c32buf.data(), c32buf.size()).to_utf16([&](uint16_t c) {
 		u16buf.push_back(c);
 		return true;
 	});
@@ -1760,9 +1764,9 @@ void AbstractTextEditorApplication::doDelete()
 	if (deleteIfSelected()) {
 		return;
 	}
-	
+
 	Document *doc = document();
-	
+
 	row_index_t lrow = current_logical_row();
 	col_index_t lcol = current_logical_col();
 	CharBuffer chars = parse_logical_line(cx(), lrow);
@@ -1794,23 +1798,23 @@ void AbstractTextEditorApplication::doDelete()
 
 	row_index_t vrow = lrow_to_vrow(lrow);
 	col_index_t vcol = current_visual_col();
-	
+
 	row_index_t invalidate_vrow = -1; // 物理行情報を無効化する論理行番号
-	
+
 	if (commit_line(lrow, chars)) {
 		// 折り返し後の物理行数が変化した場合は、次の行以降の物理行情報を無効化する
 		invalidate_vrow = vrow + 1;
 	}
-	
+
 	if (delete_nl) {
 		// 削除した文字が改行コードなら、現在行以降の物理行情報を無効化する
 		invalidate_vrow = vrow;
 	}
-	
+
 	if (invalidate_vrow != -1) {
 		invalidate_visual_row_info(invalidate_vrow);
 	}
-	
+
 	vcol = lcol; // 論理行から物理行を再計算
 	{
 		std::vector<Document::Line> const *llines = &doc->logical_lines;
@@ -1826,12 +1830,12 @@ void AbstractTextEditorApplication::doDelete()
 			vcol -= static_cast<col_index_t>(chars.size()); // 現在の桁数を引いて、次の折り返し行へ進む
 			vrow++;
 		}
-		const int n = visual_nlines();
+		int const n = visual_nlines();
 		if (n > 0 && vrow >= n) { // カーソル行が折り返し後の物理行数を超えた場合は、最終行に移動する
 			vrow = n - 1;
 		}
 	}
-	setCursorPos({vrow, vcol}); // カーソル位置を更新
+	setCursorPos({ vrow, vcol }); // カーソル位置を更新
 
 	updateVisibility();
 }
@@ -1913,7 +1917,7 @@ void AbstractTextEditorApplication::moveCursorHome(bool consider_indent)
 		if (vrow == lrow_to_vrow(current_logical_row())) { // 論理行の先頭なら
 			CharBuffer const *vline = parse_current_line();
 			if (vline) {
-				const col_index_t ncols = vline->size();
+				col_index_t const ncols = vline->size();
 				col_index_t indent_vcol = 0;
 				while (indent_vcol < ncols) {
 					char32_t c = (*vline)[indent_vcol].unicode;
@@ -1928,7 +1932,7 @@ void AbstractTextEditorApplication::moveCursorHome(bool consider_indent)
 			}
 		}
 	}
-	
+
 	setCursorCol(vcol);
 	updateVisibility();
 }
@@ -1937,9 +1941,9 @@ void AbstractTextEditorApplication::moveCursorEnd()
 {
 	CharBuffer const *vline = parse_current_line();
 	if (!vline) return;
-	
+
 	col_index_t col = vline->size();
-	
+
 	while (col > 0) { // 行末の改行コードを飛ばす
 		char32_t c = (*vline)[col - 1].unicode;
 		if (c == '\r' || c == '\n') {
@@ -1948,7 +1952,7 @@ void AbstractTextEditorApplication::moveCursorEnd()
 			break;
 		}
 	}
-	
+
 	setCursorCol(col);
 	updateVisibility();
 }
@@ -1957,7 +1961,7 @@ void AbstractTextEditorApplication::scrollUp()
 {
 	if (scroll_vert_pos_row() > 0) {
 		set_scroll_vert_pos_row(scroll_vert_pos_row() - 1);
-		
+
 		update_visibility_option_t opt;
 		opt.ensure_current_line_visible = false;
 		opt.auto_scroll = true;
@@ -1970,7 +1974,7 @@ void AbstractTextEditorApplication::scrollDown()
 	int limit = scrollBottomLimit();
 	if (scroll_vert_pos_row() < limit) {
 		set_scroll_vert_pos_row(scroll_vert_pos_row() + 1);
-		
+
 		update_visibility_option_t opt;
 		opt.ensure_current_line_visible = false;
 		opt.auto_scroll = true;
@@ -2017,13 +2021,13 @@ void AbstractTextEditorApplication::moveCursorLeft()
 			return;
 		}
 	}
-	
+
 	col_index_t vcol = current_visual_col();
 	if (vcol == 0) { // 行頭なら
 		row_index_t vrow = current_visual_row();
 		if (vrow > 0) {
-			const auto prev_pos = query_logical_for_visual_row(vrow - 1);
-			const auto curr_pos = query_logical_for_visual_row(vrow);
+			auto const prev_pos = query_logical_for_visual_row(vrow - 1);
+			auto const curr_pos = query_logical_for_visual_row(vrow);
 			setCursorRow(vrow - 1); // 上へ移動
 			moveCursorEnd(); // 行末へ移動
 			if (prev_pos.lrow == curr_pos.lrow) { // 同じ論理行の続きなら
@@ -2049,7 +2053,7 @@ void AbstractTextEditorApplication::moveCursorRight()
 		}
 	}
 
-	auto MoveToNextRow = [this](){
+	auto MoveToNextRow = [this]() {
 		int next_vrow = current_visual_row() + 1;
 		if (next_vrow < visual_nlines()) {
 			setCursorRow(next_vrow, false);
@@ -2058,8 +2062,8 @@ void AbstractTextEditorApplication::moveCursorRight()
 		}
 		return false;
 	};
-	
-	auto MoveColumn = [this](col_index_t vcol){
+
+	auto MoveColumn = [this](col_index_t vcol) {
 		if (vcol != current_visual_col()) {
 			setCursorCol(vcol);
 			updateVisibility();
@@ -2067,15 +2071,15 @@ void AbstractTextEditorApplication::moveCursorRight()
 		}
 		return false;
 	};
-	
-	const auto curr_pos = query_logical_for_visual_row(current_visual_row());
-	const auto next_pos = query_logical_for_visual_row(current_visual_row() + 1);
-	
+
+	auto const curr_pos = query_logical_for_visual_row(current_visual_row());
+	auto const next_pos = query_logical_for_visual_row(current_visual_row() + 1);
+
 	CharBuffer const *vline = parse_current_line();
 	if (!vline) return;
-	
+
 	col_index_t vcol = current_visual_col();
-	
+
 	char32_t c = -1;
 	if (vcol >= 0 && static_cast<size_t>(vcol) < vline->size()) {
 		c = (*vline)[vcol].unicode;
@@ -2084,11 +2088,11 @@ void AbstractTextEditorApplication::moveCursorRight()
 		MoveToNextRow(); // 次の行の先頭へ移動
 		return;
 	}
-	
+
 	vcol++;
 	if (vcol > current_visual_col()) {
 		if (curr_pos.lrow == next_pos.lrow) { // 同じ論理行の続きなら
-			const size_t len = next_pos.lcol - curr_pos.lcol; // 物理行の長さ
+			size_t const len = next_pos.lcol - curr_pos.lcol; // 物理行の長さ
 			if (vcol >= 0 && static_cast<size_t>(vcol) >= len) { // 行末
 				if (MoveToNextRow()) return;
 			}
@@ -2134,7 +2138,7 @@ void AbstractTextEditorApplication::update_horz_scroll()
 {
 	if (isWidthFixed()) return; // 固定幅の場合は水平スクロールはしない
 
-	// 計算はすべてピクセル単位	
+	// 計算はすべてピクセル単位
 	int x = cx()->current_pos.absolute_x_px; // カーソルの絶対位置（行頭基準）
 	auto curr_scroll_pos = scroll_horz_pos_px(); // 現在の水平スクロール位置
 	auto textarea_width = client_width_px() - linenum_area_width_px(); // テキストエリアの幅
@@ -2164,7 +2168,7 @@ QString AbstractTextEditorApplication::statusLine() const
 
 void AbstractTextEditorApplication::paintLineNumbers(std::function<void(int, QString const &, Document::Line const *)> const &draw)
 {
-	auto Line = [&](row_index_t row)-> Document::Line const & {
+	auto Line = [&](row_index_t row) -> Document::Line const & {
 		return *visual_line(row);
 	};
 
@@ -2173,7 +2177,7 @@ void AbstractTextEditorApplication::paintLineNumbers(std::function<void(int, QSt
 
 	for (int i = 0; i <= editor_cx->viewport_height_rows; i++) {
 		row_index_t vrow = editor_cx->scroll_vert_pos_row + i;
-		auto LineNumberText = [&](int linenum){
+		auto LineNumberText = [&](int linenum) {
 			if (linenum > 0) {
 				return QString::asprintf("%*u ", left_margin - rightpadding, linenum);
 			}
@@ -2241,7 +2245,7 @@ void AbstractTextEditorApplication::setSelectionAnchor(bool enabled, bool update
 	} else {
 		set_selection_end_enabled(enabled);
 	}
-	
+
 	update_visibility_option_t opt;
 	opt.ensure_current_line_visible = false;
 	opt.auto_scroll = auto_scroll;
@@ -2256,7 +2260,7 @@ void AbstractTextEditorApplication::edit_paste()
 	setPaintingSuppressed(true);
 
 	QString str = qApp->clipboard()->text();
-	utf16(str.utf16(), str.size()).to_utf32([&](uint32_t c){
+	utf16(str.utf16(), str.size()).to_utf32([&](uint32_t c) {
 		write(c, false);
 		return true;
 	});
@@ -2331,13 +2335,10 @@ void AbstractTextEditorApplication::leaveTerminalAlternateScreen()
 
 texteditor::RowCol AbstractTextEditorApplication::terminalCursorPosition() const
 {
-	if (!m->terminal_screen) return {};
-	return {
-		static_cast<row_index_t>(std::min<size_t>(m->terminal_screen->cursor_document_row(),
-			static_cast<size_t>(std::numeric_limits<row_index_t>::max()))),
-		static_cast<col_index_t>(std::min<size_t>(m->terminal_screen->cursor_column(),
-			static_cast<size_t>(std::numeric_limits<col_index_t>::max())))
-	};
+	if (!m->terminal_screen) return { };
+	row_index_t row = static_cast<row_index_t>(std::min<size_t>(m->terminal_screen->cursor_document_row(), static_cast<size_t>(std::numeric_limits<row_index_t>::max())));
+	col_index_t col = static_cast<col_index_t>(std::min<size_t>(m->terminal_screen->cursor_column(), static_cast<size_t>(std::numeric_limits<col_index_t>::max())));
+	return { row, col };
 }
 
 void AbstractTextEditorApplication::moveToTop()
@@ -2371,19 +2372,19 @@ void AbstractTextEditorApplication::moveToBottom()
 	updateVisibility();
 }
 
-void AbstractTextEditorApplication::internalWrite(const ushort *begin, const ushort *end)
+void AbstractTextEditorApplication::internalWrite(ushort const *begin, ushort const *end)
 {
 	if (!is_current_line_writable()) return;
-	
+
 	deleteIfSelected();
 	clearShiftModifier();
-	
+
 	Document *doc = document();
 	if (doc->logical_lines.empty()) {
 		insert_line(0);
 		if (doc->logical_lines.empty()) return;
 		// current_logical_row()より先に折り返し索引を有効化する。
-		commit_line(0, {});
+		commit_line(0, { });
 	}
 
 	row_index_t vrow = current_visual_row();
@@ -2399,7 +2400,7 @@ void AbstractTextEditorApplication::internalWrite(const ushort *begin, const ush
 		lcol = (col_index_t)vec.size();
 	}
 
-	auto WriteChar = [&](uint32_t c){
+	auto WriteChar = [&](uint32_t c) {
 		if (isInsertMode()) {
 			vec.insert(vec.begin() + lcol, Character(c));
 		} else if (isOverwriteMode()) {
@@ -2441,7 +2442,7 @@ void AbstractTextEditorApplication::internalWrite(const ushort *begin, const ush
 	}
 
 	if (wrappingMode() == WrappingMode::NoWrap) {
-		setCursorPos({lrow, lcol});
+		setCursorPos({ lrow, lcol });
 	} else {
 		auto [vrow, vcol] = cx()->line_index_map.logical_to_visual(lrow, lcol);
 		setCursorPos(RowCol(vrow, vcol));
@@ -2453,7 +2454,7 @@ void AbstractTextEditorApplication::internalWrite(const ushort *begin, const ush
 void AbstractTextEditorApplication::writeCR()
 {
 	deleteIfSelected();
-	
+
 	moveCursorHome(false);
 }
 
@@ -2606,10 +2607,8 @@ void AbstractTextEditorApplication::projectTerminalScreen()
 		auto &viewport = *m->normal_terminal_viewport;
 		viewport.top_row = std::max(0, viewport.top_row - removed_normal);
 	}
-	bool const adjust_normal_viewport = removed_normal != 0 && !alternate_screen
-		&& !m->normal_terminal_viewport;
-	bool const viewed_bottom = adjust_normal_viewport
-		&& scroll_vert_pos_row() >= std::max(0, scrollBottomLimit2());
+	bool const adjust_normal_viewport = removed_normal != 0 && !alternate_screen && !m->normal_terminal_viewport;
+	bool const viewed_bottom = adjust_normal_viewport && scroll_vert_pos_row() >= std::max(0, scrollBottomLimit2());
 
 	TERMINAL_BENCHMARK_START(DocumentRows);
 	TERMINAL_BENCHMARK_START(RemoveRows);
@@ -2636,8 +2635,7 @@ void AbstractTextEditorApplication::projectTerminalScreen()
 		row_index_t const row = static_cast<row_index_t>(line.row);
 		if (line.row < lines->size()) {
 			if ((*lines)[line.row].text() != line.text) {
-				line_count_changed |= _update_line(row,
-					std::vector<char>(line.text.begin(), line.text.end()), false, false);
+				line_count_changed |= _update_line(row, std::vector<char>(line.text.begin(), line.text.end()), false, false);
 			}
 			continue;
 		}
@@ -2655,20 +2653,18 @@ void AbstractTextEditorApplication::projectTerminalScreen()
 		_update_line(row, std::nullopt, false, false);
 	}
 	m->terminal_projection_valid = true;
-	if (changes.full_refresh || changes.removed_front || old_count != changes.line_count
-		|| line_count_changed) {
+	if (changes.full_refresh || changes.removed_front || old_count != changes.line_count || line_count_changed) {
 		invalidate_nlines_cache();
 	}
 	TERMINAL_BENCHMARK_STOP(DocumentRows);
 	if (adjust_normal_viewport) {
-		int const top_row = viewed_bottom ? std::max(0, scrollBottomLimit2())
-			: std::max(0, scroll_vert_pos_row() - removed_normal);
+		int const top_row = viewed_bottom ? std::max(0, scrollBottomLimit2()) : std::max(0, scroll_vert_pos_row() - removed_normal);
 		set_scroll_vert_pos_row(top_row);
 		set_current_visual_row(std::max<row_index_t>(0, current_visual_row() - removed_normal));
 		if (m->selection.start.lrow < removed_normal && m->selection.end.lrow < removed_normal) {
 			clear_selection();
 		} else {
-			for (auto *anchor : {&m->selection.start, &m->selection.end}) {
+			for (auto *anchor : { &m->selection.start, &m->selection.end }) {
 				if (anchor->lrow < removed_normal) anchor->lcol = 0;
 				anchor->lrow = std::max<row_index_t>(0, anchor->lrow - removed_normal);
 			}
@@ -2677,8 +2673,7 @@ void AbstractTextEditorApplication::projectTerminalScreen()
 	if (!alternate_screen && m->normal_terminal_viewport) {
 		Private::TerminalViewport const viewport = *m->normal_terminal_viewport;
 		m->normal_terminal_viewport.reset();
-		int const top_row = viewport.at_bottom ? std::max(0, scrollBottomLimit2())
-			: std::min(viewport.top_row, std::max(0, scrollBottomLimit()));
+		int const top_row = viewport.at_bottom ? std::max(0, scrollBottomLimit2()) : std::min(viewport.top_row, std::max(0, scrollBottomLimit()));
 		set_scroll_vert_pos_row(top_row);
 		set_scroll_horz_pos_px(viewport.left_px);
 		clear_selection();
@@ -2706,10 +2701,11 @@ void AbstractTextEditorApplication::setTerminalScreenSize(int columns, int rows)
 	if (!m->terminal_screen) return;
 	columns = std::max(1, columns);
 	rows = std::max(1, rows);
-	if (m->terminal_screen->columns() == static_cast<size_t>(columns)
-		&& m->terminal_screen->row_count() == static_cast<size_t>(rows)) return;
+	if (m->terminal_screen->columns() == static_cast<size_t>(columns) && m->terminal_screen->row_count() == static_cast<size_t>(rows)) return;
 	m->terminal_screen->resize(static_cast<size_t>(columns), static_cast<size_t>(rows));
-	if (isTerminalMode()) projectTerminalScreen();
+	if (isTerminalMode()) {
+		projectTerminalScreen();
+	}
 }
 
 /**
@@ -2743,9 +2739,9 @@ void AbstractTextEditorApplication::appendBulk(std::string_view const &str)
 			}
 		}
 	}
-	
+
 	std::vector<Document::Line> *llines = &document()->logical_lines;
-	
+
 	if (!llines->empty()) {
 		if (!llines->back().ends_with_new_line()) {
 			// 最初の断片だけを未完の最終論理行へ連結する。入力中の改行より
@@ -2756,17 +2752,17 @@ void AbstractTextEditorApplication::appendBulk(std::string_view const &str)
 			lines.erase(lines.begin());
 		}
 	}
-	
+
 	for (std::string_view line : lines) {
 		if (llines->size() >= static_cast<size_t>(std::numeric_limits<row_index_t>::max())) break;
 		// 末尾追加は各新規行について索引をappendし、既存行の折り返しを保持する。
 		Document::Line l(std::vector<char>(line.data(), line.data() + line.size()));
 		row_index_t lrow = llines->size();
 		llines->push_back(l);
-		cx()->line_index_map.insert(lrow, {});
+		cx()->line_index_map.insert(lrow, { });
 		update_visual_line(lrow, false);
 	}
-	
+
 	invalidate_nlines_cache();
 }
 
@@ -2876,7 +2872,7 @@ void AbstractTextEditorApplication::write(QKeyEvent *e)
 	setModifierKeys(e->modifiers());
 
 	int c = e->key();
-	
+
 	if (isControlModifierPressed()) {
 		if (c == Qt::Key_X) {
 			edit_cut();
@@ -2889,7 +2885,7 @@ void AbstractTextEditorApplication::write(QKeyEvent *e)
 			return;
 		}
 	}
-	
+
 	if (c == Qt::Key_Backspace) {
 		write(0x08, true);
 	} else if (c == Qt::Key_Delete) {

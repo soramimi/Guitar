@@ -3,28 +3,28 @@
 
 #include <QByteArray>
 #include <QColor>
+#include <QFont>
+#include <QFontMetrics>
+#include <QImage>
 #include <QKeyEvent>
+#include <QPainter>
+#include <QPixmap>
 #include <QRect>
 #include <QString>
+#include <QTextLayout>
+#include <QtMath>
 #include <functional>
 #include <iterator>
-#include <list>
 #include <limits>
+#include <list>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <variant>
 #include <vector>
-#include <mutex>
-#include <QFont>
-#include <QPixmap>
-#include <QImage>
-#include <QPainter>
-#include <QFontMetrics>
-#include <QTextLayout>
-#include <QtMath>
 
 #include "LineIndexMap/LineIndexMap.h"
 
@@ -48,6 +48,7 @@ class Utf16Text {
 private:
 	QString text_;
 	std::vector<qsizetype> offsets_;
+
 public:
 	explicit Utf16Text(std::u32string_view text)
 		: text_(QString::fromUcs4(text.data(), static_cast<qsizetype>(text.size())))
@@ -75,8 +76,8 @@ public:
 class Font {
 public:
 	struct TextWidthCache {
-		static constexpr size_t max_entries = 4096;
-		static constexpr qsizetype max_key_length = 64;
+		constexpr static size_t max_entries = 4096;
+		constexpr static qsizetype max_key_length = 64;
 
 		struct Entry {
 			int width = 0;
@@ -118,7 +119,7 @@ public:
 			}
 
 			lru.push_front(text);
-			map.emplace(text, Entry{width, lru.begin()});
+			map.emplace(text, Entry { width, lru.begin() });
 			if (map.size() > max_entries) {
 				auto oldest = std::prev(lru.end());
 				map.erase(*oldest);
@@ -131,13 +132,13 @@ public:
 			return map.size();
 		}
 	};
-	QFont font_;                               // 計測対象フォント
-	std::unique_ptr<QFontMetrics> fm_;         // font_に対応するメトリクス
-	int ascent_ = 0;                           // ベースラインより上の高さ
-	int descent_ = 0;                          // ベースラインより下の高さ
-	QSize basic_character_size_;               // 基準文字"0"の幅とフォントの高さ
-	mutable TextWidthCache text_width_cache_;  // 文字列単位の幅キャッシュ
-	int tab_stop_distance_ = 80;                 // タブ幅（ピクセル）
+	QFont font_; // 計測対象フォント
+	std::unique_ptr<QFontMetrics> fm_; // font_に対応するメトリクス
+	int ascent_ = 0; // ベースラインより上の高さ
+	int descent_ = 0; // ベースラインより下の高さ
+	QSize basic_character_size_; // 基準文字"0"の幅とフォントの高さ
+	mutable TextWidthCache text_width_cache_; // 文字列単位の幅キャッシュ
+	int tab_stop_distance_ = 80; // タブ幅（ピクセル）
 
 	void set_font(QFont const &font)
 	{
@@ -277,14 +278,14 @@ struct CharAttr {
 		flags &= ~BackgroundColorSpecified;
 		background_color = 0;
 	}
-	bool operator == (CharAttr const &r) const
+	bool operator==(CharAttr const &r) const
 	{
 		return flags == r.flags && color == r.color
 			&& background_color == r.background_color;
 	}
-	bool operator != (CharAttr const &r) const
+	bool operator!=(CharAttr const &r) const
 	{
-		return !operator == (r);
+		return !operator==(r);
 	}
 };
 
@@ -297,10 +298,9 @@ struct CharFlags {
 	};
 	union {
 		struct {
-			bool selected : 1;       // 選択範囲内の文字
-			bool current_line : 1;   // カーソルが属する論理行の文字
+			bool selected : 1; // 選択範囲内の文字
+			bool current_line : 1; // カーソルが属する論理行の文字
 			uint8_t diff_marker : 2; // 文字単位diffの種別
-			
 		};
 		uint16_t all = 0;
 	};
@@ -308,15 +308,15 @@ struct CharFlags {
 
 struct Character {
 	char32_t unicode = 0; // Unicodeコードポイント。UTF-16のcode unitではない
-	int _left_x_ = -1;       // 行頭を0とする文字左端のピクセル座標（-1は未計算）
-	int _right_x_ = -1;      // 行頭を0とする文字右端のピクセル座標（-1は未計算）
-	CharAttr attr;        // 描画属性
+	int _left_x_ = -1; // 行頭を0とする文字左端のピクセル座標（-1は未計算）
+	int _right_x_ = -1; // 行頭を0とする文字右端のピクセル座標（-1は未計算）
+	CharAttr attr; // 描画属性
 	Character() = default;
 	Character(char32_t unicode)
 		: unicode(unicode)
 	{
 	}
-	operator char32_t () const
+	operator char32_t() const
 	{
 		return unicode;
 	}
@@ -376,11 +376,11 @@ public:
 	{
 		return vec->back();
 	}
-	Character &operator [] (size_t i)
+	Character &operator[](size_t i)
 	{
 		return (*vec)[i];
 	}
-	Character const &operator [] (size_t i) const
+	Character const &operator[](size_t i) const
 	{
 		return (*vec)[i];
 	}
@@ -396,7 +396,7 @@ public:
 	{
 		return vec->begin();
 	}
-	std::vector<Character> ::iterator end()
+	std::vector<Character>::iterator end()
 	{
 		return vec->end();
 	}
@@ -404,7 +404,7 @@ public:
 	{
 		return vec->begin();
 	}
-	std::vector<Character> ::const_iterator end() const
+	std::vector<Character>::const_iterator end() const
 	{
 		return vec->end();
 	}
@@ -516,18 +516,18 @@ public:
 	// vector<char>は編集可能な所有データ、string_viewはDocument::allなどを参照する
 	// 読み取り専用ビュー。編集時はLine::to_vector()で所有データへ昇格する。
 	typedef std::variant<std::vector<char>, std::string_view> varline_t;
-	
+
 	// UTF-8をデコードし、フォントメトリクスで位置計算した結果。
 	// 論理行と折り返し断片の双方で使うが、それぞれのLineが個別に所有する。
 	struct LineProperty {
-		CharBuffer chars;             // デコード済み文字と各文字のX座標
+		CharBuffer chars; // デコード済み文字と各文字のX座標
 		std::vector<CharFlags> flags; // charsと同じ添字で参照する描画フラグ
 		// bool char_diff = false;       // 文字単位diff情報を保持しているか
 		// charsを再利用できる入力テキストとフォントメトリクスの世代。
 		uint64_t text_revision = 0;
 		uint64_t metrics_revision = 0;
 	};
-	
+
 	enum LineType {
 		Invalid,
 		Normal,
@@ -536,11 +536,11 @@ public:
 	};
 	struct Line {
 		struct Meta {
-			LineType type = Normal;              // 通常行、diff追加行、削除行などの種別
-			uint64_t text_revision = 1;          // text変更時に増加する解析キャッシュ世代
-			col_index_t logical_col_pos = 0;     // 折り返し断片の論理行内開始列
-			col_index_t logical_col_len = 0;     // 折り返し断片が受け持つコードポイント数
-			int32_t line_number_override = -1;   // 画面表示用行番号。-1のとき(論理行+1)、0のとき非表示、1以上のときはこの値を表示
+			LineType type = Normal; // 通常行、diff追加行、削除行などの種別
+			uint64_t text_revision = 1; // text変更時に増加する解析キャッシュ世代
+			col_index_t logical_col_pos = 0; // 折り返し断片の論理行内開始列
+			col_index_t logical_col_len = 0; // 折り返し断片が受け持つコードポイント数
+			int32_t line_number_override = -1; // 画面表示用行番号。-1のとき(論理行+1)、0のとき非表示、1以上のときはこの値を表示
 			mutable std::shared_ptr<LineProperty> detail; // デコード・文字位置計算キャッシュ
 			// 論理行だけが使用する折り返し結果。各要素は1表示行に対応する。
 			// 表示行の平坦なコピーは持たず、LineIndexMapのwrap_indexで参照する。
@@ -549,59 +549,59 @@ public:
 		struct D {
 			varline_t text = std::string_view(); // 改行コードを含み得るUTF-8列
 			// CharAttr attr;                       // 描画属性
-			Meta meta;                           // textから導出される情報と表示属性
+			Meta meta; // textから導出される情報と表示属性
 		};
 		// LineのコピーはDを共有する浅いコピー。折り返し断片のvector自体は
 		// 別Lineだが、Lineをコンテナ間でコピーすると同じDを参照する。
 		std::shared_ptr<D> sp;
-		
+
 		Line()
 			: sp(std::make_shared<D>())
 		{
 		}
-		
+
 		explicit Line(std::vector<char> &&ba, LineType type = Normal)
 			: sp(std::make_shared<D>())
 		{
 			sp->text = std::move(ba);
 			sp->meta.type = type;
 		}
-		
+
 		explicit Line(QByteArray const &ba, LineType type = Normal)
 			: sp(std::make_shared<D>())
 		{
 			sp->text = std::vector<char>(ba.data(), ba.data() + ba.size());
 			sp->meta.type = type;
 		}
-		
+
 		explicit Line(std::string const &str, LineType type = Normal)
 			: sp(std::make_shared<D>())
 		{
 			sp->text = std::vector<char>(str.begin(), str.end());
 			sp->meta.type = type;
 		}
-		
+
 		static Line InvalidLine()
 		{
 			Line line;
 			line.sp->meta.type = Invalid;
 			return line;
 		}
-		
+
 		static Line NormalEmptyLine()
 		{
 			Line line;
 			line.sp->meta.type = Normal;
 			return line;
 		}
-		
+
 		static Line None()
 		{
 			Line line;
 			line.sp->meta.type = Invalid;
 			return line;
 		}
-		
+
 		static Line View(std::string_view v, LineType type)
 		{
 			Line line;
@@ -609,7 +609,7 @@ public:
 			line.sp->meta.type = type;
 			return line;
 		}
-		
+
 		static Line View(std::string_view v, Meta const &meta)
 		{
 			Line line;
@@ -617,12 +617,12 @@ public:
 			line.sp->meta = meta;
 			return line;
 		}
-		
+
 		static Line View(std::string_view v)
 		{
-			return View(v, {});
+			return View(v, { });
 		}
-		
+
 		static Line View(Line const &line)
 		{
 			if (std::holds_alternative<std::string_view>(line.sp->text)) {
@@ -656,39 +656,39 @@ public:
 				*this = detached_copy();
 			}
 		}
-		
+
 		LineType type() const
 		{
 			return sp->meta.type;
 		}
-		
+
 		void set_line_number_override(int32_t num)
 		{
 			sp->meta.line_number_override = num;
 		}
-		
+
 		LineProperty *detail() const
 		{
 			return sp->meta.detail.get();
 		}
-		
+
 		LineProperty *new_detail()
 		{
 			sp->meta.detail = std::make_shared<LineProperty>();
 			return detail();
 		}
-		
+
 		void clear_detail()
 		{
 			sp->meta.detail.reset();
 		}
-		
+
 		bool ends_with_new_line() const
 		{
 			int c = text().empty() ? 0 : text().back();
 			return c == '\n' || c == '\r';
 		}
-		
+
 		std::string_view text() const
 		{
 			if (std::holds_alternative<std::string_view>(sp->text)) {
@@ -698,14 +698,14 @@ public:
 			assert(v);
 			return std::string_view(v->data(), v->size());
 		}
-		
+
 		void set_text(std::vector<char> const &text)
 		{
 			sp->text = text;
 			sp->meta.text_revision++;
 			sp->meta.detail.reset();
 		}
-		
+
 		std::vector<char> *to_vector()
 		{
 			if (std::string_view *sv = std::get_if<std::string_view>(&sp->text)) {
@@ -715,7 +715,7 @@ public:
 			assert(v);
 			return v;
 		}
-		
+
 		void append_text(std::string_view new_text)
 		{
 			if (!new_text.empty()) {
@@ -726,27 +726,26 @@ public:
 				sp->meta.visual_lines.clear();
 			}
 		}
-		
-		void append_text(const std::vector<char> &new_text)
+
+		void append_text(std::vector<char> const &new_text)
 		{
 			if (!new_text.empty()) {
 				append_text(std::string_view(new_text.data(), new_text.size()));
 			}
 		}
-		
+
 		void append_text(char c)
 		{
 			append_text(std::string_view(&c, 1));
 		}
-		
+
 		void clear_visual_lines()
 		{
 			sp->meta.visual_lines.clear();
 		}
 	};
-	
-	
-	QByteArray all;                    // openFile()で読み込んだファイル全体の所有領域
+
+	QByteArray all; // openFile()で読み込んだファイル全体の所有領域
 	// std::vector<varline_t> raw_lines;  // allを行単位に分けたビュー（互換・保持用）
 
 	// 文書の唯一の正本。折り返し断片やLineIndexMapはここから再生成できる。
@@ -771,7 +770,7 @@ struct SelectionAnchor {
 	bool enabled = false; // falseならlrow/lcolは選択端点として無効
 	row_index_t lrow = 0; // 論理行番号
 	col_index_t lcol = 0; // 論理行内のコードポイント位置
-	explicit operator bool () const
+	explicit operator bool() const
 	{
 		return enabled;
 	}
@@ -789,12 +788,12 @@ struct SelectionAnchor {
 		return 0;
 	}
 };
-static inline bool operator == (SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) == 0; }
-static inline bool operator != (SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) != 0; }
-static inline bool operator <= (SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) <= 0; }
-static inline bool operator >= (SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) >= 0; }
-static inline bool operator < (SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) < 0; }
-static inline bool operator > (SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) > 0; }
+static inline bool operator==(SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) == 0; }
+static inline bool operator!=(SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) != 0; }
+static inline bool operator<=(SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) <= 0; }
+static inline bool operator>=(SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) >= 0; }
+static inline bool operator<(SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) < 0; }
+static inline bool operator>(SelectionAnchor const &a, SelectionAnchor const &b) { return a.compare(b) > 0; }
 
 using TextEditorEngine_sp = std::shared_ptr<TextEditorEngine>;
 
@@ -828,19 +827,19 @@ struct TextEditorContext {
 	col_index_t current_visual_col = 0; // 表示列（物理列）
 	texteditor::PositionX current_pos; // 桁ピクセル座標
 	int current_visual_y_px = 0; // 行ピクセル座標
-	
+
 	texteditor::SavedPos saved_pos;
-	
+
 	int current_char_span = 1; // 現在文字が占める表示セル数
 	int scroll_horz_pos_px = 0; // 水平スクロール量（ピクセル）
 	int scroll_vert_pos_row = 0; // 垂直スクロール量（行数）
 	col_index_t viewport_org_x_cols = 0; // テキスト領域の原点（桁位置）（行番号表示領域の幅の文字数）
 	row_index_t viewport_org_y_rows = 0; // ビューポート上端の行オフセット
-	int viewport_width_px = 640;         // ビューポート幅（ピクセル）
-	int viewport_height_rows = 25;       // ビューポートに入る表示行数
-	int tab_indent_size = 4;             // タブストップ間隔
-	int bottom_line_y = -1;              // 最終描画行のY位置（未設定は-1）
-	TextEditorEngine_sp engine;           // Documentを共有するエンジン
+	int viewport_width_px = 640; // ビューポート幅（ピクセル）
+	int viewport_height_rows = 25; // ビューポートに入る表示行数
+	int tab_indent_size = 4; // タブストップ間隔
+	int bottom_line_y = -1; // 最終描画行のY位置（未設定は-1）
+	TextEditorEngine_sp engine; // Documentを共有するエンジン
 	// 論理行ごとの折り返し数・各断片長を保持し、論理座標と表示座標を変換する。
 	// wrapping時のvisual_lines参照は、この索引と常に同じ世代でなければならない。
 	LineIndexMap line_index_map;
@@ -855,31 +854,31 @@ struct TextEditorContext {
 
 class AbstractTextEditorApplication {
 public:
+	static int const LINE_NUMBER_AREA_WIDTH = 8;
 
-	static const int LINE_NUMBER_AREA_WIDTH = 8;
-	
 	enum class WriteMode {
 		Insert,
 		Overwrite,
 	};
-	
+
 	enum class State {
 		Normal,
 		Exit,
 	};
-	
+
 	enum class WrappingMode {
 		NoWrap,
 		CharWrap,
 		WordWrap,
 	};
-	
+
 	static int charWidth(uint32_t c);
-	
+
 private:
 	// 実装詳細と状態を隠すPimpl。所有権は本クラスにありデストラクタで破棄する。
 	struct Private;
 	Private *m;
+
 protected:
 	SelectionAnchor const &selection_start() const;
 	SelectionAnchor const &selection_end() const;
@@ -889,6 +888,7 @@ protected:
 	void set_selection_end_enabled(bool enabled);
 	void sync_selection();
 	void clear_selection();
+
 protected:
 	// 総表示行数。NoWrapでは論理行数、wrapping時はLineIndexMapの値の総和。
 	row_index_t visual_nlines() const;
@@ -897,22 +897,23 @@ protected:
 	// 表示行をLineIndexMapで(logical row, wrap index)へ変換して取得する。
 	// 戻り値はlogical_lines内または論理行のvisual_lines内を指す非所有ポインタ。
 	Document::Line *visual_line(row_index_t vrow);
-	
+
 	Document::Line const *visual_line(row_index_t vrow) const
 	{
 		return const_cast<AbstractTextEditorApplication *>(this)->visual_line(vrow);
 	}
-	
+
 	void initEditor();
+
 protected:
-	const Document::Line *currentLine() const;
-	
+	Document::Line const *currentLine() const;
+
 	void set_current_visual_row(row_index_t row);
 	void set_current_visual_col(col_index_t col);
 	row_index_t current_visual_row() const;
 	int current_visual_col() const;
 	int current_visual_x_px() const;
-	
+
 	int scroll_vert_pos_row() const;
 	int scroll_horz_pos_px() const;
 
@@ -921,30 +922,30 @@ protected:
 
 	void set_scroll_vert_pos_row(int row);
 	void set_scroll_horz_pos_px(int col);
-	
+
 	int editor_viewport_width_px() const;
 	int editor_viewport_height() const;
-	
+
 	// カーソル、スクロール、Document、LineIndexMapをまとめた実行時コンテキスト。
 	// TextEditorViewなど派生クラスも描画時に参照する。
 	std::shared_ptr<TextEditorContext> editor_cx;
-	
+
 	TextEditorContext *cx();
 	TextEditorContext const *cx() const;
-	
+
 	Document *document();
 	Document const *document() const;
 	int logical_nlines() const;
-	
+
 	void ensure_current_line_visible();
-	
+
 	int leftMargin_() const;
-	
+
 	struct update_visibility_option_t {
 		bool ensure_current_line_visible = true;
 		bool auto_scroll = true;
 		bool emit_event = true;
-		
+
 		explicit update_visibility_option_t() = default;
 	};
 	virtual void updateVisibility(update_visibility_option_t const &arg) = 0;
@@ -952,13 +953,13 @@ protected:
 	{
 		updateVisibility(update_visibility_option_t());
 	}
-	
+
 	void insert_line(row_index_t lrow); // DocumentとLineIndexMapへ同じ位置を挿入する
-	bool commit_line(row_index_t lrow, const CharBuffer &vec); // 変更行だけを再解析・再折り返しする
-	
+	bool commit_line(row_index_t lrow, CharBuffer const &vec); // 変更行だけを再解析・再折り返しする
+
 	void doDelete();
 	void doBackspace();
-	
+
 	void invalidate_visual_row_info(row_index_t vrow, size_t n = -1);
 	void invalidate_logical_row_info(row_index_t vrow);
 	void invalidate_visual_line_details(row_index_t vrow, size_t n = -1);
@@ -966,7 +967,7 @@ protected:
 	LineIndexMap::LogicalPosition query_logical_for_visual_row(row_index_t vrow) const;
 
 private:
-	void internalWrite(const ushort *begin, const ushort *end);
+	void internalWrite(ushort const *begin, ushort const *end);
 	SelectionAnchor currentAnchor(bool enabled) const;
 	enum class EditOperation {
 		Cut,
@@ -977,7 +978,7 @@ private:
 	int calcColumnToIndex(int column);
 	void _edit_op(EditOperation op);
 	bool is_current_line_writable() const;
-	void initEngine(const std::shared_ptr<TextEditorContext>& cx);
+	void initEngine(std::shared_ptr<TextEditorContext> const &cx);
 	void writeCR();
 	bool deleteIfSelected();
 	void _set_cursor_col(col_index_t col, bool auto_scroll = true, bool by_mouse = false);
@@ -986,54 +987,57 @@ private:
 	// Called immediately after terminal output is parsed, before its screen
 	// projection is updated.  Derived views forward protocol replies through
 	// their PTY owner; the replies are not display text.
-	virtual void terminalResponseReady(std::string_view const &) {}
+	virtual void terminalResponseReady(std::string_view const &) { }
+
 public:
 	row_index_t lrow_to_vrow(row_index_t lrow) const;
 	row_index_t vrow_to_lrow(row_index_t vrow) const;
 	texteditor::RowCol visual_position(SelectionAnchor const &a) const;
+
 protected:
-	CharBuffer parse_logical_line(const TextEditorContext *cx, row_index_t lrow) const;
-	const CharBuffer *parse_current_line() const;
+	CharBuffer parse_logical_line(TextEditorContext const *cx, row_index_t lrow) const;
+	CharBuffer const *parse_current_line() const;
+
 private:
-	CharBuffer _parse_line(const TextEditorContext *cx, const Document::Line *line) const;
+	CharBuffer _parse_line(TextEditorContext const *cx, Document::Line const *line) const;
+
 protected:
 	CharBuffer _parse_line(Document::Line const *line) const;
 	CharBuffer *parse_line(row_index_t vrow) const;
 
-	virtual void updateScrollBarRange() {}
-	
+	virtual void updateScrollBarRange() { }
+
 	virtual void setCursorRow(row_index_t vrow, bool auto_scroll = true, bool by_mouse = false);
 	virtual void setCursorCol(col_index_t vcol);
 	void setCursorPos(texteditor::RowCol const &vpos);
 	void setCursorPosByMouse(texteditor::RowCol vpos, QPoint pt);
-	
+
 	static int nextTabStop(TextEditorContext const *cx, int x);
 	int scrollBottomLimit() const;
 	int scrollBottomLimit2() const;
 	bool isPaintingSuppressed() const;
 	void setPaintingSuppressed(bool f);
-	
+
 	void writeNewLine();
-	
+
 	void update_horz_scroll();
-	
+
 	QString statusLine() const;
-	
-	
+
 	void paintLineNumbers(std::function<void(int, QString const &, Document::Line const *)> const &draw);
 	bool isAutoLayout() const;
-	
+
 	texteditor::SavedPos savePos();
 	void restorePos();
 	void restorePos(texteditor::SavedPos const &pos);
+
 public:
-	
 	AbstractTextEditorApplication();
 	virtual ~AbstractTextEditorApplication();
 
 	void setRecentlyUsedPath(QString const &path);
 	QString recentlyUsedPath();
-	
+
 	virtual void layoutEditor();
 	void scrollUp();
 	void scrollDown();
@@ -1047,13 +1051,13 @@ public:
 	void movePageUp();
 	void movePageDown();
 	void scrollToTop();
-	
+
 	TextEditorEngine_sp engine() const;
 	int client_width_px() const;
 	int client_height_px() const;
 	void set_client_size(int w, int h, bool update_layout);
 	void setContentWidth(int w);
-	void setTextEditorEngine(const TextEditorEngine_sp &e);
+	void setTextEditorEngine(TextEditorEngine_sp const &e);
 	bool openFile(QString const &path, QString *error_message = nullptr);
 	bool saveFile(QString const &path, QString *error_message = nullptr);
 	void loadExampleFile();
@@ -1062,7 +1066,7 @@ public:
 	bool isLineNumberVisible() const;
 	void showLineNumber(bool show, int left_margin = LINE_NUMBER_AREA_WIDTH);
 	void set_auto_layout(bool f);
-	void setDocument(const std::vector<Document::Line> *source);
+	void setDocument(std::vector<Document::Line> const *source);
 	void setSelectionAnchor(bool enabled, bool update_anchor, bool auto_scroll);
 	void setNormalTextEditorMode(bool f);
 	void set_read_only(bool f);
@@ -1098,32 +1102,39 @@ public:
 	void appendBulk(std::string_view const &str);
 	void setTerminalScreenSize(int columns, int rows);
 	void clear();
+
 protected:
 	texteditor::RowCol terminalCursorPosition() const;
 	virtual texteditor::PositionX currentPixelX() const = 0;
+
 private:
 	// 1論理行を現在の幅とWrappingModeで表示行へ分割する。
 	// 入力行のLinePropertyが有効ならUTF-8解析と文字幅計測は再利用される。
 	std::vector<Document::Line> _wrap_line(Document::Line line, texteditor::Font const *textfont = nullptr) const;
-	
+
 	void wrap_line(Document::Line *ll, bool force, texteditor::Font const *textfont = nullptr);
 	void update_line_index_map(row_index_t lrow, Document::Line *ll);
-	
+
 	bool _update_line(row_index_t lrow, std::optional<std::vector<char>> text, bool force,
 		bool invalidate_count = true);
+
 protected:
 	bool update_visual_line(row_index_t lrow, bool force);
-	
+
 	// 幅・フォント・モード・文書全体の変更時に、全論理行を並列で再折り返しする。
 	void update_visual_lines_all();
+
 private:
 	void _update_logical_pos_cache() const;
 	void delete_line(row_index_t lrow);
+
 protected:
 	row_index_t current_logical_row() const;
 	col_index_t current_logical_col() const;
+
 protected:
 	bool isWidthFixed() const;
+
 protected:
 	void write_(char const *ptr, bool by_keyboard);
 	void write_(QString const &text, bool by_keyboard);
@@ -1133,18 +1144,19 @@ protected:
 	void updateSelectionAnchor2(bool auto_scroll);
 
 	void update_font();
-	void set_fixed_font(const QFont &font);
-	void set_text_font(const QFont &font);
+	void set_fixed_font(QFont const &font);
+	void set_text_font(QFont const &font);
 	texteditor::Font const &fixed_font() const;
 	texteditor::Font const &text_font() const;
-	void set_line_margin_px(int top, int bottom);	
+	void set_line_margin_px(int top, int bottom);
 	int line_baseline_px() const;
 	void need_to_update_scroll_bar();
 	int linenum_area_width_px() const;
 	void new_document();
+
 public:
 	int line_height_px() const;
-	
+
 	void setWrappingMode(WrappingMode mode);
 	AbstractTextEditorApplication::WrappingMode wrappingMode() const;
 	// 全行再レイアウトに使うスレッド数。0は1として扱う。
@@ -1154,8 +1166,8 @@ public:
 
 	virtual void setScrollEnabled(bool enabled);
 	bool isScrollEnabled() const;
-	
-	bool save(std::function<bool (char const *p, size_t n)> callback) const
+
+	bool save(std::function<bool(char const *p, size_t n)> callback) const
 	{
 		std::vector<Document::Line> const &llines = document()->logical_lines;
 		for (Document::Line const &line : llines) {

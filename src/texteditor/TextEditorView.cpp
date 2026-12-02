@@ -493,7 +493,13 @@ void TextEditorView::updateScrollBarRange()
 		vsb->blockSignals(true);
 		vsb->setEnabled(scroll_enabled);
 		if (scroll_enabled) {
-			vsb->setRange(0, std::max<row_index_t>(0, visual_nlines() - cx()->viewport_height_rows / 2));
+			int vspace = cx()->viewport_height_rows;
+			if (isTerminalMode()) {
+				// nop
+			} else {
+				vspace /= 2; // 画面の半分まで余分のスクロールを許容する
+			}
+			vsb->setRange(0, std::max<row_index_t>(0, visual_nlines() - vspace));
 			vsb->setPageStep(editor_viewport_height());
 			vsb->setValue(scroll_vert_pos_row());
 		} else {
@@ -696,13 +702,17 @@ QColor TextEditorView::cursorColor() const
  * @param pr
  * @param color
  */
+static void _drawCursor(QPainter *pr, int x, int y, int height, QColor color)
+{
+	pr->fillRect(x - 1, y, 2, height, color);
+	pr->fillRect(x - 2, y, 4, 2, color);
+	pr->fillRect(x - 2, y + height - 2, 4, 2, color);	
+}
 void TextEditorView::drawCursor(int row, int col, QPainter *pr)
 {
 	QColor color = cursorColor();
 	PointInView pt = pointInView(row, col);
-	pr->fillRect(pt.x -1, pt.y, 2, pt.height, color);
-	pr->fillRect(pt.x - 2, pt.y, 4, 2, color);
-	pr->fillRect(pt.x - 2, pt.y + pt.height - 2, 4, 2, color);
+	_drawCursor(pr, pt.x, pt.y, pt.height, color);
 }
 
 /**
@@ -714,14 +724,10 @@ void TextEditorView::drawCursor(QPainter *pr)
 {
 	if (isTerminalMode()) {
 		texteditor::RowCol const position = terminalCursorPosition();
-		QColor const color = cursorColor();
-		int const x = linenum_area_width_px() - scroll_horz_pos_px()
-			+ position.col * basic_character_width_px();
+		int const x = linenum_area_width_px() - scroll_horz_pos_px() + position.col * basic_character_width_px();
 		int const y = view_y_from_vrow(position.row);
 		int const height = line_height_px();
-		pr->fillRect(x - 1, y, 2, height, color);
-		pr->fillRect(x - 2, y, 4, 2, color);
-		pr->fillRect(x - 2, y + height - 2, 4, 2, color);
+		_drawCursor(pr, x, y, height, cursorColor());
 	} else {
 		drawCursor(current_visual_row(), current_visual_col(), pr);
 	}
