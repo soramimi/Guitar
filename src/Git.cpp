@@ -5,6 +5,10 @@
 #include "GitDiff.h"
 #include "Profile.h"
 #include <AbstractProcess.h>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
 #include <QString>
 #include <common/fmt.h>
 #include <common/joinpath.h>
@@ -13,11 +17,8 @@
 #include <common/q/helper.h>
 #include <common/qmisc.h>
 #include <common/str.h>
+#include <common/toi.h>
 #include <future>
-#include <QProcess>
-#include <QFile>
-#include <QFileInfo>
-#include <QElapsedTimer>
 
 #ifdef _WIN32
 #include <QDir>
@@ -27,6 +28,7 @@ using FileInfo = QFileInfo;
 #else
 #include <common/q/Dir.h>
 #include <common/q/FileInfo.h>
+
 #define QS std::string
 #endif
 
@@ -642,7 +644,7 @@ std::optional<GitCommitItem> Git::parseCommit(std::vector<char> const &ba)
 			std::vector<std::string_view> arr = misc::splitWords(val);
 			size_t n = arr.size();
 			if (n >= 4) {
-				out.commit_date = DateTime::fromSecsSinceEpoch(misc::toi<long long>(arr[n - 2]));
+				out.commit_date = DateTime::fromSecsSinceEpoch(toi<long long>(arr[n - 2]));
 				out.email = std::string(arr[n - 3]);
 				if (misc::starts_with(out.email, '<') && misc::ends_with(out.email, '>')) {
 					size_t m = out.email.size();
@@ -786,7 +788,7 @@ DateTime Git::repositoryLastModifiedTime()
 	if (isValidWorkingCopy()) {
 		auto result = git("log --format=%at --all -1");
 		std::string s(resultStdString(result));
-		DateTime dt = DateTime::fromSecsSinceEpoch(misc::toi<uint64_t>(s));
+		DateTime dt = DateTime::fromSecsSinceEpoch(toi<uint64_t>(s));
 		return dt;
 	}
 	return {};

@@ -1,20 +1,21 @@
-#include <ai/GenerativeAI.h>
-#include <common/urlencode.h>
-#include <common/fmt.h>
-#include <common/joinpath.h>
-#include <common/misc.h>
-#include <sys/stat.h>
-#include <common/jstream.h>
 #include <QDebug>
 #include <QFile>
-#include <QSaveFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QJsonArray>
-#include <set>
-#include <regex>
-#include <localvault/src/vault/SecureBuffer.h>
+#include <QSaveFile>
+#include <ai/GenerativeAI.h>
+#include <common/fmt.h>
+#include <common/joinpath.h>
+#include <common/jstream.h>
+#include <common/misc.h>
+#include <common/toi.h>
+#include <common/urlencode.h>
 #include <localvault/src/gui/SecureStoreGUI.h>
+#include <localvault/src/vault/SecureBuffer.h>
+#include <regex>
+#include <set>
+#include <sys/stat.h>
 
 namespace GenerativeAI {
 
@@ -221,7 +222,7 @@ void Model::parse_model(const std::string &model_uri)
 					auto j = addr.find(':');
 					if (j != std::string::npos) {
 						hostport_.host = addr.substr(0, j);
-						hostport_.port = misc::toi<int>(addr.substr(j + 1));
+						hostport_.port = toi<int>(addr.substr(j + 1));
 					}
 				}
 				return true;
@@ -257,7 +258,7 @@ HostPort parse_host_port(const std::string &url)
 		auto k = sub.find(':');
 		if (k != std::string::npos) {
 			ret.host = sub.substr(0, k);
-			ret.port = misc::toi<int>(sub.substr(k + 1));
+			ret.port = toi<int>(sub.substr(k + 1));
 		} else {
 			ret.host = sub;
 		}

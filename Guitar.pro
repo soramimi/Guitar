@@ -552,6 +552,7 @@ HEADERS += \
 	$$SRC/QueryAiModelDialog.h \
 	$$SRC/ManageApiKeysDialog.h \
 	$$SRC/EditApiKeyDialog.h \
+	src/common/toi.h \
 	src/texteditor/EscapeSequence.h \
 	src/texteditor/PatternState.h \
 	src/texteditor/TerminalScreen.h \

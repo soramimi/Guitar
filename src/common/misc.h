@@ -131,46 +131,6 @@ static inline std::vector<std::string> vector_string(std::vector<std::string_vie
 	return out;
 }
 
-template <typename T>
-static inline T toi(std::string_view const &s, size_t *consumed = nullptr)
-{
-	T n = 0;
-	size_t i = 0;
-	bool sign = false;
-	if (!s.empty()) {
-		while (i < s.size() && isspace((unsigned char)s[i])) {
-			i++;
-		}
-		if (i < s.size()) {
-			if (s[i] == '+') {
-				i++;
-			} else if (s[i] == '-') {
-				sign = true;
-				i++;
-			}
-		}
-		while (i < s.size()) {
-			if (s[i] < '0' || s[i] > '9') break;
-			n = n * 10 + (s[i] - '0');
-			i++;
-		}
-	}
-	if (consumed) {
-		*consumed = i;
-	}
-
-#ifdef _MSC_VER
-#pragma warning(push)
-#pragma warning(disable: 4146) // unary minus operator applied to unsigned type, result still unsigned
-#endif
-
-	return sign ? -n : n;
-
-#ifdef _MSC_VER
-#pragma warning(pop)
-#endif
-}
-
 static inline void append(std::vector<char> *out, char const *ptr, size_t len)
 {
 	if (out && ptr && len > 0) {
