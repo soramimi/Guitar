@@ -153,7 +153,8 @@ end
 
 def deploy()
 	if $is_win then
-		run "curl -T #{$release_dir}/#{$win_installer_exe} --ftp-create-dirs ftp://#{$ftp_destination_path}/#{$branch}/#{$win_installer_exe}"
+#		run "curl -T #{$release_dir}/#{$win_installer_exe} --ftp-create-dirs ftp://#{$ftp_destination_path}/#{$branch}/#{$win_installer_exe}"
+		run "scp -p \"#{$project_dir}/_release/#{$win_installer_exe}\" \"guitar-nightly.lan:/srv/files-soramimi-jp/guitar/nightly/#{$branch}/#{$win_installer_exe}\""
 	end
 	if $is_gcc then
 		puts "Linux deployment not implemented yet."
