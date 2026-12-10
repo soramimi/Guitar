@@ -11,13 +11,13 @@
 # Windows path constants below can be adjusted to match your local Qt installation.
 
 require 'fileutils'
+require_relative 'nightly_deploy'
 
 # Resolve key directory paths relative to this script.
 $project_dir = File.realpath("#{__dir__}/..")
 Dir.chdir($project_dir) do
 	# Run the project's preparation script (code generation, etc.) before building.
 	load "#{$project_dir}/prepare.rb"
-	$branch_name = `git rev-parse --abbrev-ref HEAD`.strip
 	
 	# Platform detection flags.
 	$is_win = false  # true when building with MSVC on Windows
@@ -32,11 +32,7 @@ $bin_dir = $project_dir + "/_bin"
 $lib_dir = $project_dir + "/lib"
 $release_dir = "#{$project_dir}/_release"
 
-$deploy = ENV["DEPLOY"] || false
-$branch = ENV["BRANCH_NAME"] || ""
-
-# Deployment configuration.
-load "#{__dir__}/deployconf.rb"
+$deploy = NightlyDeploy.enabled?
 
 # Windows-specific tool paths (MSVC / Qt installation locations).
 $qt_win = ""
@@ -152,13 +148,7 @@ def make_installer()
 end
 
 def deploy()
-	if $is_win then
-#		run "curl -T #{$release_dir}/#{$win_installer_exe} --ftp-create-dirs ftp://#{$ftp_destination_path}/#{$branch}/#{$win_installer_exe}"
-		run "scp -p \"#{$project_dir}/_release/#{$win_installer_exe}\" \"guitar-nightly.lan:/srv/files-soramimi-jp/guitar/nightly/#{$branch}/#{$win_installer_exe}\""
-	end
-	if $is_gcc then
-		puts "Linux deployment not implemented yet."
-	end
+	NightlyDeploy.publish(File.join($release_dir, $win_installer_exe), NightlyDeploy.branch($project_dir))
 end
 
 # Remove all build output directories to start fresh.
@@ -170,14 +160,14 @@ end
 
 # Entry point: clean, then build all components in dependency order.
 def main()
+	abort "Deployment is only supported on Windows" if $deploy && !$is_win
 	clean()
 	make_filetypeplugin()
 	make_incrementalsearchplugin()
 	make_guitar_app()
+	FileUtils.rm_f(File.join($release_dir, $win_installer_exe)) if $is_win
 	make_installer()
-	if $deploy != nil then
-		deploy()
-	end
+	deploy() if $deploy
 end
 
 main()

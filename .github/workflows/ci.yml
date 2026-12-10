@@ -36,6 +36,9 @@ jobs:
           libgtest-dev \
           mecab-utils
           
+    - name: Test nightly deployment without network
+      run: ruby scripts/test_nightly_deploy.rb
+
     - name: Build Guitar
       run: |
         ruby scripts/make_all.rb

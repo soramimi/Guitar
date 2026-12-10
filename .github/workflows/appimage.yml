@@ -83,6 +83,7 @@ jobs:
         EOF
         
         install -m 644 LinuxDesktop/Guitar.svg AppDir/usr/share/icons/hicolor/scalable/apps/guitar.svg
+        install -Dm644 LinuxDesktop/guitar.appdata.xml AppDir/usr/share/metainfo/guitar.appdata.xml
         
     - name: Create AppImage
       run: |
