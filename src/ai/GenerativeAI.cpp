@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QUrl>
 #include <ai/GenerativeAI.h>
 #include <common/fmt.h>
 #include <common/joinpath.h>
@@ -203,67 +204,57 @@ Model Model::from_name(std::string const &name)
  * @brief モデル名またはURIを解析し、ホスト・ポート・モデル名を設定する。
  * @param model_uri 解析対象のモデル名またはURI文字列。
  */
+static HostPort parse_authority(const std::string &authority, int default_port)
+{
+	if (authority.empty() || authority.back() == ':' ||
+			authority.find_first_of("@/?#") != std::string::npos) return {};
+	QUrl url(QString::fromStdString("http://" + authority), QUrl::StrictMode);
+	if (!url.isValid() || url.host().isEmpty()) return {};
+	int port = url.port(default_port);
+	if (port < 1 || port > 65535) return {};
+	return {url.host().toStdString(), port};
+}
+
 void Model::parse_model(const std::string &model_uri)
 {
 	model_uri_.string = model_uri;
 	model_name_ = model_uri;
-
-	auto Parse = [&](std::string const &prefix, int port){
-		if (misc::starts_with(model_name_, prefix)) {
+	hostport_ = {};
+	auto Parse = [&](std::string const &prefix, int port, bool local = false){
+		if (!misc::starts_with(model_name_, prefix)) return false;
+		model_name_ = model_name_.substr(prefix.size());
+		if (!local) {
 			hostport_.port = port;
-			model_name_ = model_name_.substr(prefix.size());
-			if (auto i = model_name_.find("://"); i != std::string::npos) {
-				std::string addr = model_name_.substr(0, i + 3);
-				auto j = model_name_.find('/', i + 3);
-				model_name_ = model_name_.substr(j + 1);
-				if (addr.empty()) {
-					hostport_.host = "localhost";
-				} else {
-					auto j = addr.find(':');
-					if (j != std::string::npos) {
-						hostport_.host = addr.substr(0, j);
-						hostport_.port = toi<int>(addr.substr(j + 1));
-					}
-				}
-				return true;
-			// } else if (auto j = model_name_.find('/'); i != std::string::npos) {
-			// 	model_name_ = model_name_.substr(j + 1);
-			}
 			return true;
 		}
-		return false;
+		auto slash = model_name_.find('/');
+		auto authority = model_name_.substr(0, slash);
+		model_name_ = slash == std::string::npos ? std::string{} : model_name_.substr(slash + 1);
+		hostport_ = authority.empty() ? HostPort{"localhost", port} : parse_authority(authority, port);
+		return true;
 	};
-	
+
 	if (Parse("cloudflare:", 443)) return;
 	if (Parse("openrouter:", 443)) return;
 	if (Parse("orcarouter:", 443)) return;
 	if (Parse("requesty:", 443)) return;
 	if (Parse("merge:", 443)) return;
 	if (Parse("kilo:", 443)) return;
-	if (Parse("ollama://", 11434)) return;
-	if (Parse("lmstudio://", 1234)) return;
-	if (Parse("llamacpp://", 8080)) return;
+	if (Parse("ollama://", 11434, true)) return;
+	if (Parse("lmstudio://", 1234, true)) return;
+	if (Parse("llamacpp://", 8080, true)) return;
 }
 
 HostPort parse_host_port(const std::string &url)
 {
-	HostPort ret;
-	auto i = url.find("://");
-	if (i != std::string::npos) {
-		auto j = url.find('/', i + 3);
-		if (j == std::string::npos) {
-			j = url.size();
-		}
-		std::string sub = url.substr(i + 3, j - (i + 3));
-		auto k = sub.find(':');
-		if (k != std::string::npos) {
-			ret.host = sub.substr(0, k);
-			ret.port = toi<int>(sub.substr(k + 1));
-		} else {
-			ret.host = sub;
-		}
-	}
-	return ret;
+	QUrl parsed(QString::fromStdString(url), QUrl::StrictMode);
+	if (!parsed.isValid() || parsed.host().isEmpty()) return {};
+	int port = parsed.scheme() == "http" ? 80 : parsed.scheme() == "https" ? 443 : 0;
+	if (!port) return {};
+	auto start = url.find("://");
+	if (start == std::string::npos) return {};
+	start += 3;
+	return parse_authority(url.substr(start, url.find_first_of("/?#", start) - start), port);
 }
 
 void Model::set_endpoint_url(const std::string &url)
@@ -312,12 +303,13 @@ struct _ApiBaseUrl : public AbstractVisitor<std::string> {
 	}
 	std::string _generic_host_and_port()
 	{
-		std::string host = model_.host();
-		if (host.empty()) {
-			host = "localhost";
-		}
-		int port = model_.port();
-		return fmt("http://%s:%d/")(host)(port);
+		if (model_.host().empty() || model_.port() <= 0 || model_.port() > 65535) return {};
+		QUrl url;
+		url.setScheme("http");
+		url.setHost(QString::fromStdString(model_.host()));
+		url.setPort(model_.port());
+		url.setPath("/");
+		return url.isValid() ? url.toEncoded().toStdString() : std::string{};
 	}
 
 	std::string case_Custom()
