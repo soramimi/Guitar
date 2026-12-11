@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QUrl>
+#include <QUrlQuery>
 #include <ai/GenerativeAI.h>
 #include <common/fmt.h>
 #include <common/joinpath.h>
@@ -294,6 +295,34 @@ Model::Model(ProviderID provider, std::string const &model_uri)
 	parse_model(model_uri);
 }
 
+static std::string append_url_path(const std::string &base, const std::string &suffix)
+{
+	QUrl url(QString::fromStdString(base), QUrl::StrictMode);
+	if (!url.isValid() || url.host().isEmpty()) return {};
+	QString path = url.path(QUrl::FullyEncoded);
+	if (!path.endsWith('/')) path += '/';
+	QString tail = QString::fromStdString(suffix);
+	while (tail.startsWith('/')) tail.remove(0, 1);
+	url.setPath(path + tail, QUrl::StrictMode);
+	return url.toEncoded().toStdString();
+}
+
+static std::string add_url_query(const std::string &base, const QString &key, const std::string &value)
+{
+	QUrl url(QString::fromStdString(base), QUrl::StrictMode);
+	if (!url.isValid() || url.host().isEmpty()) return {};
+	QUrlQuery query(url);
+	query.addQueryItem(key, QString::fromStdString(url_encode(value)));
+	url.setQuery(query);
+	return url.toEncoded().toStdString();
+}
+
+static bool host_matches(const std::string &base, const QString &domain)
+{
+	QUrl url(QString::fromStdString(base), QUrl::StrictMode);
+	return url.isValid() && (url.host() == domain || url.host().endsWith('.' + domain));
+}
+
 struct _ApiBaseUrl : public AbstractVisitor<std::string> {
 	Model model_;
 
@@ -434,7 +463,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	}
 	std::string _generic_endpoint_url()
 	{
-		return _endpoint_base_url() / _standard_api_suffix();
+		return append_url_path(_endpoint_base_url(), _standard_api_suffix());
 	}
 	
 	
@@ -614,7 +643,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 		if (r.model_name.empty())  {
 			r.model_name = "default";
 		}
-		r.endpoint.url_ = _endpoint_base_url() / "v1";
+		r.endpoint.url_ = append_url_path(_endpoint_base_url(), "v1");
 		r.endpoint.suffix_ = _standard_api_suffix();
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
@@ -673,13 +702,13 @@ void EndPoint::set_chat_endpoint_url(const std::string &url, Credential const &c
 	if (Split(suffix_responses)) return;
 	if (Split(suffix_messages)) return;
 
-	if (url_.find(".googleapis.com/") != std::string::npos) { // google special case
+	if (host_matches(url_, "googleapis.com")) { // google special case
 		auto i = url_.find("/models/");
 		if (i != std::string::npos) {
 			suffix_ = url_.substr(i);
 			url_ = url_.substr(0, i);
 		}
-	} else if (url_.find(".cloudflare.com/") != std::string::npos) { // cloudflare special case
+	} else if (host_matches(url_, "cloudflare.com")) { // cloudflare special case
 		url_ = rewrite_url_account(url_, cred);
 	}
 }
@@ -688,15 +717,15 @@ std::string EndPoint::url_chat(Model const &model, Credential const &cred, bool 
 {
 	std::string url = url_;
 
-	if (url.find(".googleapis.com/") != std::string::npos) { // google special case
-		url = url / "models" / url_encode(model.model_name()) + ":generateContent";
-		url += "?key=" + cred.api_key;
+	if (host_matches(url, "googleapis.com")) { // google special case
+		url = append_url_path(url, "models/" + url_encode(model.model_name()) + ":generateContent");
+		url = add_url_query(url, "key", cred.api_key);
 	} else {
 		if (!suffix_.empty()) {
-			url = url / suffix_;
+			url = append_url_path(url, suffix_);
 		}
 		if (rewrite) {
-			if (url.find(".cloudflare.com/") != std::string::npos) { // cloudflare special case
+			if (host_matches(url, "cloudflare.com")) { // cloudflare special case
 				url = rewrite_url_account(url, cred);
 			}
 		}
@@ -716,15 +745,15 @@ std::string EndPoint::url_chat(Model const &model, Credential const &cred, bool 
 
 std::string EndPoint::url_models(Credential const &cred, std::string const &cursor) const
 {
-	std::string url = url_ / "models";
+	std::string url = append_url_path(url_, "models");
 	
 	if (!cursor.empty()) {
-		url += "?cursor=" + url_encode(cursor);
+		url = add_url_query(url, "cursor", cursor);
 	}
 	
 	// google special case
-	if (url.find(".googleapis.com/") != std::string::npos) {
-		url += "?key=" + cred.api_key;
+	if (host_matches(url, "googleapis.com")) {
+		url = add_url_query(url, "key", cred.api_key);
 	}
 	
 	return url;
