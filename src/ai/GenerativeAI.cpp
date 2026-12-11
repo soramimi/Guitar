@@ -186,7 +186,7 @@ Model Model::from_name(std::string const &name)
 		{ProviderID::OpenRouter, "^openrouter:"},
 		{ProviderID::OrcaRouter, "^orcarouter:"},
 		{ProviderID::Requesty, "^requesty:"},
-		{ProviderID::Requesty, "^merge:"},
+		{ProviderID::Merge, "^merge:"},
 		{ProviderID::Kilo, "^kilo:"},
 		{ProviderID::Ollama, "^ollama://"},
 		{ProviderID::LMStudio, "^lmstudio://"},
