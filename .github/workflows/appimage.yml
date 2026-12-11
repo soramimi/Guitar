@@ -84,7 +84,8 @@ jobs:
         EOF
         
         install -m 644 LinuxDesktop/Guitar.svg AppDir/usr/share/icons/hicolor/scalable/apps/guitar.svg
-        install -Dm644 LinuxDesktop/guitar.appdata.xml AppDir/usr/share/metainfo/io.github.soramimi.Guitar.metainfo.xml
+        install -m 644 src/resources/image/guitar.png AppDir/guitar.png
+        install -Dm644 LinuxDesktop/guitar.appdata.xml AppDir/usr/share/metainfo/jp.soramimi.Guitar.metainfo.xml
         
     - name: Create AppImage
       run: |
@@ -112,6 +113,13 @@ jobs:
       run: |
         ls -la Guitar-*.AppImage
         file Guitar-*.AppImage
+        for appimage in Guitar-*.AppImage; do
+          "./$appimage" --appimage-extract
+          test -f squashfs-root/guitar.desktop
+          test -f squashfs-root/usr/share/metainfo/jp.soramimi.Guitar.metainfo.xml
+          test "$(file -Lb --mime-type squashfs-root/.DirIcon)" = image/png
+          file -L squashfs-root/.DirIcon
+        done
         
     - name: Upload AppImage
       uses: actions/upload-artifact@v4
