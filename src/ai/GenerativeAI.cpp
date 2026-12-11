@@ -630,6 +630,9 @@ struct _MakeRequest : public AbstractVisitor<Request> {
  */
 Request make_request(ProviderID provider, const Model &model, Credential const &cred)
 {
+	if (!model.endpoint_url().empty() && parse_host_port(model.endpoint_url()).host.empty()) return {};
+	if ((provider == ProviderID::Ollama || provider == ProviderID::LMStudio || provider == ProviderID::LLAMACPP) &&
+			model.endpoint_url().empty() && (model.host().empty() || model.port() <= 0)) return {};
 	Request ret = _MakeRequest(model, cred).visit(provider);
 	if (!model.endpoint_url().empty()) {
 		ret.endpoint.set_chat_endpoint_url(model.endpoint_url(), cred);
