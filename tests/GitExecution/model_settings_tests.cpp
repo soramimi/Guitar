@@ -190,6 +190,37 @@ TEST_F(ModelSettings, FailedAndCancelledQueriesDoNotClearModel)
         QMetaObject::invokeMethod(&d, "on_pushButton_query_models_clicked"); cancel.stop(); EXPECT_EQ(model->currentText().toStdString(), custom.model.model_name()); d.reject();
     }), QDialog::Rejected);
 }
+
+TEST_F(ModelSettings, ShowsSafeInputErrorAndRetainsEndpointDraft)
+{
+    SelectAiModelDialog dialog(nullptr);
+    ASSERT_EQ(run(dialog, [&](auto &d) {
+        auto model = widget<QComboBox>(d, "comboBox_model");
+        auto endpoint = widget<QLineEdit>(d, "lineEdit_endpoint_url");
+        model->setCurrentText("edited-model");
+        const QString draft = "http://127.0.0.1:/v1/messages?key=DUMMY_SECRET";
+        endpoint->setText(draft);
+
+        for (const char *slot : {"on_pushButton_query_models_clicked", "on_pushButton_test_hello_clicked"}) {
+            QString message;
+            QTimer dismiss;
+            QObject::connect(&dismiss, &QTimer::timeout, &d, [&] {
+                if (auto *warning = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                    message = warning->text();
+                    warning->accept();
+                }
+            });
+            dismiss.start(10);
+            EXPECT_TRUE(QMetaObject::invokeMethod(&d, slot));
+            EXPECT_TRUE(message.contains("1 to 65535")) << message.toStdString();
+            EXPECT_FALSE(message.contains("DUMMY_SECRET"));
+            EXPECT_EQ(model->currentText(), QString("edited-model"));
+            EXPECT_EQ(endpoint->text(), draft);
+        }
+        d.reject();
+    }), QDialog::Rejected);
+}
+
 TEST_F(ModelSettings, PresetSynchronizesProtocolBeforeSave)
 {
     SelectAiModelDialog dialog(nullptr); Model selected;

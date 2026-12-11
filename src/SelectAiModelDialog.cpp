@@ -458,6 +458,7 @@ void SelectAiModelDialog::on_pushButton_query_models_clicked()
 	
 	// API 経由でモデル一覧を問い合わせ（待機カーソルを表示）
 	std::optional<AiResult::Models> models;
+	std::string configuration_error;
 	{
 		struct WaitCursor {
 			WaitCursor()  { GlobalSetOverrideWaitCursor(); }
@@ -466,10 +467,13 @@ void SelectAiModelDialog::on_pushButton_query_models_clicked()
 		
 		AiApiBridge api;
 		api.set_ai_model(conf.model, credential());
-		models = api.queryModels();
+		models = api.queryModels(&configuration_error);
 	}
 	if (models == std::nullopt) {
-		QMessageBox::warning(this, tr("Query AI Models"), tr("Failed to query AI models. Please check your network connection and API credentials."));
+		const auto message = configuration_error.empty()
+				? tr("Failed to query AI models. Please check your network connection and API credentials.")
+				: QString::fromStdString(configuration_error);
+		QMessageBox::warning(this, tr("Query AI Models"), message);
 		return;
 	}
 	

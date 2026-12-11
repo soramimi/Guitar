@@ -282,6 +282,40 @@ TEST(AiDialog, MissingModelAndDeletedDefaultAreDeterministic)
     GenerateCommitMessageDialog dialog(nullptr); auto combo = dialog.findChild<QComboBox *>("comboBox_ai_models");
     ASSERT_NE(combo, nullptr); EXPECT_EQ(combo->currentIndex(), 0); EXPECT_EQ(combo->currentText(), "Test model");
 }
+
+TEST(AiDialog, CommitMessageGenerationDisplaysInputError)
+{
+    using namespace GenerativeAI;
+    Model model(ProviderID::Custom, "dummy");
+    model.set_endpoint_url("http://127.0.0.1:/v1/chat/completions?key=DUMMY_SECRET");
+    GenerateCommitMessageThread worker;
+    GenerateCommitMessageDialog dialog(nullptr);
+    QEventLoop loop;
+    bool finished = false;
+    QObject::connect(&worker, &GenerateCommitMessageThread::ready, &dialog, [&](const GeneratedCommitMessage &result) {
+        EXPECT_TRUE(QMetaObject::invokeMethod(&dialog, "onReady", Q_ARG(GeneratedCommitMessage, result)));
+        finished = true;
+        loop.quit();
+    }, Qt::QueuedConnection);
+    QString message;
+    QTimer dismiss;
+    QObject::connect(&dismiss, &QTimer::timeout, &dialog, [&] {
+        if (auto *warning = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+            message = warning->text();
+            warning->accept();
+        }
+    });
+    dismiss.start(10);
+    QTimer::singleShot(2000, &loop, &QEventLoop::quit);
+    worker.start();
+    worker.request(model, {"DUMMY_SECRET"}, [](auto) { return "synthetic diff"; }, {});
+    loop.exec();
+    worker.stop();
+    EXPECT_TRUE(finished);
+    EXPECT_TRUE(message.contains("1 to 65535")) << message.toStdString();
+    EXPECT_FALSE(message.contains("DUMMY_SECRET"));
+}
+
 TEST(AiTransport, SuccessfulLocalCompletionDoesNotLogSecretsOrDiff)
 {
     QTcpServer server; ASSERT_TRUE(server.listen(QHostAddress::LocalHost)); QByteArray received;

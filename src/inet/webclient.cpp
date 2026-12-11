@@ -222,6 +222,7 @@ struct WebContext::Private {
 	bool use_keep_alive = false;
 	WebProxy http_proxy;
 	WebProxy https_proxy;
+	bool allow_http_proxy_fallback = true;
 	bool broken_pipe = false;
 	bool strict_certificate_verification = true;
 };
@@ -1682,10 +1683,11 @@ void WebContext::set_http_proxy(std::string const &proxy)
 	m->http_proxy.server = proxy;
 }
 
-void WebContext::set_https_proxy(std::string const &proxy)
+void WebContext::set_https_proxy(std::string const &proxy, bool allow_http_fallback)
 {
 	m->https_proxy = WebProxy();
 	m->https_proxy.server = proxy;
+	m->allow_http_proxy_fallback = allow_http_fallback;
 }
 
 const WebProxy *WebContext::http_proxy() const
@@ -1701,7 +1703,7 @@ const WebProxy *WebContext::https_proxy() const
 	if (!m->https_proxy.empty()) {
 		return &m->https_proxy;
 	}
-	if (!m->http_proxy.empty()) {
+	if (m->allow_http_proxy_fallback && !m->http_proxy.empty()) {
 		return &m->http_proxy;
 	}
 	return nullptr;

@@ -290,10 +290,34 @@ struct EndPoint {
 	}
 };
 
+enum class EndpointError {
+	None,
+	MissingUrl,
+	InvalidScheme,
+	MissingHost,
+	InvalidHost,
+	InvalidPort,
+	UserInfo,
+	InvalidUrl,
+	InvalidCloudflareTemplate,
+	MissingCloudflareCredential,
+	InvalidCloudflareAccount,
+	MissingGoogleModel,
+	UnsupportedCloudflareModelList,
+};
+
+struct RequestUrl {
+	std::string url;
+	EndpointError error = EndpointError::None;
+};
+
 struct Request {
 	EndPoint endpoint;
 	std::string model_name;
 	std::vector<std::string> header;
+	EndpointError error = EndpointError::None;
+
+	RequestUrl request_url(EndPoint::Type type, const Model &model, const Credential &auth, const std::string &cursor = {}) const;
 };
 
 Request make_request(ProviderID provider, Model const &model, Credential const &auth);

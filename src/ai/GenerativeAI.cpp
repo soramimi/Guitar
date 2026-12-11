@@ -12,7 +12,7 @@
 #include <common/jstream.h>
 #include <common/misc.h>
 #include <common/toi.h>
-#include <common/urlencode.h>
+#include <charconv>
 #include <localvault/src/gui/SecureStoreGUI.h>
 #include <localvault/src/vault/SecureBuffer.h>
 #include <regex>
@@ -256,16 +256,46 @@ void Model::parse_model(const std::string &model_uri)
 	if (endpoint_url_.empty()) hostport_ = uri_hostport_;
 }
 
+static EndpointError validate_endpoint_url(std::string_view url, const QUrl &parsed)
+{
+	if (url.empty()) return EndpointError::MissingUrl;
+	if (url.find('\0') != std::string_view::npos) return EndpointError::InvalidUrl;
+	const auto scheme_end = url.find("://");
+	if (scheme_end == std::string_view::npos || (parsed.scheme() != "http" && parsed.scheme() != "https")) {
+		return EndpointError::InvalidScheme;
+	}
+
+	const auto start = scheme_end + 3;
+	const auto authority = url.substr(start, url.find_first_of("/?#", start) - start);
+	if (authority.empty()) return EndpointError::MissingHost;
+	if (authority.find('@') != std::string_view::npos) return EndpointError::UserInfo;
+
+	auto port_separator = authority.find(':');
+	if (authority.front() == '[') {
+		const auto end = authority.find(']');
+		if (end == std::string_view::npos) return EndpointError::InvalidHost;
+		port_separator = end + 1 < authority.size() ? end + 1 : std::string_view::npos;
+		if (port_separator != std::string_view::npos && authority[port_separator] != ':') return EndpointError::InvalidHost;
+	} else if (port_separator != authority.rfind(':')) {
+		return EndpointError::InvalidHost;
+	}
+	if (port_separator == 0) return EndpointError::MissingHost;
+	if (port_separator != std::string_view::npos) {
+		const auto port = authority.substr(port_separator + 1);
+		unsigned value = 0;
+		const auto end = port.data() + port.size();
+		const auto conversion = std::from_chars(port.data(), end, value);
+		if (conversion.ec != std::errc{} || conversion.ptr != end || value == 0 || value > 65535) return EndpointError::InvalidPort;
+	}
+	if (parsed.host().isEmpty()) return EndpointError::InvalidHost;
+	return parsed.isValid() ? EndpointError::None : EndpointError::InvalidUrl;
+}
+
 HostPort parse_host_port(const std::string &url)
 {
-	QUrl parsed(QString::fromStdString(url), QUrl::StrictMode);
-	if (!parsed.isValid() || parsed.host().isEmpty()) return {};
-	int port = parsed.scheme() == "http" ? 80 : parsed.scheme() == "https" ? 443 : 0;
-	if (!port) return {};
-	auto start = url.find("://");
-	if (start == std::string::npos) return {};
-	start += 3;
-	return parse_authority(url.substr(start, url.find_first_of("/?#", start) - start), port);
+	const QUrl parsed(QString::fromStdString(url), QUrl::StrictMode);
+	if (validate_endpoint_url(url, parsed) != EndpointError::None) return {};
+	return {parsed.host().toStdString(), parsed.port(parsed.scheme() == "https" ? 443 : 80)};
 }
 
 void Model::set_endpoint_url(const std::string &url)
@@ -309,18 +339,20 @@ static std::string append_url_path(const std::string &base, const std::string &s
 	if (!path.endsWith('/')) path += '/';
 	QString tail = QString::fromStdString(suffix);
 	while (tail.startsWith('/')) tail.remove(0, 1);
+	if (tail.isEmpty()) return url.toEncoded().toStdString();
 	url.setPath(path + tail, QUrl::StrictMode);
-	return url.toEncoded().toStdString();
+	return url.isValid() ? url.toEncoded().toStdString() : std::string{};
 }
 
-static std::string add_url_query(const std::string &base, const QString &key, const std::string &value)
+static std::string set_url_query_item(const std::string &base, const QString &key, const std::string &value)
 {
 	QUrl url(QString::fromStdString(base), QUrl::StrictMode);
 	if (!url.isValid() || url.host().isEmpty()) return {};
 	QUrlQuery query(url);
-	query.addQueryItem(key, QString::fromStdString(url_encode(value)));
+	query.removeAllQueryItems(key);
+	query.addQueryItem(key, QString::fromLatin1(QUrl::toPercentEncoding(QString::fromStdString(value))));
 	url.setQuery(query);
-	return url.toEncoded().toStdString();
+	return url.isValid() ? url.toEncoded().toStdString() : std::string{};
 }
 
 static bool host_matches(const QUrl &url, const QString &domain)
@@ -334,6 +366,19 @@ static bool host_matches(const std::string &base, const QString &domain)
 }
 
 static constexpr std::string_view cloudflare_account_placeholder = "{{ACCOUNT}}";
+
+static EndpointError cloudflare_account(const Credential &cred, std::string_view &account)
+{
+	const auto separator = cred.api_key.find(':');
+	if (separator == std::string::npos || separator == 0 || separator + 1 == cred.api_key.size()) {
+		return EndpointError::MissingCloudflareCredential;
+	}
+	account = std::string_view(cred.api_key).substr(0, separator);
+	if (account.size() != 32 || account.find_first_not_of("0123456789abcdefABCDEF") != std::string_view::npos) {
+		return EndpointError::InvalidCloudflareAccount;
+	}
+	return EndpointError::None;
+}
 
 static std::string cloudflare_url_with_account(std::string url, std::string_view account)
 {
@@ -350,7 +395,8 @@ static std::string cloudflare_url_with_account(std::string url, std::string_view
 
 	url.replace(placeholder, cloudflare_account_placeholder.size(), account);
 	QUrl parsed(QString::fromStdString(url), QUrl::StrictMode);
-	if (parsed.scheme() != "https" || !host_matches(parsed, "cloudflare.com") || parse_host_port(url).host.empty()) return {};
+	if (parsed.scheme() != "https" || !host_matches(parsed, "cloudflare.com") ||
+			validate_endpoint_url(url, parsed) != EndpointError::None) return {};
 	return parsed.toEncoded().toStdString();
 }
 
@@ -691,16 +737,35 @@ Request make_request(ProviderID provider, const Model &model, Credential const &
 	const bool is_account_template = endpoint_url.find(cloudflare_account_placeholder) != std::string::npos;
 	if (is_account_template) {
 		// Validate saved templates even when the settings dialog has no credentials yet.
-		if (provider != ProviderID::Cloudflare || cloudflare_url_with_account(endpoint_url, "account").empty()) return {};
-	} else if (!endpoint_url.empty() && parse_host_port(endpoint_url).host.empty()) {
-		return {};
+		if (provider != ProviderID::Cloudflare || cloudflare_url_with_account(endpoint_url, "account").empty()) {
+			return {{}, {}, {}, EndpointError::InvalidCloudflareTemplate};
+		}
+	} else if (!endpoint_url.empty()) {
+		const QUrl parsed(QString::fromStdString(endpoint_url), QUrl::StrictMode);
+		const auto error = validate_endpoint_url(endpoint_url, parsed);
+		if (error != EndpointError::None) return {{}, {}, {}, error};
 	}
 
 	const bool is_local = provider == ProviderID::Ollama || provider == ProviderID::LMStudio || provider == ProviderID::LLAMACPP;
-	if (is_local && endpoint_url.empty() && (model.host().empty() || model.port() <= 0)) return {};
+	if (is_local && endpoint_url.empty() && (model.host().empty() || model.port() <= 0)) {
+		// Local model URIs encode the endpoint authority ahead of the model name.
+		const auto uri = model.model_uri().string;
+		const auto scheme = uri.find("://");
+		if (scheme != std::string::npos) {
+			const auto start = scheme + 3;
+			const auto authority = uri.substr(start, uri.find('/', start) - start);
+			const auto base = "http://" + authority;
+			auto error = validate_endpoint_url(base, QUrl(QString::fromStdString(base), QUrl::StrictMode));
+			if (error != EndpointError::None) return {{}, {}, {}, error};
+		}
+		return {{}, {}, {}, EndpointError::MissingHost};
+	}
 
 	Request ret = _MakeRequest(model, cred).visit(provider);
-	if (endpoint_url.empty()) return ret;
+	if (endpoint_url.empty()) {
+		if (ret.endpoint.url_.empty()) ret.error = EndpointError::MissingUrl;
+		return ret;
+	}
 	if (is_account_template) {
 		ret.endpoint.url_ = endpoint_url;
 		return ret;
@@ -731,6 +796,19 @@ void EndPoint::set_chat_endpoint_url(const std::string &url, std::string_view pr
 	const auto path = parsed.path(QUrl::FullyEncoded);
 	auto path_without_trailing_slashes = path;
 	while (path_without_trailing_slashes.endsWith('/')) path_without_trailing_slashes.chop(1);
+
+	if (host_matches(parsed, "googleapis.com")) {
+		auto models = path.indexOf("/models/");
+		if (models < 0 && path_without_trailing_slashes.endsWith("/models")) {
+			models = path_without_trailing_slashes.lastIndexOf('/');
+		}
+		if (models >= 0) {
+			parsed.setPath(path.left(models + 1), QUrl::StrictMode);
+			url_ = parsed.toEncoded().toStdString();
+		}
+		return;
+	}
+
 	auto Split = [&](std::string_view suffix){
 		const auto path_suffix = '/' + QString::fromUtf8(suffix.data(), suffix.size());
 		if (!path_without_trailing_slashes.endsWith(path_suffix)) return false;
@@ -741,33 +819,29 @@ void EndPoint::set_chat_endpoint_url(const std::string &url, std::string_view pr
 		return true;
 	};
 	if (!provider_suffix.empty() && Split(provider_suffix)) return;
-	if (Split("chat/completions") || Split("responses") || Split("messages")) return;
-
-	if (host_matches(parsed, "googleapis.com")) { // google special case
-		auto i = url_.find("/models/");
-		if (i != std::string::npos) {
-			suffix_ = url_.substr(i);
-			url_ = url_.substr(0, i);
-		}
-	}
+	if (Split("chat/completions") || Split("responses")) return;
+	Split("messages");
 }
 
 std::string EndPoint::url_chat(Model const &model, Credential const &cred, bool rewrite, std::optional<HostPort> hostport) const
 {
 	if (url_.find(cloudflare_account_placeholder) != std::string::npos) {
 		if (!rewrite) return url_;
-		const auto separator = cred.api_key.find(':');
-		if (separator == std::string::npos || separator + 1 == cred.api_key.size()) return {};
-		const auto account = std::string_view(cred.api_key).substr(0, separator);
-		if (account.size() != 32 || account.find_first_not_of("0123456789abcdefABCDEF") != std::string_view::npos) return {};
+		std::string_view account;
+		if (cloudflare_account(cred, account) != EndpointError::None) return {};
 		return cloudflare_url_with_account(url_, account);
 	}
 
 	std::string url = url_;
 
 	if (host_matches(url, "googleapis.com")) { // google special case
-		url = append_url_path(url, "models/" + url_encode(model.model_name()) + ":generateContent");
-		url = add_url_query(url, "key", cred.api_key);
+		const auto model_name = model.model_name();
+		auto id = std::string_view(model_name);
+		if (id.starts_with("models/")) id.remove_prefix(sizeof("models/") - 1);
+		if (id.empty()) return {};
+		const auto encoded = QUrl::toPercentEncoding(QString::fromUtf8(id.data(), id.size()));
+		url = append_url_path(url, "models/" + encoded.toStdString() + ":generateContent");
+		if (!cred.api_key.empty()) url = set_url_query_item(url, "key", cred.api_key);
 	} else if (!suffix_.empty()) {
 		url = append_url_path(url, suffix_);
 	}
@@ -776,8 +850,9 @@ std::string EndPoint::url_chat(Model const &model, Credential const &cred, bool 
 		QUrl parsed(QString::fromStdString(url), QUrl::StrictMode);
 		if (!parsed.isValid() || parsed.host().isEmpty()) return {};
 		if (!hostport->host.empty()) parsed.setHost(QString::fromStdString(hostport->host));
-		if (hostport->port > 0 && hostport->port <= 65535) parsed.setPort(hostport->port);
-		if (!parsed.isValid()) return {};
+		if (hostport->port < 0 || hostport->port > 65535) return {};
+		if (hostport->port > 0) parsed.setPort(hostport->port);
+		if (!parsed.isValid() || parsed.host().isEmpty()) return {};
 		url = parsed.toEncoded().toStdString();
 	}
 
@@ -789,15 +864,35 @@ std::string EndPoint::url_models(Credential const &cred, std::string const &curs
 	std::string url = append_url_path(url_, "models");
 	
 	if (!cursor.empty()) {
-		url = add_url_query(url, "cursor", cursor);
+		url = set_url_query_item(url, host_matches(url, "googleapis.com") ? "pageToken" : "cursor", cursor);
 	}
 	
 	// google special case
-	if (host_matches(url, "googleapis.com")) {
-		url = add_url_query(url, "key", cred.api_key);
+	if (!cred.api_key.empty() && host_matches(url, "googleapis.com")) {
+		url = set_url_query_item(url, "key", cred.api_key);
 	}
 	
 	return url;
+}
+
+RequestUrl Request::request_url(EndPoint::Type type, const Model &model, const Credential &auth, const std::string &cursor) const
+{
+	if (error != EndpointError::None) return {{}, error};
+	if (endpoint.url_.find(cloudflare_account_placeholder) != std::string::npos) {
+		if (type == EndPoint::Type::Models) return {{}, EndpointError::UnsupportedCloudflareModelList};
+		std::string_view account;
+		const auto account_error = cloudflare_account(auth, account);
+		if (account_error != EndpointError::None) return {{}, account_error};
+	}
+	if (type == EndPoint::Type::Chat && host_matches(endpoint.url_, "googleapis.com") &&
+			(model.model_name().empty() || model.model_name() == "models/")) {
+		return {{}, EndpointError::MissingGoogleModel};
+	}
+	auto url = endpoint.url(type, model, auth, cursor);
+	if (url.empty()) return {{}, EndpointError::InvalidUrl};
+	const auto url_error = validate_endpoint_url(url, QUrl(QString::fromStdString(url), QUrl::StrictMode));
+	if (url_error != EndpointError::None) return {{}, url_error};
+	return {std::move(url)};
 }
 
 

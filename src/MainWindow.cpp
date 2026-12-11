@@ -4191,6 +4191,7 @@ void MainWindow::setAppSettings(const ApplicationSettings &appsettings)
 #endif
 
 	global->appsettings = appsettings;
+	platform::updateAiProxySettings();
 }
 
 void MainWindow::saveApplicationSettings()

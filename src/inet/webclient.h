@@ -149,7 +149,7 @@ public:
 	void set_keep_alive_enabled(bool f);
 
 	void set_http_proxy(std::string const &proxy);
-	void set_https_proxy(std::string const &proxy);
+	void set_https_proxy(std::string const &proxy, bool allow_http_fallback = true);
 	WebProxy const *http_proxy() const;
 	WebProxy const *https_proxy() const;
 

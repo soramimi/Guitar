@@ -127,6 +127,7 @@ struct AiResult {
 		std::string content;       ///< AIが返したテキスト本文
 		std::string error_status;  ///< エラー種別
 		std::string error_message; ///< エラーメッセージ
+		GenerativeAI::EndpointError endpoint_error = GenerativeAI::EndpointError::None;
 		std::string stop_reason;
 		AiResponseEx ex;
 	} d;
@@ -225,7 +226,7 @@ public:
 	void set_system_role(std::string const &role);
 	AiResult request(GenerativeAI::EndPoint::Type eptype, std::string const &prompt, const Query2Request &req, const std::string &prefill);
 	AiResult request(const std::string &prompt, const std::string &prefill);
-	std::optional<AiResult::Models> queryModels();
+	std::optional<AiResult::Models> queryModels(std::string *configuration_error = nullptr);
 
 	static GenerativeAI::Credential default_credential(GenerativeAI::Model model);
 };

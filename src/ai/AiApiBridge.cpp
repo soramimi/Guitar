@@ -1,6 +1,7 @@
 
 #include <ai/AiApiBridge.h>
 #include <ai/CommitMessageGenerator.h>
+#include <QCoreApplication>
 #include "Logger.h"
 #include <common/jstream.h>
 #include <common/misc.h>
@@ -939,6 +940,69 @@ AbstractInetClient *AiApiBridge::http()
 	return ret;
 }
 
+static GenerativeAI::EndpointError prepare_web_request(InetClient::Request &web_request,
+		GenerativeAI::EndPoint::Type type, const GenerativeAI::Model &model, const GenerativeAI::Credential &credential,
+		const std::string &cursor = {})
+{
+	const auto request = GenerativeAI::make_request(model.provider_id(), model, credential);
+	const auto location = request.request_url(type, model, credential, cursor);
+	if (location.error != GenerativeAI::EndpointError::None) return location.error;
+	web_request.set_location(location.url);
+	for (const auto &header : request.header) web_request.add_header(header);
+	return GenerativeAI::EndpointError::None;
+}
+
+static AiResult endpoint_error_result(GenerativeAI::EndpointError error)
+{
+	using GenerativeAI::EndpointError;
+	const char *message = QT_TRANSLATE_NOOP("AiApiBridge", "Check the AI endpoint URL in the model settings.");
+	switch (error) {
+	case EndpointError::MissingUrl:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Enter an AI endpoint URL in the model settings.");
+		break;
+	case EndpointError::InvalidScheme:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Use an HTTP or HTTPS endpoint URL.");
+		break;
+	case EndpointError::MissingHost:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Enter a host in the AI endpoint URL.");
+		break;
+	case EndpointError::InvalidHost:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Enter a valid endpoint host. Put IPv6 addresses in square brackets.");
+		break;
+	case EndpointError::InvalidPort:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Use a port from 1 to 65535, or omit the port from the endpoint URL.");
+		break;
+	case EndpointError::UserInfo:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Remove the username or password from the URL and use the model's credential settings.");
+		break;
+	case EndpointError::InvalidUrl:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Check the endpoint URL for invalid characters or percent escapes.");
+		break;
+	case EndpointError::InvalidCloudflareTemplate:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Use an HTTPS Cloudflare endpoint with {{ACCOUNT}} in the account path segment.");
+		break;
+	case EndpointError::MissingCloudflareCredential:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Enter a Cloudflare account ID and API token.");
+		break;
+	case EndpointError::InvalidCloudflareAccount:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Enter a 32-digit hexadecimal Cloudflare account ID.");
+		break;
+	case EndpointError::MissingGoogleModel:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Enter a Gemini model ID.");
+		break;
+	case EndpointError::UnsupportedCloudflareModelList:
+		message = QT_TRANSLATE_NOOP("AiApiBridge", "Enter a model ID. This Cloudflare URL template does not support model listing.");
+		break;
+	case EndpointError::None:
+		break;
+	}
+
+	auto result = AiResult::Error(QCoreApplication::translate("AiApiBridge", "AI configuration error").toStdString(),
+	                              QCoreApplication::translate("AiApiBridge", message).toStdString());
+	result.d.endpoint_error = error;
+	return result;
+}
+
 // experimental query for multi-turn conversation with tool use support
 AiResult AiApiBridge::x_request(const Query2Request &req)
 {
@@ -963,12 +1027,8 @@ AiResult AiApiBridge::x_request(const Query2Request &req)
 			// APIキーなどの認証情報を取得してリクエストヘッダーを組み立てる
 
 			auto cred = global_get_ai_credential(model());
-			auto aireq = GenerativeAI::make_request(model().provider_id(), model(), cred);
-
-			web_req.set_location(aireq.endpoint.url(GenerativeAI::EndPoint::Type::Chat, model(), cred, {}));
-			for (std::string const &h : aireq.header) {
-				web_req.add_header(h);
-			}
+			const auto error = prepare_web_request(web_req, GenerativeAI::EndPoint::Type::Chat, model(), cred);
+			if (error != GenerativeAI::EndpointError::None) return endpoint_error_result(error);
 		}
 		{
 			InetClient::Post post;
@@ -1057,13 +1117,8 @@ AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string c
 			}
 #endif
 
-			GenerativeAI::Request ai_req = GenerativeAI::make_request(model().provider_id(), model(), cred);
-
-			web_req.set_location(ai_req.endpoint.url(eptype, model(), cred, req.cursor));
-			for (std::string const &h : ai_req.header) {
-				web_req.add_header(h);
-
-			}
+			const auto error = prepare_web_request(web_req, eptype, model(), cred, req.cursor);
+			if (error != GenerativeAI::EndpointError::None) return endpoint_error_result(error);
 		}
 
 		{
@@ -1138,8 +1193,9 @@ AiResult AiApiBridge::request(std::string const &prompt, std::string const &pref
 	return request(GenerativeAI::EndPoint::Type::Chat, prompt, req, prefill);
 }
 
-std::optional<AiResult::Models> AiApiBridge::queryModels()
+std::optional<AiResult::Models> AiApiBridge::queryModels(std::string *configuration_error)
 {
+	if (configuration_error) configuration_error->clear();
 	AiResult::Models models;
 	std::string next_cursor;
 	bool has_more = true;
@@ -1147,7 +1203,12 @@ std::optional<AiResult::Models> AiApiBridge::queryModels()
 		AiApiBridge::Query2Request req{GenerativeAI::EndPoint::Type::Models};
 		req.cursor = next_cursor;
 		AiResult result = request(GenerativeAI::EndPoint::Type::Models, {}, req, {});
-		if (!result) return std::nullopt;
+		if (!result) {
+			if (configuration_error && result.d.endpoint_error != GenerativeAI::EndpointError::None) {
+				*configuration_error = result.error_message();
+			}
+			return std::nullopt;
+		}
 
 		has_more = false;
 		next_cursor = {};

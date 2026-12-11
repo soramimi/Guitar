@@ -1,52 +1,58 @@
 #include "platform.h"
 #include "ApplicationGlobal.h"
 #include <common/misc.h>
+#include "inet/QtProxy.h"
 #include "inet/webclient.h"
-
-#ifndef Q_OS_WIN
-extern char** environ;
-#endif
+#include <mutex>
 
 namespace platform {
 
+namespace {
+struct ProxySettings {
+	QString type;
+	QString server;
+};
+
+std::mutex proxy_settings_mutex;
+ProxySettings proxy_settings;
+
+QString configuredProxy(const ProxySettings &settings, bool https)
+{
+	if (settings.type == "manual") return settings.server;
+	if (settings.type == "none") return {};
+	auto proxy = qt_proxy::server_from_environment(https);
+#ifdef Q_OS_WIN
+	if (proxy.isEmpty() && settings.type == "auto") proxy = getWin32HttpProxy();
+#endif
+	return proxy;
+}
+} // namespace
+
+QString proxyServer(bool https)
+{
+	ProxySettings settings;
+	{
+		const std::lock_guard lock(proxy_settings_mutex);
+		settings = proxy_settings;
+	}
+	return configuredProxy(settings, https);
+}
+
+void updateAiProxySettings()
+{
+	const std::lock_guard lock(proxy_settings_mutex);
+	proxy_settings = {global->appsettings.proxy_type, global->appsettings.proxy_server};
+}
+
 void initNetworking()
 {
-	std::string http_proxy;
-	std::string https_proxy;
-	if (global->appsettings.proxy_type == "auto") {
-#ifdef Q_OS_WIN
-		http_proxy = misc::makeProxyServerURL(getWin32HttpProxy().toStdString());
-#else
-		auto getienv = [](std::string const &name)->char const *{
-			char **p = environ;
-			while (*p) {
-				if (strncasecmp(*p, name.c_str(), name.size()) == 0) {
-					char const *e = *p + name.size();
-					if (*e == '=') {
-						return e + 1;
-					}
-				}
-				p++;
-			}
-			return nullptr;
-		};
-		char const *p;
-		p = getienv("http_proxy");
-		if (p) {
-			http_proxy = misc::makeProxyServerURL(std::string(p));
-		}
-		p = getienv("https_proxy");
-		if (p) {
-			https_proxy = misc::makeProxyServerURL(std::string(p));
-		}
-#endif
-	} else if (global->appsettings.proxy_type == "manual") {
-		http_proxy = global->appsettings.proxy_server.toStdString();
-	}
-#ifdef USE_LIBCURL
-#else
-	global->webcx()->set_http_proxy(http_proxy);
-	global->webcx()->set_https_proxy(https_proxy);
+	updateAiProxySettings();
+#ifndef USE_LIBCURL
+	const auto &type = global->appsettings.proxy_type;
+	const bool enabled = type == "auto" || type == "manual";
+	global->webcx()->set_http_proxy(enabled ? misc::makeProxyServerURL(proxyServer(false).toStdString()) : std::string{});
+	global->webcx()->set_https_proxy(enabled ? misc::makeProxyServerURL(proxyServer(true).toStdString()) : std::string{},
+	                                type != "auto");
 #endif
 }
 

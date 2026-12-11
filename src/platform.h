@@ -28,6 +28,8 @@ extern "C" char **environ;
 namespace platform {
 
 void initNetworking();
+void updateAiProxySettings();
+QString proxyServer(bool https);
 
 } // namespace platform
 
