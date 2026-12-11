@@ -260,7 +260,11 @@ HostPort parse_host_port(const std::string &url)
 void Model::set_endpoint_url(const std::string &url)
 {
 	endpoint_url_ = url;
-	hostport_ = parse_host_port(url);
+	if (url.empty()) {
+		parse_model(model_uri_.string);
+	} else {
+		hostport_ = parse_host_port(url);
+	}
 }
 
 /**
@@ -696,28 +700,12 @@ std::string EndPoint::url_chat(Model const &model, Credential const &cred, bool 
 	}
 
 	if (hostport) {
-		auto i = url.find("://");
-		if (i != std::string::npos) {
-			auto j = url.find('/', i + 3);
-			if (j != std::string::npos) {
-				// rewrite host and port
-				std::string before = url.substr(0, i + 3);
-				std::string middle = url.substr(i + 3, j - (i + 3));
-				std::string after = url.substr(j);
-				auto k = middle.find(':');
-				if (k != std::string::npos) {
-					middle = middle.substr(0, k);
-				}
-				if (!hostport->host.empty()) {
-					middle = hostport->host;
-				}
-				std::string port_str;
-				if (hostport->port > 0) {
-					port_str = ":" + std::to_string(hostport->port);
-				}
-				url = before + middle + port_str + after;
-			}
-		}
+		QUrl parsed(QString::fromStdString(url), QUrl::StrictMode);
+		if (!parsed.isValid() || parsed.host().isEmpty()) return {};
+		if (!hostport->host.empty()) parsed.setHost(QString::fromStdString(hostport->host));
+		if (hostport->port > 0 && hostport->port <= 65535) parsed.setPort(hostport->port);
+		if (!parsed.isValid()) return {};
+		url = parsed.toEncoded().toStdString();
 	}
 
 	return url;
