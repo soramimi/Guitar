@@ -35,5 +35,16 @@ int main() {
         m.parse_model(t.uri);
         check(m.host() == t.host && m.port() == t.port && m.model_name() == t.name, t.uri);
     }
+    Model local(ProviderID::Ollama, "ollama://[::1]:11435/gemma4");
+    local.set_endpoint_url({});
+    check(local.host() == "::1" && local.port() == 11435, "clear endpoint override");
+    check(Model::from_name("merge:vendor/model").provider_id() == ProviderID::Merge, "Merge provider");
+    EndPoint endpoint;
+    Credential cred;
+    endpoint.set_chat_endpoint_url("http://localhost:8080/v1/chat/completions", cred);
+    auto rewritten = endpoint.url_chat(local, cred, false, HostPort{"::1", 11435});
+    check(rewritten == "http://[::1]:11435/v1/chat/completions", "IPv6 rewrite");
+    endpoint.set_chat_endpoint_url("http://localhost:8080/v1?tenant=abc", cred);
+    check(endpoint.url_models(cred, "") == "http://localhost:8080/v1/models?tenant=abc", "query preservation");
     std::cout << "PASS\n";
 }
