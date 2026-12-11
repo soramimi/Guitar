@@ -35,12 +35,37 @@ class AiHttp {
 			if (configured) proxy = QString::fromStdString(configured->server);
 		}
 #endif
-		bool direct = url.host() == "localhost" || url.host() == "127.0.0.1" || url.host() == "::1";
+		QHostAddress address(url.host());
+		bool direct = url.host() == "localhost" || address.isLoopback();
 		QString noProxy = qEnvironmentVariable("NO_PROXY", qEnvironmentVariable("no_proxy"));
 		for (auto entry : noProxy.split(',')) {
 			entry = entry.trimmed();
+			if (entry.contains('/')) {
+				auto subnet = QHostAddress::parseSubnet(entry);
+				if (subnet.second >= 0 && !address.isNull() && address.isInSubnet(subnet)) direct = true;
+				continue;
+			}
+			int port = -1;
+			if (entry.startsWith('[')) {
+				int close = entry.indexOf(']');
+				if (close < 0) continue;
+				QString tail = entry.mid(close + 1);
+				if (!tail.isEmpty()) {
+					bool ok = false;
+					port = tail.mid(1).toInt(&ok);
+					if (!tail.startsWith(':') || !ok || port <= 0 || port > 65535) continue;
+				}
+				entry = entry.mid(1, close - 1);
+			} else if (entry.count(':') == 1) {
+				bool ok = false;
+				port = entry.section(':', 1).toInt(&ok);
+				if (!ok || port <= 0 || port > 65535) continue;
+				entry = entry.section(':', 0, 0);
+			}
+			if (port != -1 && port != url.port(url.scheme() == "https" ? 443 : 80)) continue;
 			if (entry.startsWith('.')) entry.remove(0, 1);
-			if (!entry.isEmpty() && (entry == "*" || url.host() == entry || url.host().endsWith('.' + entry))) direct = true;
+			if (!entry.isEmpty() && (entry == "*" || url.host().compare(entry, Qt::CaseInsensitive) == 0 ||
+					url.host().endsWith('.' + entry, Qt::CaseInsensitive))) direct = true;
 		}
 		if (direct) manager.setProxy(QNetworkProxy::NoProxy);
 		else if (!proxy.isEmpty()) {
