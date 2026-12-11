@@ -6,6 +6,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkProxy>
+#include <QHostAddress>
 #include <QTimer>
 #include <inet/inetclient.h>
 #ifdef APP_GUITAR
@@ -23,8 +24,8 @@ class AiHttp {
 	{
 		body_.clear();
 		if (cancelled_ && cancelled_->load()) return -1;
-		QUrl url(QString::fromStdString(request.url().full_request()));
-		if (!url.isValid() || (url.scheme() != "https" && url.scheme() != "http")) return -1;
+		QUrl url(QString::fromStdString(request.url().full_request()), QUrl::StrictMode);
+		if (!url.isValid() || url.host().isEmpty() || url.port(80) == 0 || (url.scheme() != "https" && url.scheme() != "http")) return -1;
 		QNetworkAccessManager manager;
 		QString proxy = qEnvironmentVariable(url.scheme() == "https" ? "HTTPS_PROXY" : "HTTP_PROXY");
 		if (proxy.isEmpty()) proxy = qEnvironmentVariable(url.scheme() == "https" ? "https_proxy" : "http_proxy");
@@ -43,8 +44,13 @@ class AiHttp {
 		}
 		if (direct) manager.setProxy(QNetworkProxy::NoProxy);
 		else if (!proxy.isEmpty()) {
-			QUrl p(proxy);
-			manager.setProxy(QNetworkProxy(QNetworkProxy::HttpProxy, p.host(), p.port(8080), p.userName(), p.password()));
+			if (!proxy.contains("://")) proxy.prepend("http://");
+			QUrl p(proxy, QUrl::StrictMode);
+			int port = p.port(p.scheme() == "socks5" ? 1080 : 8080);
+			if (!p.isValid() || p.host().isEmpty() || port <= 0 || port > 65535 ||
+					(p.scheme() != "http" && p.scheme() != "socks5")) return -1;
+			manager.setProxy(QNetworkProxy(p.scheme() == "socks5" ? QNetworkProxy::Socks5Proxy : QNetworkProxy::HttpProxy,
+				p.host(), port, p.userName(), p.password()));
 		}
 		QNetworkRequest req(url);
 		req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
