@@ -2,8 +2,6 @@ name: AppImage
 
 on:
   push:
-    branches:
-      - copilot/fix-build-appimage-job-again
     tags:
       - 'v*'
   schedule:
