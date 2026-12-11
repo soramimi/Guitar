@@ -27,3 +27,4 @@ reuse_app_objects {
 SOURCES += $$PWD/model_settings_tests.cpp
 
 SOURCES += $$PWD/pack_tests.cpp
+SOURCES += $$PWD/../guitar-ai-url-test.cpp

@@ -3,6 +3,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 class QWidget;
@@ -204,6 +205,12 @@ struct Model {
 		return model_name_;
 	}
 
+	std::string request_model_name() const
+	{
+		if (model_name_.empty() && provider_id() == ProviderID::LLAMACPP) return "default";
+		return model_name_;
+	}
+
 	std::string host() const
 	{
 		return hostport_.host;
@@ -236,6 +243,9 @@ struct Model {
 
 	static Model from_name(std::string const &name);
 	static std::string default_model();
+
+private:
+	HostPort uri_hostport_;
 };
 
 static inline bool operator == (ModelURI const &a, ModelURI const &b)
@@ -265,7 +275,7 @@ struct EndPoint {
 	std::string url_;
 	std::string suffix_;
 	EndPoint() = default;
-	void set_chat_endpoint_url(std::string const &url, const Credential &cred);
+	void set_chat_endpoint_url(std::string const &url, std::string_view provider_suffix = {});
 	std::string url_chat(const Model &model, const Credential &cred, bool rewrite, std::optional<HostPort> hostport = {}) const;
 	std::string url_models(const Credential &cred, const std::string &cursor) const;
 	std::string url(Type type, Model const &model, Credential const &cred, std::string const &cursor) const

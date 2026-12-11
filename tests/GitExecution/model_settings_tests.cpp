@@ -86,6 +86,65 @@ TEST_F(ModelSettings, CustomRoundTripAndRenderingPreserveEveryField)
     EXPECT_EQ(actual.model.model_name(), custom.model.model_name()); EXPECT_EQ(actual.model.api_compatibility(), ProviderID::Anthropic); EXPECT_EQ(actual.api_type, custom.api_type);
     EXPECT_TRUE(QJsonDocument::fromJson(models()).object().value("items").isObject());
 }
+
+TEST_F(ModelSettings, ClearingLocalEndpointKeepsEditedModelOnSaveAndReopen)
+{
+    auto local = custom;
+    local.model = Model(ProviderID::Ollama, "ollama://[::1]:11435/original");
+    local.model.set_endpoint_url("http://127.0.0.1:2345/api/generate");
+    const auto path = global->aimodels_json_path().toStdString();
+    ASSERT_TRUE(ModelConf::save(nullptr, path.c_str(), {local}));
+
+    SelectAiModelDialog dialog(nullptr);
+    ASSERT_EQ(run(dialog, [&](auto &d) {
+        widget<QComboBox>(d, "comboBox_model")->setCurrentText("edited");
+        widget<QLineEdit>(d, "lineEdit_endpoint_url")->clear();
+        d.accept();
+    }), QDialog::Accepted);
+
+    const auto record = QJsonDocument::fromJson(models()).object().value("items").toObject().value("item").toObject();
+    EXPECT_EQ(record.value("model").toString().toStdString(), "edited");
+    EXPECT_EQ(record.value("model_uri").toString().toStdString(), "ollama://[::1]:11435/original");
+    EXPECT_TRUE(record.value("endpoint_url").toString().isEmpty());
+
+    SelectAiModelDialog reopened(nullptr);
+    EXPECT_EQ(run(reopened, [&](auto &d) {
+        EXPECT_EQ(widget<QComboBox>(d, "comboBox_model")->currentText().toStdString(), "edited");
+        d.reject();
+    }), QDialog::Rejected);
+}
+
+TEST_F(ModelSettings, LoadsLegacyModelAndDistinguishesMissingAndEmptyNames)
+{
+    const auto verify = [&](const QByteArray &data, std::string_view name, std::string_view host, int port) {
+        QFile file(global->aimodels_json_path());
+        ASSERT_TRUE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        ASSERT_EQ(file.write(data), data.size());
+        file.close();
+        const auto path = file.fileName().toStdString();
+        const auto loaded = ModelConf::load(nullptr, path.c_str());
+        ASSERT_TRUE(loaded);
+        ASSERT_EQ(loaded->size(), 1u);
+        const auto &model = loaded->front().model;
+        EXPECT_EQ(model.model_name(), name);
+        EXPECT_EQ(model.host(), host);
+        EXPECT_EQ(model.port(), port);
+    };
+
+    verify(R"({"items":{"item":{"provider":"ollama","model":"edited"}}})", "edited", "localhost", 11434);
+    verify(R"({"items":{"item":{"provider":"ollama","model":"edited","endpoint_url":"http://127.0.0.1:2345/api/generate"}}})",
+           "edited", "127.0.0.1", 2345);
+    verify(R"({"items":{"item":{"provider":"custom","model":"openrouter:literal"}}})", "openrouter:literal", "", 0);
+    verify(R"({"items":{"item":{"provider":"ollama","model_uri":"ollama://[::1]:11435/original","model":"edited"}}})",
+           "edited", "::1", 11435);
+    verify(R"({"items":{"item":{"provider":"ollama","model_uri":"ollama://[::1]:11435/original","model":"edited","endpoint_url":"http://localhost:2345"}}})",
+           "edited", "localhost", 2345);
+    verify(R"({"items":{"item":{"provider":"llamacpp","model_uri":"llamacpp://localhost/original"}}})",
+           "original", "localhost", 8080);
+    verify(R"({"items":{"item":{"provider":"llamacpp","model_uri":"llamacpp://localhost/original","model":""}}})",
+           "", "localhost", 8080);
+}
+
 TEST_F(ModelSettings, PendingKeySurvivesSelectionAndManagerCancel)
 {
     auto original = keys(); SelectAiModelDialog dialog(nullptr);

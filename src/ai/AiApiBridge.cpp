@@ -570,7 +570,7 @@ struct _PromptJsonGenerator : public GenerativeAI::AbstractVisitor<std::string> 
 
 	std::string modelname() const
 	{
-		return model.model_name();
+		return model.request_model_name();
 	}
 
 	std::string _generic_provider()

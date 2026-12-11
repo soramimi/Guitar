@@ -201,10 +201,6 @@ Model Model::from_name(std::string const &name)
 	return {};
 }
 
-/**
- * @brief モデル名またはURIを解析し、ホスト・ポート・モデル名を設定する。
- * @param model_uri 解析対象のモデル名またはURI文字列。
- */
 static HostPort parse_authority(const std::string &authority, int default_port)
 {
 	if (authority.empty() || authority.back() == ':' ||
@@ -216,40 +212,48 @@ static HostPort parse_authority(const std::string &authority, int default_port)
 	return {url.host().toStdString(), port};
 }
 
+static HostPort parse_model_authority(ProviderID provider, std::string &model_name)
+{
+	if (provider == ProviderID::Custom) return {};
+
+	HostPort hostport;
+	auto Parse = [&](std::string const &prefix, int port, bool local = false){
+		if (!misc::starts_with(model_name, prefix)) return false;
+		model_name.erase(0, prefix.size());
+		if (!local) {
+			hostport.port = port;
+			return true;
+		}
+		auto slash = model_name.find('/');
+		auto authority = model_name.substr(0, slash);
+		model_name = slash == std::string::npos ? std::string{} : model_name.substr(slash + 1);
+		hostport = authority.empty() ? HostPort{"localhost", port} : parse_authority(authority, port);
+		return true;
+	};
+
+	if (Parse("cloudflare:", 443)) return hostport;
+	if (Parse("openrouter:", 443)) return hostport;
+	if (Parse("orcarouter:", 443)) return hostport;
+	if (Parse("requesty:", 443)) return hostport;
+	if (Parse("merge:", 443)) return hostport;
+	if (Parse("kilo:", 443)) return hostport;
+	if (Parse("ollama://", 11434, true)) return hostport;
+	if (Parse("lmstudio://", 1234, true)) return hostport;
+	if (Parse("llamacpp://", 8080, true)) return hostport;
+	switch (provider) {
+	case ProviderID::Ollama: return {"localhost", 11434};
+	case ProviderID::LMStudio: return {"localhost", 1234};
+	case ProviderID::LLAMACPP: return {"localhost", 8080};
+	default: return {};
+	}
+}
+
 void Model::parse_model(const std::string &model_uri)
 {
 	model_uri_.string = model_uri;
 	model_name_ = model_uri;
-	hostport_ = {};
-	auto Parse = [&](std::string const &prefix, int port, bool local = false){
-		if (!misc::starts_with(model_name_, prefix)) return false;
-		model_name_ = model_name_.substr(prefix.size());
-		if (!local) {
-			hostport_.port = port;
-			return true;
-		}
-		auto slash = model_name_.find('/');
-		auto authority = model_name_.substr(0, slash);
-		model_name_ = slash == std::string::npos ? std::string{} : model_name_.substr(slash + 1);
-		hostport_ = authority.empty() ? HostPort{"localhost", port} : parse_authority(authority, port);
-		return true;
-	};
-
-	if (Parse("cloudflare:", 443)) return;
-	if (Parse("openrouter:", 443)) return;
-	if (Parse("orcarouter:", 443)) return;
-	if (Parse("requesty:", 443)) return;
-	if (Parse("merge:", 443)) return;
-	if (Parse("kilo:", 443)) return;
-	if (Parse("ollama://", 11434, true)) return;
-	if (Parse("lmstudio://", 1234, true)) return;
-	if (Parse("llamacpp://", 8080, true)) return;
-	switch (provider_id()) {
-	case ProviderID::Ollama: hostport_ = {"localhost", 11434}; break;
-	case ProviderID::LMStudio: hostport_ = {"localhost", 1234}; break;
-	case ProviderID::LLAMACPP: hostport_ = {"localhost", 8080}; break;
-	default: break;
-	}
+	uri_hostport_ = parse_model_authority(provider_id(), model_name_);
+	if (endpoint_url_.empty()) hostport_ = uri_hostport_;
 }
 
 HostPort parse_host_port(const std::string &url)
@@ -267,11 +271,7 @@ HostPort parse_host_port(const std::string &url)
 void Model::set_endpoint_url(const std::string &url)
 {
 	endpoint_url_ = url;
-	if (url.empty()) {
-		parse_model(model_uri_.string);
-	} else {
-		hostport_ = parse_host_port(url);
-	}
+	hostport_ = endpoint_url_.empty() ? uri_hostport_ : parse_host_port(endpoint_url_);
 }
 
 /**
@@ -323,10 +323,35 @@ static std::string add_url_query(const std::string &base, const QString &key, co
 	return url.toEncoded().toStdString();
 }
 
+static bool host_matches(const QUrl &url, const QString &domain)
+{
+	return url.isValid() && (url.host() == domain || url.host().endsWith('.' + domain));
+}
+
 static bool host_matches(const std::string &base, const QString &domain)
 {
-	QUrl url(QString::fromStdString(base), QUrl::StrictMode);
-	return url.isValid() && (url.host() == domain || url.host().endsWith('.' + domain));
+	return host_matches(QUrl(QString::fromStdString(base), QUrl::StrictMode), domain);
+}
+
+static constexpr std::string_view cloudflare_account_placeholder = "{{ACCOUNT}}";
+
+static std::string cloudflare_url_with_account(std::string url, std::string_view account)
+{
+	static constexpr std::string_view accounts_path = "/client/v4/accounts/";
+	const auto scheme = url.find("://");
+	if (scheme == std::string::npos) return {};
+	const auto path = url.find_first_of("/?#", scheme + 3);
+	if (path == std::string::npos || !std::string_view(url).substr(path).starts_with(accounts_path)) return {};
+	const auto placeholder = path + accounts_path.size();
+	const auto after_placeholder = placeholder + cloudflare_account_placeholder.size();
+	if (!std::string_view(url).substr(placeholder).starts_with(cloudflare_account_placeholder) ||
+			after_placeholder >= url.size() || url[after_placeholder] != '/' ||
+			url.find(cloudflare_account_placeholder, after_placeholder) != std::string::npos) return {};
+
+	url.replace(placeholder, cloudflare_account_placeholder.size(), account);
+	QUrl parsed(QString::fromStdString(url), QUrl::StrictMode);
+	if (parsed.scheme() != "https" || !host_matches(parsed, "cloudflare.com") || parse_host_port(url).host.empty()) return {};
+	return parsed.toEncoded().toStdString();
 }
 
 struct _ApiBaseUrl : public AbstractVisitor<std::string> {
@@ -478,7 +503,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 		Request r;
 		r.model_name = model_.model_name();
 		set_authorization_bearer_cred(&r, cred_);
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		return r;
 	}
 
@@ -487,7 +512,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 		Request r;
 		r.model_name = model_.model_name();
 		set_authorization_bearer_cred(&r, cred_);
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		return r;
 	}
 
@@ -505,7 +530,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		r.header.push_back("x-api-key: " + cred_.api_key);
 		r.header.push_back("anthropic-version: 2023-06-01"); // ref. https://docs.anthropic.com/en/api/versioning
 		return r;
@@ -523,7 +548,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -532,7 +557,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -541,7 +566,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -550,7 +575,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -559,7 +584,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -571,7 +596,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 		r.endpoint.url_ = _endpoint_base_url();
 		
 		auto i = cred_.api_key.find(':');
-		if (i != std::string::npos) {
+		if (i != std::string::npos && i + 1 < cred_.api_key.size()) {
 			std::string key = cred_.api_key.substr(i + 1);
 			r.header.push_back("Authorization: Bearer " + key);
 		}
@@ -582,7 +607,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -591,7 +616,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -600,7 +625,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -609,7 +634,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -618,7 +643,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	{
 		Request r;
 		r.model_name = model_.model_name();
-		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url(), cred_);
+		r.endpoint.set_chat_endpoint_url(_generic_endpoint_url());
 		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
@@ -645,10 +670,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	Request case_LLAMACPP()
 	{
 		Request r;
-		r.model_name = model_.model_name();
-		if (r.model_name.empty())  {
-			r.model_name = "default";
-		}
+		r.model_name = model_.request_model_name();
 		r.endpoint.url_ = append_url_path(_endpoint_base_url(), "v1");
 		r.endpoint.suffix_ = _standard_api_suffix();
 		set_authorization_bearer_cred(&r, cred_);
@@ -665,77 +687,89 @@ struct _MakeRequest : public AbstractVisitor<Request> {
  */
 Request make_request(ProviderID provider, const Model &model, Credential const &cred)
 {
-	if (!model.endpoint_url().empty() && parse_host_port(model.endpoint_url()).host.empty()) return {};
-	if ((provider == ProviderID::Ollama || provider == ProviderID::LMStudio || provider == ProviderID::LLAMACPP) &&
-			model.endpoint_url().empty() && (model.host().empty() || model.port() <= 0)) return {};
+	const auto &endpoint_url = model.endpoint_url();
+	const bool is_account_template = endpoint_url.find(cloudflare_account_placeholder) != std::string::npos;
+	if (is_account_template) {
+		// Validate saved templates even when the settings dialog has no credentials yet.
+		if (provider != ProviderID::Cloudflare || cloudflare_url_with_account(endpoint_url, "account").empty()) return {};
+	} else if (!endpoint_url.empty() && parse_host_port(endpoint_url).host.empty()) {
+		return {};
+	}
+
+	const bool is_local = provider == ProviderID::Ollama || provider == ProviderID::LMStudio || provider == ProviderID::LLAMACPP;
+	if (is_local && endpoint_url.empty() && (model.host().empty() || model.port() <= 0)) return {};
+
 	Request ret = _MakeRequest(model, cred).visit(provider);
-	if (!model.endpoint_url().empty()) {
-		ret.endpoint.set_chat_endpoint_url(model.endpoint_url(), cred);
+	if (endpoint_url.empty()) return ret;
+	if (is_account_template) {
+		ret.endpoint.url_ = endpoint_url;
+		return ret;
+	}
+
+	const auto default_suffix = ret.endpoint.suffix_;
+	const auto provider_suffix = provider == ProviderID::Ollama || provider == ProviderID::LMStudio
+			? std::string_view(default_suffix) : std::string_view{};
+	ret.endpoint.set_chat_endpoint_url(endpoint_url, provider_suffix);
+	if (is_local && ret.endpoint.suffix_.empty()) {
+		if (provider == ProviderID::LLAMACPP) {
+			auto path = QUrl(QString::fromStdString(endpoint_url), QUrl::StrictMode).path(QUrl::FullyEncoded);
+			while (path.endsWith('/')) path.chop(1);
+			if (!path.endsWith("/v1")) ret.endpoint.url_ = append_url_path(endpoint_url, "v1");
+		}
+		ret.endpoint.suffix_ = default_suffix;
 	}
 	return ret;
 }
 
-static std::string rewrite_url_account(std::string url, Credential const &cred)
-{
-	static constexpr std::string_view account_placeholder = "{{ACCOUNT}}";
-	std::string account;
-	auto i = cred.api_key.find(':');
-	if (i != std::string::npos) {
-		account = cred.api_key.substr(0, i);
-	}
-	auto j = url.find(account_placeholder);
-	if (j != std::string::npos) {
-		url = url.substr(0, j) + account + url.substr(j + account_placeholder.size());
-	}
-	return url;
-}
-
-void EndPoint::set_chat_endpoint_url(const std::string &url, Credential const &cred)
+void EndPoint::set_chat_endpoint_url(const std::string &url, std::string_view provider_suffix)
 {
 	url_ = url;
 	suffix_.clear();
-	static constexpr std::string_view suffix_chat_completions = "/chat/completions";
-	static constexpr std::string_view suffix_responses = "/responses";
-	static constexpr std::string_view suffix_messages = "/messages";
-	auto Split = [&](std::string_view suffix){
-		if (misc::ends_with(url_, suffix)) {
-			url_ = url_.substr(0, url_.size() - suffix.size());
-			suffix_ = suffix;
-			return true;
-		}
-		return false;
-	};
-	if (Split(suffix_chat_completions)) return;
-	if (Split(suffix_responses)) return;
-	if (Split(suffix_messages)) return;
 
-	if (host_matches(url_, "googleapis.com")) { // google special case
+	QUrl parsed(QString::fromStdString(url), QUrl::StrictMode);
+	if (!parsed.isValid()) return;
+	const auto path = parsed.path(QUrl::FullyEncoded);
+	auto path_without_trailing_slashes = path;
+	while (path_without_trailing_slashes.endsWith('/')) path_without_trailing_slashes.chop(1);
+	auto Split = [&](std::string_view suffix){
+		const auto path_suffix = '/' + QString::fromUtf8(suffix.data(), suffix.size());
+		if (!path_without_trailing_slashes.endsWith(path_suffix)) return false;
+		const auto split_at = path_without_trailing_slashes.size() - path_suffix.size() + 1;
+		parsed.setPath(path.left(split_at), QUrl::StrictMode);
+		url_ = parsed.toEncoded().toStdString();
+		suffix_ = path.mid(split_at).toStdString();
+		return true;
+	};
+	if (!provider_suffix.empty() && Split(provider_suffix)) return;
+	if (Split("chat/completions") || Split("responses") || Split("messages")) return;
+
+	if (host_matches(parsed, "googleapis.com")) { // google special case
 		auto i = url_.find("/models/");
 		if (i != std::string::npos) {
 			suffix_ = url_.substr(i);
 			url_ = url_.substr(0, i);
 		}
-	} else if (host_matches(url_, "cloudflare.com")) { // cloudflare special case
-		url_ = rewrite_url_account(url_, cred);
 	}
 }
 
 std::string EndPoint::url_chat(Model const &model, Credential const &cred, bool rewrite, std::optional<HostPort> hostport) const
 {
+	if (url_.find(cloudflare_account_placeholder) != std::string::npos) {
+		if (!rewrite) return url_;
+		const auto separator = cred.api_key.find(':');
+		if (separator == std::string::npos || separator + 1 == cred.api_key.size()) return {};
+		const auto account = std::string_view(cred.api_key).substr(0, separator);
+		if (account.size() != 32 || account.find_first_not_of("0123456789abcdefABCDEF") != std::string_view::npos) return {};
+		return cloudflare_url_with_account(url_, account);
+	}
+
 	std::string url = url_;
 
 	if (host_matches(url, "googleapis.com")) { // google special case
 		url = append_url_path(url, "models/" + url_encode(model.model_name()) + ":generateContent");
 		url = add_url_query(url, "key", cred.api_key);
-	} else {
-		if (!suffix_.empty()) {
-			url = append_url_path(url, suffix_);
-		}
-		if (rewrite) {
-			if (host_matches(url, "cloudflare.com")) { // cloudflare special case
-				url = rewrite_url_account(url, cred);
-			}
-		}
+	} else if (!suffix_.empty()) {
+		url = append_url_path(url, suffix_);
 	}
 
 	if (hostport) {
@@ -792,7 +826,7 @@ std::optional<std::vector<ModelConf>> ModelConf::load(QWidget *, char const *pat
 	while (r.next()) {
 		if (r.match_start_object("{items{item{**")) {
 			std::string provider;
-			std::string model;
+			std::optional<std::string> model;
 			std::string model_uri;
 			std::string ep_url;
 			ModelConf mc;
@@ -807,8 +841,6 @@ std::optional<std::vector<ModelConf>> ModelConf::load(QWidget *, char const *pat
 					mc.api_type = r.string();
 				} else if (r.match("@model")) {
 					model = r.string();
-				} else if (r.match("@api_type")) {
-					mc.api_type = r.string();
 				} else if (r.match("@model_uri")) {
 					model_uri = r.string();
 				} else if (r.match("@endpoint_url")) {
@@ -820,8 +852,8 @@ std::optional<std::vector<ModelConf>> ModelConf::load(QWidget *, char const *pat
 				}
 			});
 			{
-				mc.model = Model(provider_id(provider), model_uri.empty() ? model : model_uri);
-				mc.model.model_name_ = model;
+				mc.model = Model(provider_id(provider), model_uri.empty() ? model.value_or("") : model_uri);
+				if (!model_uri.empty() && model) mc.model.model_name_ = *model;
 				mc.model.set_endpoint_url(ep_url);
 				ProviderID at = parse_api_type(mc.api_type);
 				if (at != ProviderID::Custom) {
