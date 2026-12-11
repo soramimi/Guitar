@@ -139,3 +139,36 @@ git diff origin/v1.5...HEAD -- src/ai/GenerativeAI.cpp src/ai/AiHttp.h src/commo
 | 実接続 | 未実施 | |
 
 完了条件: ビルド成功、既存・追加テスト成功、既存設定とローカルAIの互換性確認、残存懸念の解消または明示的な仕様決定。コード反映済みという理由だけで完了扱いしない。
+
+## 6. ローカルレビュー・検証結果（2026-12-11）
+
+Linux、Qt 6.12.1、GCC 16.2.1 で `dev` の `0fea084e` を検証し、変更前の `v1.5`（`0e6f19e8`）と比較した。Cloudflare の既定接続、編集済みモデル名の保存、ローカル AI のベース URL 上書きに回帰を確認した。
+
+### 再現した問題
+
+| 優先度 | 再現条件と実測結果 | コード |
+|---|---|---|
+| 高 | **Cloudflare のチャットに接続できない。** 既定 URL と合成の `アカウントID:トークン` を渡すと、`{{ACCOUNT}}` が残る。`host_matches()` の厳格解析はプレースホルダーを含む URL を無効と判定するため、置換処理に入らず、通信層でも URL が拒否される。同じテンプレートを明示指定すると `make_request()` が空の結果を返す。変更前はどちらのチャット URL でもアカウント ID に置換された。 | [GenerativeAI.cpp](src/ai/GenerativeAI.cpp#L326)、[AiHttp.h](src/ai/AiHttp.h#L27) |
+| 高 | **編集済みモデル名が元の名前に戻る。** 設定画面で `ollama://[::1]:11435/original` 由来のモデル名を `edited` に変更し、URL を空にして保存すると、画面上は `edited` のままだが、JSON と再表示には `original` が入る。`model_uri` に元の URI、`model` に `edited`、`endpoint_url` に空文字がすでに保存されている設定でも、再読み込み時に巻き戻った。 | [GenerativeAI.cpp](src/ai/GenerativeAI.cpp#L267)、[設定の読み込み](src/ai/GenerativeAI.cpp#L823)、[設定画面](src/SelectAiModelDialog.cpp#L340) |
+| 高 | **ローカル AI のベース URL 上書きでチャット用パスが消える。** 変更前はベース URL に Ollama の `/api/generate`、LM Studio の `/v1/completions`、llama.cpp の `/v1/chat/completions` が補われた。現行版では `suffix_` を消去するため、IPv4／IPv6 のモックは `/` または `/v1` を受信し、404 を返した。Ollama と LM Studio の完全 URL を指定すると、変更前のサフィックス二重付加は解消する。 | [GenerativeAI.cpp](src/ai/GenerativeAI.cpp#L626)、[URL 上書き](src/ai/GenerativeAI.cpp#L693) |
+| 中 | **チャットとモデル一覧で URL の分解が揃わない。** `/v1/chat/completions?tenant=abc#report` でチャットは成功するが、一覧は `/v1/chat/completions/models?tenant=abc` を要求し、404 になった。`?tail=/chat/completions` の値はチャットパスに移り、`tail` は空になる。Google の完全 URL では `tenant` が落ち、ベース URL に `key` があると設定されたキーを同名で追加する。 | [GenerativeAI.cpp](src/ai/GenerativeAI.cpp#L693)、[クエリの追加](src/ai/GenerativeAI.cpp#L316) |
+| 中 | **IPv6 の `NO_PROXY` 判定が表記に依存する。** 同じローカルの IPv4 マップド IPv6 アドレスを角括弧とポート付きで指定すると、URL と同じ表記では直接接続し、完全展開表記ではプロキシを経由した。CIDR による指定は直接接続した。`http://127.0.0.1:/` は明示的な空ポートを既定値 8080 として受理した。 | [AiHttp.h](src/ai/AiHttp.h#L39) |
+| 低 | **HTML の不完全な参照で後続の参照を取りこぼし、セミコロンがない入力を繰り返し走査する。** `A & B &lt;` はそのまま返り、後続の `&lt;` が復号されない。`&` だけの入力では残りの全体を各位置で検索するため、計算量は O(n²) になる。 | [htmlencode.h](src/common/htmlencode.h#L71) |
+
+### 実行結果
+
+| 検証 | 結果 |
+|---|---|
+| 差分・ビルド | `git diff --check v1.5...HEAD` と qmake の本体 Release ビルドに成功。GUI スモークテストで必須プラグインを含む本体の起動を確認。 |
+| AI URL 単体テスト | `tests/guitar-ai-url-test.cpp` の24ケースが Debug・Release ともに成功。独立した実行ファイルとしてビルドした。リポジトリの qmake テストターゲットへの登録は未実施。 |
+| Linux 統合・TLS・GUI | 本体の Release オブジェクトを再利用した `GitExecutionTest` は72件成功。ローカル TLS テストは両通信経路で信頼されていない証明書を拒否した。`fetch_ui_smoke.py` は fetch・チェックアウト・コミット後の表示更新まで成功。 |
+| モデル設定 | 一時テストで設定ダイアログを操作し、URL を空にして保存する場合と既存の空 URL 設定を開く場合の2件で巻き戻りを確認。既存スイートのプリセット選択、プロバイダー切り替え、Custom 設定の保存・再表示は成功。 |
+| AI リクエスト | IPv4／IPv6 のローカルモックで Ollama・LM Studio・llama.cpp の URI 由来の既定チャットパスと応答を確認。不正な URL ではモックへの通信が発生せず、呼び出し側には汎用エラー `-1` が返った。OpenAI・Anthropic・Merge の既定パスと合成認証ヘッダーを確認。Merge は `MERGE_API_KEY` と Merge Gateway を選択した。Google の合成キーとカーソルに含めた `%`、`+`、`&`、`=`、`#`、空白、日本語はフォーム形式のクエリとして復号後も一致した。 |
+| HTML・サニタイザー | 非 NUL 終端バッファ、部分ビュー、不完全・不正な参照、オーバーロード間の一致、256種類すべてのバイトのエンコード・デコード往復に成功。ASan／UBSan の報告なし。実行環境の制約により LeakSanitizer は無効化した。 |
+| プロキシ | ローカルモックで HTTP・SOCKS5 経由の応答、HTTPS の `CONNECT`、手動設定の優先、`NO_PROXY` のワイルドカード・CIDR・ポート一致、IPv4／IPv6 のループバック直接接続を確認。自動設定で大文字と小文字の変数を同時に与えると、`src/platform.cpp` の列挙順による選択が確認できた。 |
+
+変更前から、Ollama と LM Studio のモデル一覧はどちらも `/models` を要求する。公式仕様のパスは Ollama が `/api/tags`、LM Studio が `/v1/models` で、仕様どおりのパスを待つローカルモックでは一覧取得が失敗した。llama.cpp は `/v1/models` で取得できた。 [Ollama の仕様](https://docs.ollama.com/api/tags)・[LM Studio の仕様](https://lmstudio.ai/docs/developer/openai-compat/models)
+
+Gemini は以前から `nextPageToken` を読み取らず、モックがトークンを返しても1ページで終了した。公式仕様の次ページのパラメーターは `pageToken` で、現行の URL 生成では汎用の `cursor` を使う。 [Gemini の仕様](https://aistudio.google.com/api-reference/models/list-models)
+
+検証は Linux 上のローカルモックと合成データで行った。Windows、本体全体の Debug ビルド、実サービスおよび実際のローカル AI サーバーへの接続は未検証。
