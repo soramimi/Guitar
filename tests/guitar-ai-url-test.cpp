@@ -85,7 +85,7 @@ TEST(AiUrl, RewritesIpv6AuthorityAndKeepsModelsQuery)
     EXPECT_TRUE(endpoint.url_chat(local, cred, false, HostPort{"invalid host", 11435}).empty());
     EXPECT_TRUE(endpoint.url_chat(local, cred, false, HostPort{"::1", 65536}).empty());
     endpoint.set_chat_endpoint_url("http://localhost:8080/v1?tenant=abc");
-    EXPECT_EQ(endpoint.url_models(cred, ""), "http://localhost:8080/v1/models?tenant=abc");
+    EXPECT_EQ(endpoint.url_models(Model(ProviderID::Custom, "dummy"), cred, ""), "http://localhost:8080/v1/models?tenant=abc");
 }
 
 TEST(AiUrl, ExpandsCloudflareAccountOnlyForChatRequests)

@@ -8,6 +8,8 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QProgressDialog>
+#include <QPushButton>
 #include <QSignalBlocker>
 #include <QTableWidget>
 #include <QTemporaryDir>
@@ -219,6 +221,73 @@ TEST_F(ModelSettings, ShowsSafeInputErrorAndRetainsEndpointDraft)
         }
         d.reject();
     }), QDialog::Rejected);
+}
+
+TEST_F(ModelSettings, CancelsGeminiModelQueryDuringPaginationAndKeepsDraft)
+{
+    int requests = 0;
+    bool clicked_cancel = false;
+    bool fallback_response = false;
+    bool warning_shown = false;
+    QTcpServer server;
+    ASSERT_TRUE(server.listen(QHostAddress::LocalHost));
+    const QString draft_url = "http://127.0.0.1:" + QString::number(server.serverPort()) + "/v1beta";
+    const auto before = models();
+
+    SelectAiModelDialog dialog(nullptr);
+    QObject::connect(&server, &QTcpServer::newConnection, &dialog, [&] {
+        auto *socket = server.nextPendingConnection();
+        QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket, input = QByteArray{}]() mutable {
+            input += socket->readAll();
+            if (!input.contains("\r\n\r\n")) return;
+            ++requests;
+            if (requests == 1) {
+                const QByteArray body = R"({"models":[{"name":"models/partial"}],"nextPageToken":"next"})";
+                socket->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) +
+                              "\r\nConnection: close\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            } else if (requests == 2) {
+                EXPECT_TRUE(input.startsWith("GET /v1beta/models?pageToken=next HTTP/"));
+                auto *progress = dialog.findChild<QProgressDialog *>();
+                auto *cancel = progress ? progress->findChild<QPushButton *>() : nullptr;
+                EXPECT_NE(cancel, nullptr);
+                if (cancel) {
+                    clicked_cancel = true;
+                    cancel->click();
+                }
+                QTimer::singleShot(1500, socket, [&, socket] {
+                    if (socket->state() == QAbstractSocket::UnconnectedState) return;
+                    fallback_response = true;
+                    socket->write("HTTP/1.1 500 Mock\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    socket->disconnectFromHost();
+                });
+            }
+        });
+    });
+    ASSERT_EQ(run(dialog, [&](auto &d) {
+        widget<QListWidget>(d, "listWidget_items")->setCurrentRow(1);
+        auto model = widget<QComboBox>(d, "comboBox_model");
+        auto endpoint = widget<QLineEdit>(d, "lineEdit_endpoint_url");
+        model->setCurrentText("edited-model");
+        endpoint->setText(draft_url);
+        QTimer warnings;
+        QObject::connect(&warnings, &QTimer::timeout, &d, [&] {
+            if (auto *message = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                warning_shown = true;
+                message->reject();
+            }
+        });
+        warnings.start(10);
+        EXPECT_TRUE(QMetaObject::invokeMethod(&d, "on_pushButton_query_models_clicked"));
+        EXPECT_EQ(model->currentText(), QString("edited-model"));
+        EXPECT_EQ(endpoint->text(), draft_url);
+        d.reject();
+    }), QDialog::Rejected);
+    EXPECT_EQ(requests, 2);
+    EXPECT_TRUE(clicked_cancel);
+    EXPECT_FALSE(fallback_response);
+    EXPECT_FALSE(warning_shown);
+    EXPECT_EQ(models(), before);
 }
 
 TEST_F(ModelSettings, PresetSynchronizesProtocolBeforeSave)

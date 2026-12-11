@@ -13,6 +13,7 @@
 #include <subprojects/IncrementalSearchPlugin/src/IncrementalSearchInterface.h>
 #include <subprojects/OnePasswordPlugin/src/OnePassword.h>
 #include <subprojects/OnePasswordPlugin/src/OnePasswordInterface.h>
+#include <set>
 
 #ifdef APP_GUITAR
 #include <QMessageBox>
@@ -1193,16 +1194,121 @@ AiResult AiApiBridge::request(std::string const &prompt, std::string const &pref
 	return request(GenerativeAI::EndPoint::Type::Chat, prompt, req, prefill);
 }
 
+enum class ModelListFormat { OpenAI, Ollama, Gemini };
+
+static AiResult::Model read_list_model(jstream::Reader &reader, ModelListFormat format)
+{
+	AiResult::Model model;
+	std::string fallback_id;
+	std::string fallback_owner;
+	std::string fallback_created;
+	bool has_created = false;
+	const auto model_depth = reader.depth();
+	reader.nest([&] {
+		if (reader.depth() != model_depth) return;
+		const auto key = reader.key();
+		if (format == ModelListFormat::OpenAI && key == "created" && reader.state() == jstream::Key) {
+			has_created = true;
+			model.created.clear();
+		}
+		if (!reader.is_constant()) return;
+		const auto value = reader.isstring() ? reader.string() : std::string{};
+		if (format == ModelListFormat::Gemini) {
+			if (key == "name") model.id = value;
+		} else if (format == ModelListFormat::Ollama) {
+			if (key == "model") model.id = value;
+			if (key == "name") fallback_id = value;
+			if (key == "modified_at") model.created = value;
+		} else {
+			if (key == "id") model.id = value;
+			if (key == "model") fallback_id = value;
+			if (key == "object") model.object = value;
+			if (key == "created") model.created = reader.isnull() ? std::string{} : reader.string();
+			if (key == "created_at") fallback_created = reader.isnull() ? std::string{} : reader.string();
+			if (key == "owned_by") model.owned_by = value;
+			if (key == "provider") fallback_owner = value;
+		}
+	});
+
+	constexpr std::string_view prefix = "models/";
+	if (format == ModelListFormat::Gemini && model.id.starts_with(prefix)) model.id.erase(0, prefix.size());
+	if (model.id.empty()) model.id = std::move(fallback_id);
+	if (model.owned_by.empty()) model.owned_by = std::move(fallback_owner);
+	if (!has_created && format == ModelListFormat::OpenAI) model.created = std::move(fallback_created);
+	return model;
+}
+
+static bool read_model_page(std::string_view json, ModelListFormat format, AiResult::Models &models, std::string &cursor)
+{
+	jstream::Reader reader(json);
+	if (!reader.next() || !reader.is_start_object()) return false;
+
+	const bool gemini = format == ModelListFormat::Gemini;
+	const std::string_view list_key = format == ModelListFormat::OpenAI ? "data" : "models";
+	bool found_list = false;
+	bool in_list = false;
+	bool has_more = false;
+	cursor.clear();
+
+	while (reader.next() && reader.depth() != 0) {
+		if (in_list && reader.depth() == 3 && reader.is_start_object()) {
+			auto model = read_list_model(reader, format);
+			if (!reader.is_end_object() || reader.depth() != 2) return false;
+			if (!model.id.empty()) models.list.push_back(std::move(model));
+			continue;
+		}
+		if (reader.depth() != 1) continue;
+		if (reader.is_end_array()) in_list = false;
+		if (reader.state() != jstream::Key) continue;
+
+		const auto key = reader.key();
+		if (!reader.next() || !(reader.is_constant() || reader.is_start_array() || reader.is_start_object())) return false;
+		if (key == list_key) {
+			if (!reader.is_start_array()) return false;
+			found_list = in_list = true;
+		} else if (key == "error" && reader.is_start_object()) {
+			return false;
+		} else if (gemini && key == "nextPageToken") {
+			if (!reader.isstring()) return false;
+			cursor = reader.string();
+		} else if (format == ModelListFormat::OpenAI) {
+			if (key == "has_more") has_more = reader.istrue();
+			if (key == "next_cursor") cursor = reader.isstring() ? reader.string() : std::string{};
+		}
+	}
+
+	if (reader.has_error() || !reader.is_end_object() || reader.depth() != 0 || in_list) return false;
+	const auto tail = reader.extract(reader.tell(), reinterpret_cast<uintptr_t>(json.data() + json.size()));
+	if (tail.find_first_not_of(" \t\r\n") != std::string_view::npos) return false;
+	if (!gemini && !has_more) cursor.clear();
+	// The Gemini REST response may omit an empty models array.
+	return found_list || gemini;
+}
+
 std::optional<AiResult::Models> AiApiBridge::queryModels(std::string *configuration_error)
 {
 	if (configuration_error) configuration_error->clear();
+
+	using GenerativeAI::ProviderID;
+	const auto query_model = model();
+	const auto cancelled = m->cancelled;
+	AiApiBridge bridge;
+	bridge.set_ai_model(query_model, m->ai_credential);
+	bridge.set_cancellation_token(cancelled);
+
+	const auto provider = query_model.provider_id();
+	const bool ollama = provider == ProviderID::Ollama;
+	const bool local_openai = provider == ProviderID::LMStudio || provider == ProviderID::LLAMACPP;
+	const bool gemini = !ollama && !local_openai && query_model.api_compatibility() == ProviderID::Google;
+	const auto format = gemini ? ModelListFormat::Gemini : ollama ? ModelListFormat::Ollama : ModelListFormat::OpenAI;
 	AiResult::Models models;
-	std::string next_cursor;
-	bool has_more = true;
+	// Page tokens are opaque. A repeated token means continuation cannot make progress.
+	std::set<std::string> requested_tokens;
+
+	AiApiBridge::Query2Request req{GenerativeAI::EndPoint::Type::Models};
 	do {
-		AiApiBridge::Query2Request req{GenerativeAI::EndPoint::Type::Models};
-		req.cursor = next_cursor;
-		AiResult result = request(GenerativeAI::EndPoint::Type::Models, {}, req, {});
+		if (cancelled && cancelled->load()) return std::nullopt;
+		const auto result = bridge.request(GenerativeAI::EndPoint::Type::Models, {}, req, {});
 		if (!result) {
 			if (configuration_error && result.d.endpoint_error != GenerativeAI::EndpointError::None) {
 				*configuration_error = result.error_message();
@@ -1210,64 +1316,11 @@ std::optional<AiResult::Models> AiApiBridge::queryModels(std::string *configurat
 			return std::nullopt;
 		}
 
-		has_more = false;
-		next_cursor = {};
+		if (!read_model_page(result.d.content, format, models, req.cursor)) return std::nullopt;
+		if (!req.cursor.empty() && !requested_tokens.insert(req.cursor).second) return std::nullopt;
+	} while (!req.cursor.empty());
 
-		{
-			jstream::Reader reader(result.content());
-			if (model().api_compatibility() == GenerativeAI::ProviderID::Google) {
-				while (reader.next()) {
-					if (reader.match_start_object("{models[{**")) {
-						AiResult::Model model;
-						static constexpr std::string_view models_prefix = "models/";
-						reader.nest([&](){
-							if (reader.match("@name")) {
-								model.id = reader.string();
-								if (misc::starts_with(model.id, models_prefix)) {
-									model.id = std::string(model.id.substr(models_prefix.size()));
-								}
-							} else if (reader.match("@version")) {
-							} else if (reader.match("@displayName")) {
-							} else if (reader.match("@description")) {
-							} else if (reader.match("@inputTokenLimit")) {
-							} else if (reader.match("@outputTokenLimit")) {
-							} else if (reader.match("@supportedGenerationMethods[**")) {
-							} else if (reader.match("@temperature")) {
-							} else if (reader.match("@topP")) {
-							} else if (reader.match("@topK")) {
-							} else if (reader.match("@maxTemperature")) {
-							} else if (reader.match("@thinking")) {
-							}
-						});
-						// qDebug() << QString::fromStdString(model.id);
-						models.list.push_back(model);
-					}
-				}
-			} else {
-				while (reader.next()) {
-					if (reader.match_start_object("{data[{**")) {
-						AiResult::Model model;
-						reader.nest([&](){
-							if (reader.match("@id") || reader.match("@model")) {
-								model.id = reader.string();
-							} else if (reader.match("@object")) {
-								model.object = reader.string();
-							} else if (reader.match("@created") || reader.match("@created_at")) {
-								model.created = reader.string();
-							} else if (reader.match("@owned_by") || reader.match("@provider")) {
-								model.owned_by = reader.string();
-							}
-						});
-						models.list.push_back(model);
-					} else if (reader.match("{has_more")) {
-						has_more = reader.istrue();
-					} else if (reader.match("{next_cursor")) {
-						next_cursor = reader.string();
-					}
-				}
-			}
-		}
-	} while (has_more && !next_cursor.empty());
+	if (cancelled && cancelled->load()) return std::nullopt;
 	return models;
 }
 

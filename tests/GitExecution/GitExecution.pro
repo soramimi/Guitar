@@ -29,3 +29,5 @@ SOURCES += $$PWD/model_settings_tests.cpp
 SOURCES += $$PWD/pack_tests.cpp
 SOURCES += $$PWD/../guitar-ai-url-test.cpp
 SOURCES += $$PWD/ai_proxy_tests.cpp
+SOURCES += $$PWD/ai_models_tests.cpp
+SOURCES += $$PWD/htmlencode_tests.cpp

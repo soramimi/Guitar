@@ -14,6 +14,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
+#include <QProgressDialog>
 #include <ai/AiApiBridge.h>
 #include <ai/GenerativeAI.h>
 #include <common/jstream.h>
@@ -456,19 +457,20 @@ void SelectAiModelDialog::on_pushButton_query_models_clicked()
 	conf.model.provider_info_ = provider_info(conf.model.provider_id());
 	conf.model.set_endpoint_url(ui->lineEdit_endpoint_url->text().toStdString());
 	
-	// API 経由でモデル一覧を問い合わせ（待機カーソルを表示）
-	std::optional<AiResult::Models> models;
+	auto cancelled = std::make_shared<std::atomic_bool>(false);
 	std::string configuration_error;
+	std::optional<AiResult::Models> models;
 	{
-		struct WaitCursor {
-			WaitCursor()  { GlobalSetOverrideWaitCursor(); }
-			~WaitCursor() { GlobalRestoreOverrideCursor(); }
-		} defer_override_cursor;
-		
-		AiApiBridge api;
-		api.set_ai_model(conf.model, credential());
+		AiApiBridge api(conf.model, credential());
+		api.set_cancellation_token(cancelled);
+		QProgressDialog progress(tr("Querying AI models..."), tr("Cancel"), 0, 0, this);
+		progress.setWindowTitle(tr("Query AI Models"));
+		progress.setWindowModality(Qt::WindowModal);
+		connect(&progress, &QProgressDialog::canceled, &progress, [cancelled] { cancelled->store(true); });
+		progress.show();
 		models = api.queryModels(&configuration_error);
 	}
+	if (cancelled->load()) return;
 	if (models == std::nullopt) {
 		const auto message = configuration_error.empty()
 				? tr("Failed to query AI models. Please check your network connection and API credentials.")

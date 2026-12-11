@@ -188,3 +188,10 @@ Gemini は以前から `nextPageToken` を読み取らず、モックがトー�
 - 接続先の構築エラーを通信前に返し、モデル一覧・接続テスト・コミットメッセージ生成の各画面で理由を表示した。不正な入力に対するローカルモックの接続件数は0件だった。画面のエラーに合成キーや入力 URL は含まれず、設定画面には編集中のモデル名と URL が残った。
 - `NO_PROXY` の IPv6 短縮・完全展開表記、CIDR、ホスト名の境界、ポート一致を検証した。HTTP 8080／SOCKS5 1080 の既定値、明示的な空ポートの拒否、宛先スキーム別の環境変数と手動設定の優先順位を確認した。IPv4／IPv6 のローカルプロキシで HTTP 認証と HTTPS の `CONNECT` を確認し、SOCKS5 経由の HTTP 応答も受信した。
 - Linux／Qt 6.12.1 の本体 Release ビルドに成功した。本体オブジェクトを再利用した `GitExecutionTest` は96件成功した。TLS テストでは両経路が信頼されていない証明書を拒否し、GUI スモークテストも成功した。ネイティブ Windows と実サービスでの確認は P3 に残る。
+
+## 9. P2 修正後の検証（2026-12-11）
+
+- Ollama は `/api/tags` の `models`、LM Studio と llama.cpp は `/v1/models` の `data` からモデル ID を取得する。既定・ベース・完全チャット URL を使い、IPv4／IPv6 のモックで計24件の一覧要求を確認した。URL の接頭辞とクエリを維持し、LM Studio を含め、設定済みの合成トークンも送信された。 [Ollama](https://docs.ollama.com/api/tags) · [LM Studio](https://lmstudio.ai/docs/developer/openai-compat/models) · [LM Studio の認証](https://lmstudio.ai/docs/developer/core/authentication) · [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
+- Gemini は応答の `nextPageToken` を次の要求の `pageToken` として送る。端数・空の最終ページ、トークンの循環、途中の HTTP エラー・不正 JSON をモックで検証した。失敗や反復時は取得済みの途中結果を破棄する。設定画面で2ページ目の取得をキャンセルすると、通信が終了し、編集中のモデル名と URL は維持された。 [Gemini](https://aistudio.google.com/api-reference/models/list-models)
+- HTML デコードはセミコロンまたは次の `&` までを一方向に走査し、不完全な参照の後にある有効な参照も復号する。Clang 23.1.5 の ASan／UBSan 付きテスト4件で、非 NUL 終端、部分ビュー、空入力、埋め込み NUL、全256バイトの往復、約1 MiB の不完全な入力を検証した。LeakSanitizer は実行環境の制約により無効化した。
+- Linux／Qt 6.12.1 の本体 Release ビルドに成功し、本体オブジェクトを再利用した `GitExecutionTest` は106件成功した。TLS テストと GUI スモークテストも成功した。ネイティブ Windows と実際の AI サーバーでの検証は P3 に残る。

@@ -365,6 +365,24 @@ static bool host_matches(const std::string &base, const QString &domain)
 	return host_matches(QUrl(QString::fromStdString(base), QUrl::StrictMode), domain);
 }
 
+static QString path_without_trailing_slashes(QString path)
+{
+	while (path.endsWith('/')) path.chop(1);
+	return path;
+}
+
+static QUrl google_api_base_url(QUrl url)
+{
+	const auto path = url.path(QUrl::FullyEncoded);
+	auto models = path.indexOf("/models/");
+	if (models < 0) {
+		const auto trimmed_path = path_without_trailing_slashes(path);
+		if (trimmed_path.endsWith("/models")) models = trimmed_path.lastIndexOf('/');
+	}
+	if (models >= 0) url.setPath(path.left(models + 1), QUrl::StrictMode);
+	return url;
+}
+
 static constexpr std::string_view cloudflare_account_placeholder = "{{ACCOUNT}}";
 
 static EndpointError cloudflare_account(const Credential &cred, std::string_view &account)
@@ -710,6 +728,7 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 		r.model_name = model_.model_name();
 		r.endpoint.url_ = _endpoint_base_url();
 		r.endpoint.suffix_ = "v1/completions";
+		set_authorization_bearer_cred(&r, cred_);
 		return r;
 	}
 
@@ -777,8 +796,8 @@ Request make_request(ProviderID provider, const Model &model, Credential const &
 	ret.endpoint.set_chat_endpoint_url(endpoint_url, provider_suffix);
 	if (is_local && ret.endpoint.suffix_.empty()) {
 		if (provider == ProviderID::LLAMACPP) {
-			auto path = QUrl(QString::fromStdString(endpoint_url), QUrl::StrictMode).path(QUrl::FullyEncoded);
-			while (path.endsWith('/')) path.chop(1);
+			const QUrl parsed(QString::fromStdString(endpoint_url), QUrl::StrictMode);
+			const auto path = path_without_trailing_slashes(parsed.path(QUrl::FullyEncoded));
 			if (!path.endsWith("/v1")) ret.endpoint.url_ = append_url_path(endpoint_url, "v1");
 		}
 		ret.endpoint.suffix_ = default_suffix;
@@ -793,26 +812,18 @@ void EndPoint::set_chat_endpoint_url(const std::string &url, std::string_view pr
 
 	QUrl parsed(QString::fromStdString(url), QUrl::StrictMode);
 	if (!parsed.isValid()) return;
-	const auto path = parsed.path(QUrl::FullyEncoded);
-	auto path_without_trailing_slashes = path;
-	while (path_without_trailing_slashes.endsWith('/')) path_without_trailing_slashes.chop(1);
 
 	if (host_matches(parsed, "googleapis.com")) {
-		auto models = path.indexOf("/models/");
-		if (models < 0 && path_without_trailing_slashes.endsWith("/models")) {
-			models = path_without_trailing_slashes.lastIndexOf('/');
-		}
-		if (models >= 0) {
-			parsed.setPath(path.left(models + 1), QUrl::StrictMode);
-			url_ = parsed.toEncoded().toStdString();
-		}
+		url_ = google_api_base_url(parsed).toEncoded().toStdString();
 		return;
 	}
 
+	const auto path = parsed.path(QUrl::FullyEncoded);
+	const auto trimmed_path = path_without_trailing_slashes(path);
 	auto Split = [&](std::string_view suffix){
 		const auto path_suffix = '/' + QString::fromUtf8(suffix.data(), suffix.size());
-		if (!path_without_trailing_slashes.endsWith(path_suffix)) return false;
-		const auto split_at = path_without_trailing_slashes.size() - path_suffix.size() + 1;
+		if (!trimmed_path.endsWith(path_suffix)) return false;
+		const auto split_at = trimmed_path.size() - path_suffix.size() + 1;
 		parsed.setPath(path.left(split_at), QUrl::StrictMode);
 		url_ = parsed.toEncoded().toStdString();
 		suffix_ = path.mid(split_at).toStdString();
@@ -859,19 +870,33 @@ std::string EndPoint::url_chat(Model const &model, Credential const &cred, bool 
 	return url;
 }
 
-std::string EndPoint::url_models(Credential const &cred, std::string const &cursor) const
+std::string EndPoint::url_models(const Model &model, Credential const &cred, const std::string &cursor) const
 {
-	std::string url = append_url_path(url_, "models");
-	
-	if (!cursor.empty()) {
-		url = set_url_query_item(url, host_matches(url, "googleapis.com") ? "pageToken" : "cursor", cursor);
+	const QUrl parsed(QString::fromStdString(url_), QUrl::StrictMode);
+	if (!parsed.isValid() || parsed.host().isEmpty()) return {};
+
+	const auto provider = model.provider_id();
+	const auto path = path_without_trailing_slashes(parsed.path(QUrl::FullyEncoded));
+	const bool google_host = host_matches(parsed, "googleapis.com");
+	const bool google_api = google_host || model.api_compatibility() == ProviderID::Google;
+	std::string base = url_;
+	const char *route = "models";
+	if (provider == ProviderID::Ollama) {
+		route = path.endsWith("/api") ? "tags" : "api/tags";
+	} else if (provider == ProviderID::LMStudio || provider == ProviderID::LLAMACPP) {
+		if (!path.endsWith("/v1")) route = "v1/models";
+	} else if (google_api && !google_host) {
+		base = google_api_base_url(parsed).toEncoded().toStdString();
 	}
-	
-	// google special case
-	if (!cred.api_key.empty() && host_matches(url, "googleapis.com")) {
+	auto url = append_url_path(base, route);
+
+	if (!cursor.empty()) {
+		url = set_url_query_item(url, google_api ? "pageToken" : "cursor", cursor);
+	}
+	if (!cred.api_key.empty() && google_host) {
 		url = set_url_query_item(url, "key", cred.api_key);
 	}
-	
+
 	return url;
 }
 
