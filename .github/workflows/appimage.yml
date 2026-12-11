@@ -41,7 +41,8 @@ jobs:
           qt6-svg-dev \
           mecab-utils \
           wget \
-          desktop-file-utils
+          desktop-file-utils \
+          appstream
           
     - name: Prepare environment
       run: ruby prepare.rb
@@ -83,7 +84,7 @@ jobs:
         EOF
         
         install -m 644 LinuxDesktop/Guitar.svg AppDir/usr/share/icons/hicolor/scalable/apps/guitar.svg
-        install -Dm644 LinuxDesktop/guitar.appdata.xml AppDir/usr/share/metainfo/guitar.appdata.xml
+        install -Dm644 LinuxDesktop/guitar.appdata.xml AppDir/usr/share/metainfo/io.github.soramimi.Guitar.metainfo.xml
         
     - name: Create AppImage
       run: |
@@ -92,6 +93,9 @@ jobs:
         export PATH="$PWD:$PATH"
         export QMAKE="$(command -v qmake6)"
         export QML_SOURCES_PATHS=""
+        # Validate locally without making packaging depend on screenshot hosts.
+        appstreamcli validate-tree --no-net AppDir
+        export LDAI_NO_APPSTREAM=1
         ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt --output appimage
         
     - name: Rename AppImage
