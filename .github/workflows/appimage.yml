@@ -71,7 +71,7 @@ jobs:
         install -m 644 lib/soramimi.jp/libincrementalsearchplugin.so AppDir/usr/lib/soramimi.jp/
         
         # Create desktop file
-        cat > AppDir/usr/share/applications/guitar.desktop << 'EOF'
+        cat > AppDir/usr/share/applications/jp.soramimi.Guitar.desktop << 'EOF'
         [Desktop Entry]
         Type=Application
         Name=Guitar
@@ -83,7 +83,8 @@ jobs:
         EOF
         
         install -m 644 LinuxDesktop/Guitar.svg AppDir/usr/share/icons/hicolor/scalable/apps/guitar.svg
-        install -Dm644 LinuxDesktop/guitar.appdata.xml AppDir/usr/share/metainfo/guitar.appdata.xml
+        install -m 644 src/resources/image/guitar.png AppDir/guitar.png
+        install -Dm644 LinuxDesktop/guitar.appdata.xml AppDir/usr/share/metainfo/jp.soramimi.Guitar.appdata.xml
         
     - name: Create AppImage
       run: |
