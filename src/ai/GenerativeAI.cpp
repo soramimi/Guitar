@@ -687,6 +687,7 @@ static std::string rewrite_url_account(std::string url, Credential const &cred)
 void EndPoint::set_chat_endpoint_url(const std::string &url, Credential const &cred)
 {
 	url_ = url;
+	suffix_.clear();
 	static constexpr std::string_view suffix_chat_completions = "/chat/completions";
 	static constexpr std::string_view suffix_responses = "/responses";
 	static constexpr std::string_view suffix_messages = "/messages";
