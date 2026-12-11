@@ -6,6 +6,9 @@
 #include <string_view>
 #include <vector>
 #include <cstring>
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
 
 class HtmlEncode {
 public:
@@ -71,14 +74,22 @@ public:
 			int c = *ptr & 0xff;
 			ptr++;
 			if (c == '&') {
-				char const *next = strchr(ptr, ';');
-				if (!next) {
-					break;
+				char const *next = std::find(ptr, end, ';');
+				if (next == end) {
+					vecprint(vec, '&');
+					continue;
 				}
 				std::string t(ptr, next);
-				if (t[0] == '#') {
-					c = atoi(t.c_str() + 1);
-					vecprint(vec, c);
+				if (!t.empty() && t[0] == '#') {
+					unsigned value = 0;
+					bool valid = t.size() > 1;
+					for (size_t i = 1; valid && i < t.size(); ++i) {
+						if (t[i] < '0' || t[i] > '9') { valid = false; break; }
+						value = value * 10 + unsigned(t[i] - '0');
+						if (value > 255) valid = false;
+					}
+					if (valid) vecprint(vec, static_cast<char>(value));
+					else vec->insert(vec->end(), ptr - 1, next + 1);
 				} else if (t == "amp") {
 					vecprint(vec, '&');
 				} else if (t == "lt") {
@@ -89,6 +100,8 @@ public:
 					vecprint(vec, '\"');
 				} else if (t == "apos") {
 					vecprint(vec, '\'');
+				} else {
+					vec->insert(vec->end(), ptr - 1, next + 1);
 				}
 				ptr = next + 1;
 			} else {
@@ -140,7 +153,7 @@ public:
 		char const *ptr = begin;
 		while (ptr < end) {
 			int c = (unsigned char)*ptr;
-			if (isspace(c) || strchr("&<>\"\'", c)) {
+			if ((c < 0x20 && c != '\t' && c != '\n') || (c >= 0x80 && !utf8through) || strchr("&<>\"\'", c)) {
 				break;
 			}
 			ptr++;
@@ -152,9 +165,7 @@ public:
 		vec.reserve(str.size() * 2);
 		vec.insert(vec.end(), begin, ptr);
 		html_encode_(ptr, end, utf8through, &vec);
-		begin = &vec[0];
-		end = begin + vec.size();
-		return std::string(begin, end);
+		return (std::string)to_string(vec);
 	}
 
 	static std::string html_decode(std::string_view const &str)
@@ -176,9 +187,7 @@ public:
 		vec.reserve(str.size() * 2);
 		vec.insert(vec.end(), begin, ptr);
 		html_decode_(ptr, end, &vec);
-		begin = &vec[0];
-		end = begin + vec.size();
-		return std::string(begin, end);
+		return (std::string)to_string(vec);
 	}
 
 };
