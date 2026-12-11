@@ -244,6 +244,12 @@ void Model::parse_model(const std::string &model_uri)
 	if (Parse("ollama://", 11434, true)) return;
 	if (Parse("lmstudio://", 1234, true)) return;
 	if (Parse("llamacpp://", 8080, true)) return;
+	switch (provider_id()) {
+	case ProviderID::Ollama: hostport_ = {"localhost", 11434}; break;
+	case ProviderID::LMStudio: hostport_ = {"localhost", 1234}; break;
+	case ProviderID::LLAMACPP: hostport_ = {"localhost", 8080}; break;
+	default: break;
+	}
 }
 
 HostPort parse_host_port(const std::string &url)
@@ -787,6 +793,7 @@ std::optional<std::vector<ModelConf>> ModelConf::load(QWidget *, char const *pat
 		if (r.match_start_object("{items{item{**")) {
 			std::string provider;
 			std::string model;
+			std::string model_uri;
 			std::string ep_url;
 			ModelConf mc;
 			r.nest([&](){
@@ -802,6 +809,8 @@ std::optional<std::vector<ModelConf>> ModelConf::load(QWidget *, char const *pat
 					model = r.string();
 				} else if (r.match("@api_type")) {
 					mc.api_type = r.string();
+				} else if (r.match("@model_uri")) {
+					model_uri = r.string();
 				} else if (r.match("@endpoint_url")) {
 					ep_url = r.string();
 				} else if (r.match("@credential{symbol")) {
@@ -811,7 +820,8 @@ std::optional<std::vector<ModelConf>> ModelConf::load(QWidget *, char const *pat
 				}
 			});
 			{
-				mc.model = Model(provider_id(provider), model);
+				mc.model = Model(provider_id(provider), model_uri.empty() ? model : model_uri);
+				mc.model.model_name_ = model;
 				mc.model.set_endpoint_url(ep_url);
 				ProviderID at = parse_api_type(mc.api_type);
 				if (at != ProviderID::Custom) {
@@ -849,6 +859,7 @@ std::optional<std::string> ModelConf::to_json(std::vector<ModelConf> const &item
 					writer.string("api_type", api);
 					writer.string("endpoint_url", conf.model.endpoint_url());
 					writer.string("model", conf.model.model_name());
+					writer.string("model_uri", conf.model.model_uri().string);
 					writer.object("credential", [&](){
 						writer.string("symbol", conf.api_key_symbol);
 						writer.string("method", conf.api_key_method);
