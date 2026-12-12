@@ -74,7 +74,7 @@ TEST_F(ModelSettings, CustomRoundTripAndRenderingPreserveEveryField)
         auto provider = widget<QComboBox>(d, "comboBox_provider"); auto api = widget<QComboBox>(d, "comboBox_api_type");
         auto endpoint = widget<QLineEdit>(d, "lineEdit_endpoint_url"); auto symbol = widget<QLineEdit>(d, "lineEdit_cred_symbol"); auto model = widget<QComboBox>(d, "comboBox_model");
         EXPECT_EQ(api->currentData().toInt(), static_cast<int>(ProviderID::Anthropic));
-        provider->setCurrentIndex(provider->findData(static_cast<int>(ProviderID::OpenAI)));
+        provider->setCurrentIndex(provider->findData(static_cast<int>(ProviderID::OpenAI_responses)));
         provider->setCurrentIndex(provider->findData(static_cast<int>(ProviderID::Custom)));
         EXPECT_EQ(endpoint->text().toStdString(), custom.model.endpoint_url()); EXPECT_EQ(symbol->text().toStdString(), custom.api_key_symbol);
         EXPECT_EQ(model->currentText().toStdString(), custom.model.model_name()); EXPECT_EQ(api->currentData().toInt(), static_cast<int>(ProviderID::Anthropic));
@@ -290,19 +290,70 @@ TEST_F(ModelSettings, CancelsGeminiModelQueryDuringPaginationAndKeepsDraft)
     EXPECT_EQ(models(), before);
 }
 
-TEST_F(ModelSettings, PresetSynchronizesProtocolBeforeSave)
+TEST_F(ModelSettings, PresetAppendsAndSelectsNewModelWithoutOverwritingDraft)
 {
-    SelectAiModelDialog dialog(nullptr); Model selected;
+    SelectAiModelDialog dialog(nullptr);
+    Model selected;
     ASSERT_EQ(run(dialog, [&](auto &d) {
-        QTimer::singleShot(0, &d, [&] { for (auto w : QApplication::topLevelWidgets()) if (auto child = qobject_cast<SelectAiModelPresetDialog *>(w)) {
-            child->findChild<QTableWidget *>("tableWidget")->setCurrentCell(0, 0); selected = child->selectedModel(); child->accept();
-        }});
-        QMetaObject::invokeMethod(&d, "on_pushButton_load_preset_clicked"); ASSERT_TRUE(static_cast<bool>(selected));
-        EXPECT_EQ(widget<QComboBox>(d, "comboBox_api_type")->currentText().toStdString(), api_type_name(selected.api_compatibility())); d.accept();
+        auto list = widget<QListWidget>(d, "listWidget_items");
+        widget<QLineEdit>(d, "lineEdit_name")->setText("Edited draft");
+        QTimer::singleShot(0, &d, [&] {
+            auto child = qobject_cast<SelectAiModelPresetDialog *>(QApplication::activeModalWidget());
+            ASSERT_NE(child, nullptr);
+            child->findChild<QTableWidget *>("tableWidget")->setCurrentCell(0, 0);
+            selected = child->selectedModel();
+            child->accept();
+        });
+        widget<QPushButton>(d, "pushButton_load_preset")->click();
+        ASSERT_TRUE(static_cast<bool>(selected));
+        EXPECT_EQ(list->count(), 3);
+        EXPECT_EQ(list->currentRow(), 2);
+        EXPECT_EQ(list->currentItem()->text().toStdString(), selected.model_name());
+        EXPECT_EQ(widget<QComboBox>(d, "comboBox_api_type")->currentText().toStdString(), api_type_name(selected.api_compatibility()));
+        d.accept();
     }), QDialog::Accepted);
-    auto loaded = ModelConf::load(nullptr, global->aimodels_json_path().toStdString().c_str()); ASSERT_TRUE(loaded);
-    EXPECT_EQ(loaded->at(0).api_type, api_type_name(selected.api_compatibility()));
+    auto loaded = ModelConf::load(nullptr, global->aimodels_json_path().toStdString().c_str());
+    ASSERT_TRUE(loaded);
+    ASSERT_EQ(loaded->size(), 3u);
+    EXPECT_EQ(loaded->at(0).guid, custom.guid);
+    EXPECT_EQ(loaded->at(0).name, "Edited draft");
+    EXPECT_EQ(loaded->at(0).model.model_name(), custom.model.model_name());
+    EXPECT_EQ(loaded->at(0).api_key_symbol, custom.api_key_symbol);
+    EXPECT_EQ(loaded->at(1).guid, other.guid);
+    auto const &preset = loaded->back();
+    EXPECT_FALSE(preset.guid.empty());
+    EXPECT_NE(preset.guid, custom.guid);
+    EXPECT_NE(preset.guid, other.guid);
+    EXPECT_EQ(preset.model.model_name(), selected.model_name());
+    EXPECT_EQ(preset.api_type, api_type_name(selected.api_compatibility()));
+    EXPECT_EQ(preset.api_key_method, key_store_environment);
 }
+
+TEST_F(ModelSettings, PresetAvailableWithEmptyListAndCancelAddsNothing)
+{
+    ASSERT_TRUE(QFile::remove(global->aimodels_json_path()));
+    SelectAiModelDialog dialog(nullptr);
+    EXPECT_EQ(run(dialog, [&](auto &d) {
+        auto button = widget<QPushButton>(d, "pushButton_load_preset");
+        auto list = widget<QListWidget>(d, "listWidget_items");
+        ASSERT_TRUE(button->isEnabled());
+        for (bool accept : {false, true}) {
+            QTimer::singleShot(0, &d, [accept] {
+                auto child = qobject_cast<SelectAiModelPresetDialog *>(QApplication::activeModalWidget());
+                ASSERT_NE(child, nullptr);
+                child->findChild<QTableWidget *>("tableWidget")->setCurrentCell(0, 0);
+                if (accept) child->accept();
+                else child->reject();
+            });
+            button->click();
+            EXPECT_EQ(list->count(), accept ? 1 : 0);
+            EXPECT_EQ(list->currentRow(), accept ? 0 : -1);
+        }
+        d.reject();
+    }), QDialog::Rejected);
+    EXPECT_FALSE(QFile::exists(global->aimodels_json_path()));
+}
+
 TEST_F(ModelSettings, EncryptionFailurePreservesBothExistingFiles)
 {
     auto originalKeys = keys(), originalModels = models(); AiApiKeys draft; draft.emplace(custom.api_key_symbol, {AiApiKeys::KeyFrom::LocalSecret, "DUMMY_NEW"});

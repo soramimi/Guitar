@@ -31,6 +31,7 @@ private:
 	void setLineEditApiKey(std::string apikey, const ModelConf *conf);
 	GenerativeAI::Credential credential() const;
 	void updateListWidget(const std::string &def);
+	void appendModel(ModelConf item);
 	void selectItem(int i);
 	void enableSettingsFrame(bool f);
 	

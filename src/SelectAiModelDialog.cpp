@@ -247,21 +247,19 @@ ProviderInfo const *SelectAiModelDialog::provider_info(GenerativeAI::ProviderID 
 	return provider;
 }
 
-// 「プリセット読み込み」ボタン押下時: プリセットダイアログからモデルを選択し、各入力欄に反映する
 void SelectAiModelDialog::on_pushButton_load_preset_clicked()
 {
 	SelectAiModelPresetDialog dialog(this);
-	if (dialog.exec() != QDialog::Accepted || !dialog.selectedModel()) return;
-	auto *conf = current_modelconf();
-	if (!conf) return;
-	m->provider_drafts[conf->guid][conf->model.provider_id()] = *conf;
-	conf->model = dialog.selectedModel();
-	conf->name = conf->model.model_name();
-	set_api_type(*conf, conf->model.api_compatibility());
-	conf->api_key_symbol = provider_info(conf->model.provider_id())->env_name;
+	if (dialog.exec() != QDialog::Accepted) return;
+
+	ModelConf item;
+	item.model = dialog.selectedModel();
+	if (!item.model) return;
+	item.name = item.model.model_name();
+	set_api_type(item, item.model.api_compatibility());
+	item.api_key_symbol = provider_info(item.model.provider_id())->env_name;
+	appendModel(std::move(item));
 	update_api_endpoint_url();
-	ui->listWidget_items->currentItem()->setText(QString::fromStdString(conf->name));
-	selectItem(ui->listWidget_items->currentRow());
 }
 
 void SelectAiModelDialog::update_api_endpoint_url()
@@ -554,25 +552,24 @@ QListWidgetItem *new_QListWidgetItem(QString const &text)
 
 void SelectAiModelDialog::on_pushButton_new_clicked()
 {
-	int row = ui->listWidget_items->count();
 	ModelConf item;
 	item.model = Model(ProviderID::Custom, "");
 	set_api_type(item, ProviderID::OpenAI_chat_completions);
-	item.api_key_method = std::string(key_store_environment);
-	item.guid = generate_uuidv7_string();
 	item.name = NEW_MODEL_NAME;
-	m->items.push_back(item);
-	
-	QListWidgetItem *list_item = new_QListWidgetItem(QString::fromStdString(item.name));
-	ui->listWidget_items->addItem(list_item);
-	
-	selectItem(row);
+	appendModel(std::move(item));
+}
+
+void SelectAiModelDialog::appendModel(ModelConf item)
+{
+	item.guid = generate_uuidv7_string();
+	item.api_key_method = std::string(key_store_environment);
+	m->items.push_back(std::move(item));
+	ui->listWidget_items->addItem(new_QListWidgetItem(QString::fromStdString(m->items.back().name)));
+	selectItem(ui->listWidget_items->count() - 1);
 
 	if (m->default_model_guid.empty()) {
 		on_pushButton_set_as_default_clicked();
 	}
-	
-	enableSettingsFrame(true);
 }
 
 void SelectAiModelDialog::on_pushButton_delete_clicked()

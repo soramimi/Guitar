@@ -75,6 +75,13 @@
           </layout>
          </item>
          <item>
+          <widget class="QPushButton" name="pushButton_load_preset">
+           <property name="text">
+            <string>Load preset...</string>
+           </property>
+          </widget>
+         </item>
+         <item>
           <widget class="QListWidget" name="listWidget_items"/>
          </item>
          <item>
@@ -158,26 +165,6 @@
            <property name="bottomMargin">
             <number>6</number>
            </property>
-           <item>
-            <spacer name="horizontalSpacer_3">
-             <property name="orientation">
-              <enum>Qt::Orientation::Horizontal</enum>
-             </property>
-             <property name="sizeHint" stdset="0">
-              <size>
-               <width>40</width>
-               <height>20</height>
-              </size>
-             </property>
-            </spacer>
-           </item>
-           <item>
-            <widget class="QPushButton" name="pushButton_load_preset">
-             <property name="text">
-              <string>Load preset...</string>
-             </property>
-            </widget>
-           </item>
            <item>
             <spacer name="horizontalSpacer_2">
              <property name="orientation">
@@ -497,11 +484,11 @@
  <tabstops>
   <tabstop>pushButton_new</tabstop>
   <tabstop>toolButton</tabstop>
+  <tabstop>pushButton_load_preset</tabstop>
   <tabstop>listWidget_items</tabstop>
   <tabstop>pushButton_set_as_default</tabstop>
   <tabstop>pushButton_up</tabstop>
   <tabstop>pushButton_down</tabstop>
-  <tabstop>pushButton_load_preset</tabstop>
   <tabstop>pushButton_test_hello</tabstop>
   <tabstop>lineEdit_name</tabstop>
   <tabstop>comboBox_provider</tabstop>
