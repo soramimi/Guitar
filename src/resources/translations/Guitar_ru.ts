@@ -192,7 +192,7 @@
     <message>
         <location filename="../../BlameWindow.ui" line="14"/>
         <source>Blame</source>
-        <translation>Последнее изменение каждой строки</translation>
+        <translation>Blame</translation>
     </message>
     <message>
         <location filename="../../BlameWindow.ui" line="45"/>
@@ -339,7 +339,7 @@
     <message>
         <location filename="../../CherryPickDialog.ui" line="14"/>
         <source>Cherry-pick</source>
-        <translation>Копировать коммит</translation>
+        <translation>Cherry-pick</translation>
     </message>
     <message>
         <location filename="../../CherryPickDialog.ui" line="20"/>
@@ -584,7 +584,7 @@
     <message>
         <location filename="../../CommitDialog.ui" line="273"/>
         <source>Amend</source>
-        <translation>Исправить последний коммит</translation>
+        <translation>Amend</translation>
     </message>
     <message>
         <location filename="../../CommitDialog.ui" line="300"/>
@@ -1888,7 +1888,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1253"/>
         <source>Stash</source>
-        <translation>Отложенные изменения</translation>
+        <translation>Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1291"/>
@@ -1993,7 +1993,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1522"/>
         <source>&amp;Reflog...</source>
-        <translation>&amp;Журнал ссылок...</translation>
+        <translation>&amp;Reflog...</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1527"/>
@@ -2038,7 +2038,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1578"/>
         <source>&amp;Stash</source>
-        <translation>&amp;Отложить изменения</translation>
+        <translation>&amp;Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1583"/>
@@ -2048,7 +2048,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1588"/>
         <source>&amp;Drop</source>
-        <translation>&amp;Удалить сохранённые изменения</translation>
+        <translation>&amp;Удалить запись из Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1593"/>
@@ -2133,7 +2133,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1759"/>
         <source>Rebase abort</source>
-        <translation>Прервать перебазирование и восстановить исходное состояние</translation>
+        <translation>Прервать Rebase и восстановить исходное состояние</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1762"/>
@@ -2143,7 +2143,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1799"/>
         <source>Rebase continue</source>
-        <translation>Продолжить перебазирование</translation>
+        <translation>Продолжить Rebase</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1802"/>
@@ -2153,7 +2153,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1807"/>
         <source>Rebase quit</source>
-        <translation>Выйти из перебазирования, сохранив изменения</translation>
+        <translation>Завершить Rebase с сохранением изменений</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1810"/>
@@ -2455,7 +2455,7 @@
         <location filename="../../MainWindow.cpp" line="4701"/>
         <location filename="../../MainWindow.cpp" line="5213"/>
         <source>Rebase</source>
-        <translation>Перебазировать</translation>
+        <translation>Rebase</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5229"/>
@@ -2488,7 +2488,7 @@
     <message>
         <location filename="../../MainWindow.cpp" line="5216"/>
         <source>Revert</source>
-        <translation>Отменить коммит (revert)</translation>
+        <translation>Revert</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="2954"/>
@@ -2648,7 +2648,7 @@
     <message>
         <location filename="../../MainWindow.cpp" line="5214"/>
         <source>Cherry-pick</source>
-        <translation>Копировать коммит</translation>
+        <translation>Cherry-pick</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5315"/>
@@ -2666,7 +2666,7 @@
         <location filename="../../MainWindow.cpp" line="5388"/>
         <location filename="../../MainWindow.cpp" line="5467"/>
         <source>Blame</source>
-        <translation>Последнее изменение каждой строки</translation>
+        <translation>Blame</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5325"/>
@@ -2752,7 +2752,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MainWindow.cpp" line="4698"/>
         <source>Are you sure you want to rebase the commit?</source>
-        <translation>Перебазировать на выбранный коммит?</translation>
+        <translation>Выполнить Rebase на выбранный коммит?</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="3838"/>
@@ -2957,7 +2957,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MergeDialog.ui" line="20"/>
         <source>Fast Forwarding</source>
-        <translation>Перемотка вперёд</translation>
+        <translation>Fast Forwarding</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="26"/>
@@ -2967,17 +2967,17 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MergeDialog.ui" line="33"/>
         <source>No fast forward (--no-ff)</source>
-        <translation>Без перемотки (--no-ff)</translation>
+        <translation>No fast forward (--no-ff)</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="40"/>
         <source>Fast forward only (--ff-only)</source>
-        <translation>Только перемотка (--ff-only)</translation>
+        <translation>Fast forward only (--ff-only)</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="50"/>
         <source>Squash</source>
-        <translation>Объединить изменения (squash)</translation>
+        <translation>Squash</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="64"/>
@@ -3044,7 +3044,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../PushDialog.ui" line="41"/>
         <source>--set-upstream</source>
-        <translation>Установить вышестоящую ветку (--set-upstream)</translation>
+        <translation>--set-upstream</translation>
     </message>
     <message>
         <location filename="../../PushDialog.ui" line="53"/>
@@ -3059,7 +3059,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../PushDialog.ui" line="78"/>
         <source>--force</source>
-        <translation>Принудительная отправка (--force)</translation>
+        <translation>--force</translation>
     </message>
     <message>
         <location filename="../../PushDialog.ui" line="96"/>
@@ -3317,7 +3317,7 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
     <message>
         <location filename="../../ReflogWindow.ui" line="14"/>
         <source>Reflog</source>
-        <translation>Журнал ссылок</translation>
+        <translation>Reflog</translation>
     </message>
     <message>
         <location filename="../../ReflogWindow.ui" line="57"/>

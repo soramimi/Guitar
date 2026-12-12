@@ -192,7 +192,7 @@
     <message>
         <location filename="../../BlameWindow.ui" line="14"/>
         <source>Blame</source>
-        <translation>逐行查看最后一次修改</translation>
+        <translation>Blame</translation>
     </message>
     <message>
         <location filename="../../BlameWindow.ui" line="45"/>
@@ -339,7 +339,7 @@
     <message>
         <location filename="../../CherryPickDialog.ui" line="14"/>
         <source>Cherry-pick</source>
-        <translation>择优拣选</translation>
+        <translation>Cherry-pick</translation>
     </message>
     <message>
         <location filename="../../CherryPickDialog.ui" line="20"/>
@@ -584,7 +584,7 @@
     <message>
         <location filename="../../CommitDialog.ui" line="273"/>
         <source>Amend</source>
-        <translation>修订上一条提交</translation>
+        <translation>Amend</translation>
     </message>
     <message>
         <location filename="../../CommitDialog.ui" line="300"/>
@@ -1888,7 +1888,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1253"/>
         <source>Stash</source>
-        <translation>贮藏</translation>
+        <translation>Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1291"/>
@@ -1993,7 +1993,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1522"/>
         <source>&amp;Reflog...</source>
-        <translation>引用日志(&amp;R)...</translation>
+        <translation>&amp;Reflog...</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1527"/>
@@ -2038,7 +2038,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1578"/>
         <source>&amp;Stash</source>
-        <translation>贮藏更改(&amp;S)</translation>
+        <translation>&amp;Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1583"/>
@@ -2048,7 +2048,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1588"/>
         <source>&amp;Drop</source>
-        <translation>删除暂存的工作进度(&amp;D)</translation>
+        <translation>删除 Stash 条目(&amp;D)</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1593"/>
@@ -2133,7 +2133,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1759"/>
         <source>Rebase abort</source>
-        <translation>中止变基并恢复原状态</translation>
+        <translation>中止 Rebase 并恢复原状态</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1762"/>
@@ -2143,7 +2143,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1799"/>
         <source>Rebase continue</source>
-        <translation>继续变基</translation>
+        <translation>继续 Rebase</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1802"/>
@@ -2153,7 +2153,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1807"/>
         <source>Rebase quit</source>
-        <translation>保留更改并退出变基</translation>
+        <translation>保留更改并退出 Rebase</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1810"/>
@@ -2455,7 +2455,7 @@
         <location filename="../../MainWindow.cpp" line="4701"/>
         <location filename="../../MainWindow.cpp" line="5213"/>
         <source>Rebase</source>
-        <translation>重新设置基线</translation>
+        <translation>Rebase</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5229"/>
@@ -2488,7 +2488,7 @@
     <message>
         <location filename="../../MainWindow.cpp" line="5216"/>
         <source>Revert</source>
-        <translation>反做提交（revert）</translation>
+        <translation>Revert</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="2954"/>
@@ -2648,7 +2648,7 @@
     <message>
         <location filename="../../MainWindow.cpp" line="5214"/>
         <source>Cherry-pick</source>
-        <translation>择优拣选</translation>
+        <translation>Cherry-pick</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5315"/>
@@ -2666,7 +2666,7 @@
         <location filename="../../MainWindow.cpp" line="5388"/>
         <location filename="../../MainWindow.cpp" line="5467"/>
         <source>Blame</source>
-        <translation>逐行查看最后一次修改</translation>
+        <translation>Blame</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5325"/>
@@ -2752,7 +2752,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MainWindow.cpp" line="4698"/>
         <source>Are you sure you want to rebase the commit?</source>
-        <translation>要以所选提交为基点执行变基吗？</translation>
+        <translation>要以所选提交为基点执行 Rebase 吗？</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="3838"/>
@@ -2957,7 +2957,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MergeDialog.ui" line="20"/>
         <source>Fast Forwarding</source>
-        <translation>快进合并</translation>
+        <translation>Fast Forwarding</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="26"/>
@@ -2967,17 +2967,17 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MergeDialog.ui" line="33"/>
         <source>No fast forward (--no-ff)</source>
-        <translation>禁用快进（--no-ff）</translation>
+        <translation>No fast forward (--no-ff)</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="40"/>
         <source>Fast forward only (--ff-only)</source>
-        <translation>仅允许快进（--ff-only）</translation>
+        <translation>Fast forward only (--ff-only)</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="50"/>
         <source>Squash</source>
-        <translation>压缩提交（squash）</translation>
+        <translation>Squash</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="64"/>
@@ -3044,7 +3044,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../PushDialog.ui" line="41"/>
         <source>--set-upstream</source>
-        <translation>设置上游分支（--set-upstream）</translation>
+        <translation>--set-upstream</translation>
     </message>
     <message>
         <location filename="../../PushDialog.ui" line="53"/>
@@ -3059,7 +3059,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../PushDialog.ui" line="78"/>
         <source>--force</source>
-        <translation>强制推送（--force）</translation>
+        <translation>--force</translation>
     </message>
     <message>
         <location filename="../../PushDialog.ui" line="96"/>
@@ -3317,7 +3317,7 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
     <message>
         <location filename="../../ReflogWindow.ui" line="14"/>
         <source>Reflog</source>
-        <translation>引用日志</translation>
+        <translation>Reflog</translation>
     </message>
     <message>
         <location filename="../../ReflogWindow.ui" line="57"/>

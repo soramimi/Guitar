@@ -192,7 +192,7 @@
     <message>
         <location filename="../../BlameWindow.ui" line="14"/>
         <source>Blame</source>
-        <translation>ஒவ்வொரு வரியின் கடைசி மாற்றம்</translation>
+        <translation>Blame</translation>
     </message>
     <message>
         <location filename="../../BlameWindow.ui" line="45"/>
@@ -202,7 +202,7 @@
     <message>
         <location filename="../../BlameWindow.ui" line="60"/>
         <source>Commit</source>
-        <translation>உறுதி</translation>
+        <translation>கமிட்</translation>
     </message>
     <message>
         <location filename="../../BlameWindow.ui" line="70"/>
@@ -339,7 +339,7 @@
     <message>
         <location filename="../../CherryPickDialog.ui" line="14"/>
         <source>Cherry-pick</source>
-        <translation>செர்ரி-எடு</translation>
+        <translation>Cherry-pick</translation>
     </message>
     <message>
         <location filename="../../CherryPickDialog.ui" line="20"/>
@@ -374,7 +374,7 @@
     <message>
         <location filename="../../CherryPickDialog.cpp" line="19"/>
         <source>Commit</source>
-        <translation>உறுதி</translation>
+        <translation>கமிட்</translation>
     </message>
     <message>
         <location filename="../../CherryPickDialog.cpp" line="20"/>
@@ -524,7 +524,7 @@
     <message>
         <location filename="../../CommitDialog.ui" line="14"/>
         <source>Commit</source>
-        <translation>உறுதி</translation>
+        <translation>கமிட்</translation>
     </message>
     <message>
         <location filename="../../CommitDialog.ui" line="26"/>
@@ -584,7 +584,7 @@
     <message>
         <location filename="../../CommitDialog.ui" line="273"/>
         <source>Amend</source>
-        <translation>கடைசி கமிட்டைத் திருத்து</translation>
+        <translation>Amend</translation>
     </message>
     <message>
         <location filename="../../CommitDialog.ui" line="300"/>
@@ -622,7 +622,7 @@
     <message>
         <location filename="../../CommitExploreWindow.cpp" line="87"/>
         <source>Commit</source>
-        <translation>உறுதி</translation>
+        <translation>கமிட்</translation>
     </message>
 </context>
 <context>
@@ -635,7 +635,7 @@
     <message>
         <location filename="../../CommitLogTableWidget.cpp" line="70"/>
         <source>Commit</source>
-        <translation>உறுதி</translation>
+        <translation>கமிட்</translation>
     </message>
     <message>
         <location filename="../../CommitLogTableWidget.cpp" line="71"/>
@@ -1509,7 +1509,7 @@
     <message>
         <location filename="../../GenerateCommitMessageDialog.ui" line="14"/>
         <source>Generated Commit Messages</source>
-        <translation>உருவாக்கப்படும் உறுதி செய்திகள்</translation>
+        <translation>உருவாக்கப்பட்ட கமிட் செய்திகள்</translation>
     </message>
     <message>
         <location filename="../../GenerateCommitMessageDialog.ui" line="62"/>
@@ -1534,7 +1534,7 @@
     <message>
         <location filename="../../GenerateCommitMessageDialog.cpp" line="194"/>
         <source>Failed to generate commit message.</source>
-        <translation>உறுதி செய்தியை உருவாக்க முடியவில்லை.</translation>
+        <translation>கமிட் செய்தியை உருவாக்க முடியவில்லை.</translation>
     </message>
 </context>
 <context>
@@ -1628,7 +1628,7 @@
     <message>
         <location filename="../../JumpDialog.cpp" line="148"/>
         <source>Commit</source>
-        <translation>உறுதி</translation>
+        <translation>கமிட்</translation>
     </message>
     <message>
         <location filename="../../JumpDialog.cpp" line="149"/>
@@ -1888,7 +1888,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1253"/>
         <source>Stash</source>
-        <translation>தற்காலிகமாகச் சேமித்த மாற்றங்கள்</translation>
+        <translation>Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1291"/>
@@ -1993,7 +1993,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1522"/>
         <source>&amp;Reflog...</source>
-        <translation>குறிப்புப் பதிவு(&amp;R)...</translation>
+        <translation>&amp;Reflog...</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1527"/>
@@ -2038,17 +2038,17 @@
     <message>
         <location filename="../../MainWindow.ui" line="1578"/>
         <source>&amp;Stash</source>
-        <translation>மாற்றங்களைத் தற்காலிகமாகச் சேமி(&amp;S)</translation>
+        <translation>&amp;Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1583"/>
         <source>&amp;Apply</source>
-        <translation>விண்ணப்பிக்கவும்(&amp;A)</translation>
+        <translation>பயன்படுத்து(&amp;A)</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1588"/>
         <source>&amp;Drop</source>
-        <translation>தற்காலிகச் சேமிப்பை நீக்கு(&amp;D)</translation>
+        <translation>Stash பதிவை நீக்கு(&amp;D)</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1593"/>
@@ -2133,7 +2133,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1759"/>
         <source>Rebase abort</source>
-        <translation>ரீபேஸை நிறுத்தி முந்தைய நிலையை மீட்டமை</translation>
+        <translation>Rebase செயல்பாட்டை நிறுத்தி முந்தைய நிலையை மீட்டமை</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1762"/>
@@ -2143,7 +2143,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1799"/>
         <source>Rebase continue</source>
-        <translation>ரீபேஸைத் தொடரு</translation>
+        <translation>Rebase செயல்பாட்டைத் தொடரு</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1802"/>
@@ -2153,7 +2153,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1807"/>
         <source>Rebase quit</source>
-        <translation>மாற்றங்களை வைத்துக்கொண்டு ரீபேஸிலிருந்து வெளியேறு</translation>
+        <translation>மாற்றங்களை வைத்துக்கொண்டு Rebase செயல்பாட்டிலிருந்து வெளியேறு</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1810"/>
@@ -2455,7 +2455,7 @@
         <location filename="../../MainWindow.cpp" line="4701"/>
         <location filename="../../MainWindow.cpp" line="5213"/>
         <source>Rebase</source>
-        <translation>ஒரு நரி</translation>
+        <translation>Rebase</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5229"/>
@@ -2488,7 +2488,7 @@
     <message>
         <location filename="../../MainWindow.cpp" line="5216"/>
         <source>Revert</source>
-        <translation>கமிட்டை எதிர்மாற்று (revert)</translation>
+        <translation>Revert</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="2954"/>
@@ -2648,7 +2648,7 @@
     <message>
         <location filename="../../MainWindow.cpp" line="5214"/>
         <source>Cherry-pick</source>
-        <translation>செர்ரி-எடு</translation>
+        <translation>Cherry-pick</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5315"/>
@@ -2666,7 +2666,7 @@
         <location filename="../../MainWindow.cpp" line="5388"/>
         <location filename="../../MainWindow.cpp" line="5467"/>
         <source>Blame</source>
-        <translation>ஒவ்வொரு வரியின் கடைசி மாற்றம்</translation>
+        <translation>Blame</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5325"/>
@@ -2752,7 +2752,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MainWindow.cpp" line="4698"/>
         <source>Are you sure you want to rebase the commit?</source>
-        <translation>தேர்ந்தெடுத்த கமிட்டை ரீபேஸின் அடிப்படையாகப் பயன்படுத்தவா?</translation>
+        <translation>தேர்ந்தெடுத்த கமிட்டை அடிப்படையாகக் கொண்டு Rebase செய்யவா?</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="3838"/>
@@ -2957,7 +2957,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MergeDialog.ui" line="20"/>
         <source>Fast Forwarding</source>
-        <translation>வேக முன்னேற்றம்</translation>
+        <translation>Fast Forwarding</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="26"/>
@@ -2967,17 +2967,17 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MergeDialog.ui" line="33"/>
         <source>No fast forward (--no-ff)</source>
-        <translation>வேக முன்னேற்றம் வேண்டாம் (--no-ff)</translation>
+        <translation>No fast forward (--no-ff)</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="40"/>
         <source>Fast forward only (--ff-only)</source>
-        <translation>வேக முன்னேற்றம் மட்டும் (--ff-only)</translation>
+        <translation>Fast forward only (--ff-only)</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="50"/>
         <source>Squash</source>
-        <translation>மாற்றங்களை ஒன்றாக்கு (squash)</translation>
+        <translation>Squash</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="64"/>
@@ -3044,7 +3044,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../PushDialog.ui" line="41"/>
         <source>--set-upstream</source>
-        <translation>மேல்நிலைக் கிளையை அமை (--set-upstream)</translation>
+        <translation>--set-upstream</translation>
     </message>
     <message>
         <location filename="../../PushDialog.ui" line="53"/>
@@ -3059,7 +3059,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../PushDialog.ui" line="78"/>
         <source>--force</source>
-        <translation>வலுக்கட்டாயமாக அனுப்பு (--force)</translation>
+        <translation>--force</translation>
     </message>
     <message>
         <location filename="../../PushDialog.ui" line="96"/>
@@ -3317,7 +3317,7 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
     <message>
         <location filename="../../ReflogWindow.ui" line="14"/>
         <source>Reflog</source>
-        <translation>குறிப்புப் பதிவு</translation>
+        <translation>Reflog</translation>
     </message>
     <message>
         <location filename="../../ReflogWindow.ui" line="57"/>
@@ -3327,7 +3327,7 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
     <message>
         <location filename="../../ReflogWindow.cpp" line="36"/>
         <source>Commit</source>
-        <translation>உறுதி</translation>
+        <translation>கமிட்</translation>
     </message>
     <message>
         <location filename="../../ReflogWindow.cpp" line="37"/>

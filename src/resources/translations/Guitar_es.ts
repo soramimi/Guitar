@@ -192,7 +192,7 @@
     <message>
         <location filename="../../BlameWindow.ui" line="14"/>
         <source>Blame</source>
-        <translation>Último cambio de cada línea</translation>
+        <translation>Blame</translation>
     </message>
     <message>
         <location filename="../../BlameWindow.ui" line="45"/>
@@ -202,7 +202,7 @@
     <message>
         <location filename="../../BlameWindow.ui" line="60"/>
         <source>Commit</source>
-        <translation>Cometida (commit)</translation>
+        <translation>Commit</translation>
     </message>
     <message>
         <location filename="../../BlameWindow.ui" line="70"/>
@@ -339,7 +339,7 @@
     <message>
         <location filename="../../CherryPickDialog.ui" line="14"/>
         <source>Cherry-pick</source>
-        <translation>Selección meticulosa (Cherry-pick)</translation>
+        <translation>Cherry-pick</translation>
     </message>
     <message>
         <location filename="../../CherryPickDialog.ui" line="20"/>
@@ -374,7 +374,7 @@
     <message>
         <location filename="../../CherryPickDialog.cpp" line="19"/>
         <source>Commit</source>
-        <translation>Cometida (commit)</translation>
+        <translation>Commit</translation>
     </message>
     <message>
         <location filename="../../CherryPickDialog.cpp" line="20"/>
@@ -524,7 +524,7 @@
     <message>
         <location filename="../../CommitDialog.ui" line="14"/>
         <source>Commit</source>
-        <translation>Cometida (Commit)</translation>
+        <translation>Commit</translation>
     </message>
     <message>
         <location filename="../../CommitDialog.ui" line="26"/>
@@ -584,7 +584,7 @@
     <message>
         <location filename="../../CommitDialog.ui" line="273"/>
         <source>Amend</source>
-        <translation>Modificar el último commit</translation>
+        <translation>Amend</translation>
     </message>
     <message>
         <location filename="../../CommitDialog.ui" line="300"/>
@@ -622,7 +622,7 @@
     <message>
         <location filename="../../CommitExploreWindow.cpp" line="87"/>
         <source>Commit</source>
-        <translation>Cometida (Commit)</translation>
+        <translation>Commit</translation>
     </message>
 </context>
 <context>
@@ -635,7 +635,7 @@
     <message>
         <location filename="../../CommitLogTableWidget.cpp" line="70"/>
         <source>Commit</source>
-        <translation>Cometida (Commit)</translation>
+        <translation>Commit</translation>
     </message>
     <message>
         <location filename="../../CommitLogTableWidget.cpp" line="71"/>
@@ -659,7 +659,7 @@
         <location filename="../../CommitPropertyDialog.ui" line="14"/>
         <source>Commit Property</source>
         <oldsource>Commit Properties</oldsource>
-        <translation>Propiedades de Cometida</translation>
+        <translation>Propiedades del commit</translation>
     </message>
     <message>
         <location filename="../../CommitPropertyDialog.ui" line="46"/>
@@ -771,7 +771,7 @@
     <message>
         <location filename="../../CommitViewWindow.ui" line="14"/>
         <source>Commit View</source>
-        <translation>Vista de Cometida</translation>
+        <translation>Vista del commit</translation>
     </message>
     <message>
         <location filename="../../CommitViewWindow.cpp" line="61"/>
@@ -1628,7 +1628,7 @@
     <message>
         <location filename="../../JumpDialog.cpp" line="148"/>
         <source>Commit</source>
-        <translation>Cometida (Commit)</translation>
+        <translation>Commit</translation>
     </message>
     <message>
         <location filename="../../JumpDialog.cpp" line="149"/>
@@ -1888,7 +1888,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1253"/>
         <source>Stash</source>
-        <translation>Cambios guardados temporalmente</translation>
+        <translation>Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1291"/>
@@ -1993,7 +1993,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1522"/>
         <source>&amp;Reflog...</source>
-        <translation>&amp;Registro de referencias...</translation>
+        <translation>&amp;Reflog...</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1527"/>
@@ -2038,7 +2038,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1578"/>
         <source>&amp;Stash</source>
-        <translation>Guardar cambios temporalmente (&amp;S)</translation>
+        <translation>&amp;Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1583"/>
@@ -2048,7 +2048,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1588"/>
         <source>&amp;Drop</source>
-        <translation>&amp;Eliminar cambios guardados temporalmente</translation>
+        <translation>&amp;Eliminar la entrada de Stash</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1593"/>
@@ -2133,7 +2133,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1759"/>
         <source>Rebase abort</source>
-        <translation>Cancelar el rebase y restaurar el estado anterior</translation>
+        <translation>Cancelar el Rebase y restaurar el estado anterior</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1762"/>
@@ -2143,7 +2143,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1799"/>
         <source>Rebase continue</source>
-        <translation>Continuar el rebase</translation>
+        <translation>Continuar el Rebase</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1802"/>
@@ -2153,7 +2153,7 @@
     <message>
         <location filename="../../MainWindow.ui" line="1807"/>
         <source>Rebase quit</source>
-        <translation>Salir del rebase conservando los cambios</translation>
+        <translation>Salir del Rebase conservando los cambios</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1810"/>
@@ -2455,7 +2455,7 @@
         <location filename="../../MainWindow.cpp" line="4701"/>
         <location filename="../../MainWindow.cpp" line="5213"/>
         <source>Rebase</source>
-        <translation>Rebasar</translation>
+        <translation>Rebase</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5229"/>
@@ -2488,7 +2488,7 @@
     <message>
         <location filename="../../MainWindow.cpp" line="5216"/>
         <source>Revert</source>
-        <translation>Revertir commit (revert)</translation>
+        <translation>Revert</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="2954"/>
@@ -2648,7 +2648,7 @@
     <message>
         <location filename="../../MainWindow.cpp" line="5214"/>
         <source>Cherry-pick</source>
-        <translation>Selección meticulosa</translation>
+        <translation>Cherry-pick</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5315"/>
@@ -2666,7 +2666,7 @@
         <location filename="../../MainWindow.cpp" line="5388"/>
         <location filename="../../MainWindow.cpp" line="5467"/>
         <source>Blame</source>
-        <translation>Último cambio de cada línea</translation>
+        <translation>Blame</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="5325"/>
@@ -2752,7 +2752,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MainWindow.cpp" line="4698"/>
         <source>Are you sure you want to rebase the commit?</source>
-        <translation>¿Quieres usar el commit seleccionado como base del rebase?</translation>
+        <translation>¿Quieres usar el commit seleccionado como base del Rebase?</translation>
     </message>
     <message>
         <location filename="../../MainWindow.cpp" line="3838"/>
@@ -2957,7 +2957,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MergeDialog.ui" line="20"/>
         <source>Fast Forwarding</source>
-        <translation>Avance rápido</translation>
+        <translation>Fast Forwarding</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="26"/>
@@ -2967,17 +2967,17 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../MergeDialog.ui" line="33"/>
         <source>No fast forward (--no-ff)</source>
-        <translation>Sin avance rápido (--no-ff)</translation>
+        <translation>No fast forward (--no-ff)</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="40"/>
         <source>Fast forward only (--ff-only)</source>
-        <translation>Solo avance rápido (--ff-only)</translation>
+        <translation>Fast forward only (--ff-only)</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="50"/>
         <source>Squash</source>
-        <translation>Combinar cambios (squash)</translation>
+        <translation>Squash</translation>
     </message>
     <message>
         <location filename="../../MergeDialog.ui" line="64"/>
@@ -3044,7 +3044,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../PushDialog.ui" line="41"/>
         <source>--set-upstream</source>
-        <translation>Configurar rama de seguimiento (--set-upstream)</translation>
+        <translation>--set-upstream</translation>
     </message>
     <message>
         <location filename="../../PushDialog.ui" line="53"/>
@@ -3059,7 +3059,7 @@ Do you want to jump to the existing commit?</source>
     <message>
         <location filename="../../PushDialog.ui" line="78"/>
         <source>--force</source>
-        <translation>Forzar envío (--force)</translation>
+        <translation>--force</translation>
     </message>
     <message>
         <location filename="../../PushDialog.ui" line="96"/>
@@ -3317,7 +3317,7 @@ Si usas un llavero del sistema, asegúrate de que esté activo y desbloqueado y 
     <message>
         <location filename="../../ReflogWindow.ui" line="14"/>
         <source>Reflog</source>
-        <translation>Registro de referencias</translation>
+        <translation>Reflog</translation>
     </message>
     <message>
         <location filename="../../ReflogWindow.ui" line="57"/>
@@ -3327,7 +3327,7 @@ Si usas un llavero del sistema, asegúrate de que esté activo y desbloqueado y 
     <message>
         <location filename="../../ReflogWindow.cpp" line="36"/>
         <source>Commit</source>
-        <translation>Cometida (Commit)</translation>
+        <translation>Commit</translation>
     </message>
     <message>
         <location filename="../../ReflogWindow.cpp" line="37"/>

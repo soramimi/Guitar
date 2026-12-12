@@ -14,6 +14,25 @@ Guidance for contributors and coding agents working on this repository. More spe
 - `prepare.rb` runs during application builds. Review tracked diffs afterwards and keep build artifacts and disposable repositories out of commits.
 - Use temporary repositories and synthetic credentials in tests. Linux/offscreen checks do not establish Windows behavior or live behavior of external AI services and accounts.
 
+## Translation policy and checks
+
+- Apply the same terminology policy to all `src/resources/translations/Guitar_*.ts` catalogs. Keep the original English spelling and capitalization for `Squash`, `Cherry-pick`, `Stash`, `Rebase`, `Reflog`, `Blame`, `Amend`, `Revert`, `Fast Forwarding`, `No fast forward (--no-ff)` and `Fast forward only (--ff-only)`. Enter the original label as a finished translation.
+- Write explanations, confirmations and errors in the target language. Keep the operation name recognizable within the sentence, as in `Rebase を続行`. Use established local terms for common concepts such as commit, branch and repository. Keep literal commands, options and refs such as `git rebase --quit`, `--force`, `--set-upstream` and `HEAD` intact.
+- Check the Qt context and referenced UI or source code before translating ambiguous words. For example, Stash **Apply** restores saved changes. Review repeated labels, menus, dialog titles and related messages together. Check that warnings still describe what will be discarded or retained.
+- For translation-only edits, preserve source strings, context names, locations and comments. Compare each changed translation with its source for Qt placeholders (`%1`, `%2`, `%n`), plural forms, markup, line breaks, ellipses and menu mnemonics (`&amp;` in XML). Check for conflicting access keys within the same menu.
+- Run the following from the repository root. Inspect the diff and `lrelease` output for unintended changes, warnings and newly unfinished entries. Use a temporary directory so validation leaves the repository's `.qm` files untouched.
+
+```sh
+(
+    set -e
+    git diff --check HEAD -- src/resources/translations
+    out=$(mktemp -d)
+    for ts in src/resources/translations/Guitar_*.ts; do
+        lrelease "$ts" -qm "$out/$(basename "$ts" .ts).qm"
+    done
+)
+```
+
 ## Git execution and file paths
 
 - `GitProcessThread` dispatch callbacks may return immediately after starting a PTY. Async requests must wait for `complete(request_id)` from the UI after process reaping and callback handling; never advance the shared PTY queue just because dispatch returned. Clear output and install handlers only when dispatching the active request.
