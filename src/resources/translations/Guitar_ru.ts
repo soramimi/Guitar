@@ -157,6 +157,79 @@
     </message>
 </context>
 <context>
+    <name>AiApiBridge</name>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="959"/>
+        <source>Check the AI endpoint URL in the model settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="962"/>
+        <source>Enter an AI endpoint URL in the model settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="965"/>
+        <source>Use an HTTP or HTTPS endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="968"/>
+        <source>Enter a host in the AI endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="971"/>
+        <source>Enter a valid endpoint host. Put IPv6 addresses in square brackets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="974"/>
+        <source>Use a port from 1 to 65535, or omit the port from the endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="977"/>
+        <source>Remove the username or password from the URL and use the model&apos;s credential settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="980"/>
+        <source>Check the endpoint URL for invalid characters or percent escapes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="983"/>
+        <source>Use an HTTPS Cloudflare endpoint with {{ACCOUNT}} in the account path segment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="986"/>
+        <source>Enter a Cloudflare account ID and API token.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="989"/>
+        <source>Enter a 32-digit hexadecimal Cloudflare account ID.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="992"/>
+        <source>Enter a Gemini model ID.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="995"/>
+        <source>Enter a model ID. This Cloudflare URL template does not support model listing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="1001"/>
+        <source>AI configuration error</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>
     <message>
         <location filename="../../AreYouSureYouWantToContinueConnectingDialog.ui" line="14"/>
@@ -1731,17 +1804,17 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1445"/>
-        <location filename="../../MainWindow.cpp" line="2760"/>
-        <location filename="../../MainWindow.cpp" line="2765"/>
-        <location filename="../../MainWindow.cpp" line="2778"/>
-        <location filename="../../MainWindow.cpp" line="2783"/>
+        <location filename="../../MainWindow.cpp" line="2799"/>
+        <location filename="../../MainWindow.cpp" line="2804"/>
+        <location filename="../../MainWindow.cpp" line="2817"/>
+        <location filename="../../MainWindow.cpp" line="2822"/>
         <source>Clone</source>
         <translation>Клонировать</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="131"/>
-        <location filename="../../MainWindow.cpp" line="4584"/>
-        <location filename="../../MainWindow.cpp" line="4585"/>
+        <location filename="../../MainWindow.cpp" line="4625"/>
+        <location filename="../../MainWindow.cpp" line="4626"/>
         <source>Fetch</source>
         <translation>Получить изменения</translation>
     </message>
@@ -1792,7 +1865,7 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="839"/>
-        <location filename="../../MainWindow.cpp" line="5465"/>
+        <location filename="../../MainWindow.cpp" line="5506"/>
         <source>Unstage</source>
         <translation>Убрать из индекса</translation>
     </message>
@@ -1803,14 +1876,14 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="804"/>
-        <location filename="../../MainWindow.cpp" line="5382"/>
+        <location filename="../../MainWindow.cpp" line="5423"/>
         <source>Stage</source>
         <translation>Индексировать</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="875"/>
-        <location filename="../../MainWindow.cpp" line="2881"/>
-        <location filename="../../MainWindow.cpp" line="2916"/>
+        <location filename="../../MainWindow.cpp" line="2920"/>
+        <location filename="../../MainWindow.cpp" line="2955"/>
         <source>Commit</source>
         <translation>Создать коммит</translation>
     </message>
@@ -1835,7 +1908,7 @@
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5215"/>
+        <location filename="../../MainWindow.cpp" line="5256"/>
         <source>Edit tags...</source>
         <translation>Изменить метки...</translation>
     </message>
@@ -1866,7 +1939,7 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="252"/>
-        <location filename="../../MainWindow.cpp" line="4849"/>
+        <location filename="../../MainWindow.cpp" line="4890"/>
         <source>Status</source>
         <translation>Состояние</translation>
     </message>
@@ -2247,7 +2320,7 @@
         <translation>Переключиться (&amp;o)...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5220"/>
+        <location filename="../../MainWindow.cpp" line="5261"/>
         <source>Delete branch...</source>
         <translation>Удалить ветку...</translation>
     </message>
@@ -2293,7 +2366,7 @@
         <translation>Ctrl+H</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5212"/>
+        <location filename="../../MainWindow.cpp" line="5253"/>
         <source>Merge...</source>
         <translation>Слияние...</translation>
     </message>
@@ -2338,7 +2411,7 @@
         <translation>Сбросить HEAD~1</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5224"/>
+        <location filename="../../MainWindow.cpp" line="5265"/>
         <source>Delete remote branch...</source>
         <translation>Удалить удалённую ветку...</translation>
     </message>
@@ -2353,388 +2426,388 @@
         <translation>&amp;Журнал</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1376"/>
+        <location filename="../../MainWindow.cpp" line="1399"/>
         <source>Unnamed</source>
         <translation>Безымянный</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1631"/>
-        <location filename="../../MainWindow.cpp" line="4658"/>
+        <location filename="../../MainWindow.cpp" line="1654"/>
+        <location filename="../../MainWindow.cpp" line="4699"/>
         <source>Uncommitted changes</source>
         <translation>Незакоммиченные изменения</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>Are you sure you want to remove the repository from bookmarks?</source>
         <translation>Уверены, что хотите удалить репозиторий из закладок?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>(Files will NOT be deleted)</source>
         <translation>(Файлы НЕ будут удалены)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
-        <location filename="../../MainWindow.cpp" line="1901"/>
-        <location filename="../../MainWindow.cpp" line="5749"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
+        <location filename="../../MainWindow.cpp" line="1924"/>
+        <location filename="../../MainWindow.cpp" line="5790"/>
         <source>Open Repository</source>
         <translation>Открыть репозиторий</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
         <source>No such folder</source>
         <translation>Папка не существует</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1901"/>
+        <location filename="../../MainWindow.cpp" line="1924"/>
         <source>Not a valid git repository</source>
         <translation>Не является действительным репозиторием Git</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2916"/>
+        <location filename="../../MainWindow.cpp" line="2955"/>
         <source>Commit message can not be omitted.</source>
         <translation>Сообщение коммита не может быть пустым.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4977"/>
+        <location filename="../../MainWindow.cpp" line="5018"/>
         <source>&amp;Add new group</source>
         <translation>&amp;Добавить новую группу</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4978"/>
+        <location filename="../../MainWindow.cpp" line="5019"/>
         <source>&amp;Delete group</source>
         <translation>&amp;Удалить группу</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4979"/>
+        <location filename="../../MainWindow.cpp" line="5020"/>
         <source>&amp;Rename group</source>
         <translation>&amp;Переименовать группу</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4987"/>
+        <location filename="../../MainWindow.cpp" line="5028"/>
         <source>New group</source>
         <translation>Новая группа</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5044"/>
+        <location filename="../../MainWindow.cpp" line="5085"/>
         <source>Open &amp;terminal</source>
         <translation>Открыть &amp;терминал</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5045"/>
+        <location filename="../../MainWindow.cpp" line="5086"/>
         <source>Open command promp&amp;t</source>
         <translation>Открыть командную строку (&amp;t)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5047"/>
+        <location filename="../../MainWindow.cpp" line="5088"/>
         <source>&amp;Open</source>
         <translation>&amp;Открыть</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5068"/>
+        <location filename="../../MainWindow.cpp" line="5109"/>
         <source>Open &amp;folder</source>
         <translation>Открыть &amp;папку</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5073"/>
+        <location filename="../../MainWindow.cpp" line="5114"/>
         <source>&amp;Remove</source>
         <translation>&amp;Удалить</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5172"/>
+        <location filename="../../MainWindow.cpp" line="5213"/>
         <source>Copy commit id (7 letters)</source>
         <translation>Копировать ID коммита (7 символов)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5173"/>
+        <location filename="../../MainWindow.cpp" line="5214"/>
         <source>Copy commit id (completely)</source>
         <translation>Копировать полный ID коммита</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1262"/>
-        <location filename="../../MainWindow.cpp" line="4701"/>
-        <location filename="../../MainWindow.cpp" line="5213"/>
+        <location filename="../../MainWindow.cpp" line="4742"/>
+        <location filename="../../MainWindow.cpp" line="5254"/>
         <source>Rebase</source>
         <translation>Rebase</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5229"/>
+        <location filename="../../MainWindow.cpp" line="5270"/>
         <source>Explore</source>
         <translation>Просмотреть содержимое коммита</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5318"/>
-        <location filename="../../MainWindow.cpp" line="5387"/>
-        <location filename="../../MainWindow.cpp" line="5466"/>
+        <location filename="../../MainWindow.cpp" line="5359"/>
+        <location filename="../../MainWindow.cpp" line="5428"/>
+        <location filename="../../MainWindow.cpp" line="5507"/>
         <source>History</source>
         <translation>История</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6729"/>
+        <location filename="../../MainWindow.cpp" line="6770"/>
         <source>No such commit</source>
         <translation>Такого коммита нет</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4587"/>
-        <location filename="../../MainWindow.cpp" line="4588"/>
+        <location filename="../../MainWindow.cpp" line="4628"/>
+        <location filename="../../MainWindow.cpp" line="4629"/>
         <source>Update</source>
         <translation>Обновить</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7200"/>
+        <location filename="../../MainWindow.cpp" line="7241"/>
         <source>Authentication Failed</source>
         <translation>Ошибка аутентификации</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5216"/>
+        <location filename="../../MainWindow.cpp" line="5257"/>
         <source>Revert</source>
         <translation>Revert</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2954"/>
+        <location filename="../../MainWindow.cpp" line="2994"/>
         <source>Failed to commit</source>
         <translation>Не удалось создать коммит</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3008"/>
+        <location filename="../../MainWindow.cpp" line="3048"/>
         <source>Connection refused.</source>
         <translation>Соединение отклонено.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1265"/>
+        <location filename="../../MainWindow.cpp" line="1288"/>
         <source>&amp;Property</source>
         <translation>&amp;Свойства</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="276"/>
+        <location filename="../../MainWindow.cpp" line="280"/>
         <source>Create shortcut file...</source>
         <translation>Создать файл ярлыка...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3317"/>
+        <location filename="../../MainWindow.cpp" line="3357"/>
         <source>Select a folder</source>
         <translation>Выберите папку</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3336"/>
+        <location filename="../../MainWindow.cpp" line="3376"/>
         <source>No repositories found</source>
         <translation>Репозитории не найдены</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3336"/>
+        <location filename="../../MainWindow.cpp" line="3376"/>
         <source>No repositories found in the folder.</source>
         <translation>В папке не найдено репозиториев.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2982"/>
+        <location filename="../../MainWindow.cpp" line="3022"/>
         <source>Fetching...</source>
         <translation>Получение изменений...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2719"/>
+        <location filename="../../MainWindow.cpp" line="2758"/>
         <source>Cloning...</source>
         <translation>Клонирование...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2841"/>
+        <location filename="../../MainWindow.cpp" line="2880"/>
         <source>Submodule...</source>
         <translation>Добавление подмодуля...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3004"/>
+        <location filename="../../MainWindow.cpp" line="3044"/>
         <source>Pushing...</source>
         <translation>Отправка...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3019"/>
+        <location filename="../../MainWindow.cpp" line="3059"/>
         <source>Stageing...</source>
         <translation>Добавление в индекс...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3026"/>
+        <location filename="../../MainWindow.cpp" line="3066"/>
         <source>Pulling...</source>
         <translation>Получение и объединение изменений...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3033"/>
+        <location filename="../../MainWindow.cpp" line="3073"/>
         <source>Pushing tags...</source>
         <translation>Отправка меток...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4981"/>
+        <location filename="../../MainWindow.cpp" line="5022"/>
         <source>&amp;Add repository</source>
         <translation>&amp;Добавить репозиторий</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4982"/>
+        <location filename="../../MainWindow.cpp" line="5023"/>
         <source>&amp;Scan folder and add</source>
         <translation>&amp;Сканировать папку и добавить</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5051"/>
+        <location filename="../../MainWindow.cpp" line="5092"/>
         <source>&amp;Copy</source>
         <translation>&amp;Копировать</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5188"/>
+        <location filename="../../MainWindow.cpp" line="5229"/>
         <source>Checkout/Branch...</source>
         <translation>Переключиться или создать ветку...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5209"/>
+        <location filename="../../MainWindow.cpp" line="5250"/>
         <source>Edit message...</source>
         <translation>Изменить сообщение...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5165"/>
+        <location filename="../../MainWindow.cpp" line="5206"/>
         <source>Merge</source>
         <translation>Слить</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="744"/>
+        <location filename="../../MainWindow.cpp" line="758"/>
         <source>Offline Mode</source>
         <translation>Автономный режим</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="744"/>
+        <location filename="../../MainWindow.cpp" line="758"/>
         <source>Currently offline mode is enabled. Please enable online mode to use this command.</source>
         <translation>Включён автономный режим. Для выполнения этой команды переключитесь в сетевой режим.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2018"/>
+        <location filename="../../MainWindow.cpp" line="2041"/>
         <source>Add Repository</source>
         <translation>Добавить репозиторий</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2019"/>
+        <location filename="../../MainWindow.cpp" line="2042"/>
         <source>The specified folder is not the root of the git repository.</source>
         <translation>Указанная папка не является корнем репозитория Git.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2021"/>
+        <location filename="../../MainWindow.cpp" line="2044"/>
         <source>Specified folder:</source>
         <translation>Указанная папка:</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2025"/>
+        <location filename="../../MainWindow.cpp" line="2048"/>
         <source>Repository root:</source>
         <translation>Корень репозитория:</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2028"/>
+        <location filename="../../MainWindow.cpp" line="2051"/>
         <source>Do you want to use the repository root folder?</source>
         <translation>Использовать корневую папку репозитория?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2881"/>
+        <location filename="../../MainWindow.cpp" line="2920"/>
         <source>No commit to amend.</source>
         <translation>Нет предыдущего коммита для исправления.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4642"/>
+        <location filename="../../MainWindow.cpp" line="4683"/>
         <source>Search</source>
         <translation>Поиск</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5142"/>
+        <location filename="../../MainWindow.cpp" line="5183"/>
         <source>Switch to</source>
         <translation>Переключиться на ветку</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5166"/>
+        <location filename="../../MainWindow.cpp" line="5207"/>
         <source>[%1] %2</source>
         <translation>[%1] %2</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5214"/>
+        <location filename="../../MainWindow.cpp" line="5255"/>
         <source>Cherry-pick</source>
         <translation>Cherry-pick</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5315"/>
+        <location filename="../../MainWindow.cpp" line="5356"/>
         <source>Save as...</source>
         <translation>Сохранить как...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5317"/>
-        <location filename="../../MainWindow.cpp" line="5386"/>
+        <location filename="../../MainWindow.cpp" line="5358"/>
+        <location filename="../../MainWindow.cpp" line="5427"/>
         <source>Untrack</source>
         <translation>Перестать отслеживать</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5323"/>
-        <location filename="../../MainWindow.cpp" line="5388"/>
-        <location filename="../../MainWindow.cpp" line="5467"/>
+        <location filename="../../MainWindow.cpp" line="5364"/>
+        <location filename="../../MainWindow.cpp" line="5429"/>
+        <location filename="../../MainWindow.cpp" line="5508"/>
         <source>Blame</source>
         <translation>Blame</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5325"/>
+        <location filename="../../MainWindow.cpp" line="5366"/>
         <source>Clean</source>
         <translation>Очистить подмодуль...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5339"/>
+        <location filename="../../MainWindow.cpp" line="5380"/>
         <source>Save as</source>
         <translation>Сохранить как</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5344"/>
+        <location filename="../../MainWindow.cpp" line="5385"/>
         <source>Error</source>
         <translation>Ошибка</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5344"/>
+        <location filename="../../MainWindow.cpp" line="5385"/>
         <source>Cannot get file information.</source>
         <translation>Не удалось получить сведения о файле.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5349"/>
+        <location filename="../../MainWindow.cpp" line="5390"/>
         <source>Delete selected files.</source>
         <translation>Удалить выбранные файлы.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5356"/>
+        <location filename="../../MainWindow.cpp" line="5397"/>
         <source>rm --cached files</source>
         <translation>Прекратить отслеживание выбранных файлов (git rm --cached).</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5383"/>
+        <location filename="../../MainWindow.cpp" line="5424"/>
         <source>Reset</source>
         <translation>Сбросить</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5384"/>
+        <location filename="../../MainWindow.cpp" line="5425"/>
         <source>Ignore</source>
         <translation>Игнорировать</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5864"/>
+        <location filename="../../MainWindow.cpp" line="5905"/>
         <source>Create Local Branch</source>
         <translation>Создать локальную ветку</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6910"/>
+        <location filename="../../MainWindow.cpp" line="6951"/>
         <source>Select directory for git worktree add</source>
         <translation>Выберите папку для дерева работы, добавляемого командой git worktree add</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7059"/>
+        <location filename="../../MainWindow.cpp" line="7100"/>
         <source>WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!</source>
         <translation>ВНИМАНИЕ: ИДЕНТИФИКАЦИОННЫЕ ДАННЫЕ УДАЛЁННОГО ХОСТА ИЗМЕНИЛИСЬ!</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7135"/>
+        <location filename="../../MainWindow.cpp" line="7176"/>
         <source>Consider git rebase --quit or git worktree add</source>
         <translation>Попробуйте выполнить git rebase --quit или git worktree add</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7568"/>
+        <location filename="../../MainWindow.cpp" line="7609"/>
         <source>SSH Connection</source>
         <translation>SSH-подключение</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7568"/>
+        <location filename="../../MainWindow.cpp" line="7609"/>
         <source>SSH connection is disabled</source>
         <translation>SSH-подключение отключено</translation>
     </message>
@@ -2745,143 +2818,143 @@ Do you want to jump to the existing commit?</source>
 Перейти к существующему коммиту?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3168"/>
+        <location filename="../../MainWindow.cpp" line="3208"/>
         <source>Reset a file</source>
         <translation>Отбросить изменения файла</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4698"/>
+        <location filename="../../MainWindow.cpp" line="4739"/>
         <source>Are you sure you want to rebase the commit?</source>
         <translation>Выполнить Rebase на выбранный коммит?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3838"/>
+        <location filename="../../MainWindow.cpp" line="3878"/>
         <source>No repository selected</source>
         <translation>Репозиторий не выбран</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5316"/>
-        <location filename="../../MainWindow.cpp" line="5385"/>
+        <location filename="../../MainWindow.cpp" line="5357"/>
+        <location filename="../../MainWindow.cpp" line="5426"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4128"/>
+        <location filename="../../MainWindow.cpp" line="4168"/>
         <source>Are you sure you want to run the following command?</source>
         <translation>Уверены, что хотите выполнить следующую команду?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1325"/>
+        <location filename="../../MainWindow.cpp" line="1348"/>
         <source>Revert all files</source>
         <translation>Отменить изменения во всех файлах</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5695"/>
+        <location filename="../../MainWindow.cpp" line="5736"/>
         <source>git command not specified</source>
         <translation>команда git не указана</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6689"/>
+        <location filename="../../MainWindow.cpp" line="6730"/>
         <source>Select %1 command</source>
         <translation>Выберите команду %1</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2060"/>
+        <location filename="../../MainWindow.cpp" line="2083"/>
         <source>The folder is not a valid git repository.</source>
         <translation>Папка не является действительным репозиторием Git.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2064"/>
+        <location filename="../../MainWindow.cpp" line="2087"/>
         <source>Do you want to initialize it as a git repository?</source>
         <translation>Инициализировать её как репозиторий Git?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2065"/>
+        <location filename="../../MainWindow.cpp" line="2088"/>
         <source>Initialize Repository</source>
         <translation>Инициализировать репозиторий</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
         <source>Remove from bookmark?</source>
         <translation>Удалить из закладок?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3974"/>
+        <location filename="../../MainWindow.cpp" line="4014"/>
         <source>, %1 ahead</source>
         <translation>, опережает на %1</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3977"/>
+        <location filename="../../MainWindow.cpp" line="4017"/>
         <source>, %1 behind</source>
         <translation>, отстаёт на %1</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>Confirm Remove</source>
         <translation>Подтверждение удаления</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2759"/>
+        <location filename="../../MainWindow.cpp" line="2798"/>
         <source>A file with same name already exists</source>
         <translation>Файл с таким именем уже существует</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2764"/>
+        <location filename="../../MainWindow.cpp" line="2803"/>
         <source>A folder with same name already exists</source>
         <translation>Папка с таким именем уже существует</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2777"/>
+        <location filename="../../MainWindow.cpp" line="2816"/>
         <source>Invalid folder</source>
         <translation>Недопустимая папка</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2782"/>
+        <location filename="../../MainWindow.cpp" line="2821"/>
         <source>No such folder. Create it now?</source>
         <translation>Папка не существует. Создать её сейчас?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3133"/>
+        <location filename="../../MainWindow.cpp" line="3173"/>
         <source>Failed to delete the branch &apos;%1&apos;</source>
-        <translation>Не удалось удалить ветку '%1'</translation>
+        <translation>Не удалось удалить ветку &apos;%1&apos;</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5146"/>
+        <location filename="../../MainWindow.cpp" line="5187"/>
         <source>current</source>
         <translation>текущая</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5578"/>
+        <location filename="../../MainWindow.cpp" line="5619"/>
         <source>The URL is a valid repository</source>
         <translation>Подключение к репозиторию по указанному URL установлено</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5579"/>
+        <location filename="../../MainWindow.cpp" line="5620"/>
         <source>Failed to access the URL</source>
         <translation>Не удалось получить доступ по URL</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5584"/>
+        <location filename="../../MainWindow.cpp" line="5625"/>
         <source>Remote Repository</source>
         <translation>Удалённый репозиторий</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5749"/>
+        <location filename="../../MainWindow.cpp" line="5790"/>
         <source>The specified commit ID was not found.</source>
         <translation>Указанный ИД коммита не найден.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5865"/>
+        <location filename="../../MainWindow.cpp" line="5906"/>
         <source>Failed to create a local branch.</source>
         <translation>Не удалось создать локальную ветку.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5865"/>
+        <location filename="../../MainWindow.cpp" line="5906"/>
         <source>Do you want to jump to the existing commit?</source>
         <translation>Перейти к коммиту, на который указывает существующая ветка?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6729"/>
+        <location filename="../../MainWindow.cpp" line="6770"/>
         <source>Jump</source>
         <translation>Перейти</translation>
     </message>
@@ -3655,149 +3728,156 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
         <translation>...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="83"/>
+        <location filename="../../SelectAiModelDialog.ui" line="90"/>
         <source>Set as default</source>
         <translation>Сделать моделью по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="92"/>
+        <location filename="../../SelectAiModelDialog.ui" line="99"/>
         <source>Up</source>
         <translation>Вверх</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="99"/>
+        <location filename="../../SelectAiModelDialog.ui" line="106"/>
         <source>Down</source>
         <translation>Вниз</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="177"/>
+        <location filename="../../SelectAiModelDialog.ui" line="80"/>
         <source>Load preset...</source>
         <translation>Загрузить предустановку...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="197"/>
+        <location filename="../../SelectAiModelDialog.ui" line="184"/>
         <source>Test Hello</source>
         <translation>Проверить запросом «Hello!»</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="231"/>
+        <location filename="../../SelectAiModelDialog.ui" line="218"/>
         <source>Name</source>
         <translation>Имя</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="248"/>
+        <location filename="../../SelectAiModelDialog.ui" line="235"/>
         <source>Provider</source>
         <translation>Провайдер</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="258"/>
+        <location filename="../../SelectAiModelDialog.ui" line="245"/>
         <source>API type</source>
         <translation>Тип API</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="268"/>
+        <location filename="../../SelectAiModelDialog.ui" line="255"/>
         <source>Endpoint URL</source>
         <translation>URL конечной точки</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="278"/>
+        <location filename="../../SelectAiModelDialog.ui" line="265"/>
         <source>Credential</source>
         <translation>Источник ключа API</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="300"/>
+        <location filename="../../SelectAiModelDialog.ui" line="287"/>
         <source>Environment value</source>
         <translation>Получить из переменной окружения</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="310"/>
+        <location filename="../../SelectAiModelDialog.ui" line="297"/>
         <source>Custom</source>
         <translation>Использовать ключ из хранилища</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="320"/>
+        <location filename="../../SelectAiModelDialog.ui" line="307"/>
         <source>Account</source>
         <translation>Учётная запись</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="327"/>
+        <location filename="../../SelectAiModelDialog.ui" line="314"/>
         <source>Symbol</source>
         <translation>Имя ключа</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="334"/>
+        <location filename="../../SelectAiModelDialog.ui" line="321"/>
         <source>API key</source>
         <translation>Ключ API</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="354"/>
+        <location filename="../../SelectAiModelDialog.ui" line="341"/>
         <source>Model</source>
         <translation>Модель</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="390"/>
+        <location filename="../../SelectAiModelDialog.ui" line="377"/>
         <source>Query models...</source>
         <translation>Получить список моделей...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="419"/>
+        <location filename="../../SelectAiModelDialog.ui" line="406"/>
         <source>Show API key</source>
         <translation>Показать ключ API</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="439"/>
+        <location filename="../../SelectAiModelDialog.ui" line="426"/>
         <source>Manage API keys...</source>
         <translation>Управление ключами API...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="479"/>
+        <location filename="../../SelectAiModelDialog.ui" line="466"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="489"/>
+        <location filename="../../SelectAiModelDialog.ui" line="476"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="464"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="428"/>
-        <location filename="../../SelectAiModelDialog.cpp" line="433"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="427"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="432"/>
         <source>Test AI Model</source>
         <translation>Проверка модели ИИ</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="428"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="427"/>
         <source>Error: %1</source>
         <translation>Ошибка: %1</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="472"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="464"/>
+        <source>Querying AI models...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../SelectAiModelDialog.cpp" line="465"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="476"/>
         <source>Query AI Models</source>
         <translation>Получение списка моделей ИИ</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="472"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="474"/>
         <source>Failed to query AI models. Please check your network connection and API credentials.</source>
         <translation>Не удалось получить список моделей ИИ. Проверьте подключение к сети и учётные данные API.</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="500"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="504"/>
         <source>&amp;Delete</source>
         <translation>&amp;Удалить</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="790"/>
-        <location filename="../../SelectAiModelDialog.cpp" line="808"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="793"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="811"/>
         <source>AI Model Settings</source>
         <translation>Настройки моделей ИИ</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="790"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="793"/>
         <source>Could not read model settings or API keys. Existing files have been preserved.</source>
         <translation>Не удалось прочитать настройки моделей или ключи API. Существующие файлы сохранены.</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="808"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="811"/>
         <source>Could not save model settings or API keys. Please retry; the dialog remains open.</source>
         <translation>Не удалось сохранить настройки моделей или ключи API. Повторите попытку в этом окне.</translation>
     </message>
@@ -3865,7 +3945,7 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
     <message>
         <location filename="../../SelectCommandDialog.cpp" line="29"/>
         <source>Please select the &apos;%1&apos; command you want to use.</source>
-        <translation>Пожалуйста, выберите команду '%1', которую хотите использовать.</translation>
+        <translation>Пожалуйста, выберите команду &apos;%1&apos;, которую хотите использовать.</translation>
     </message>
     <message>
         <location filename="../../SelectCommandDialog.cpp" line="58"/>

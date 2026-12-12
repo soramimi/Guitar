@@ -157,6 +157,79 @@
     </message>
 </context>
 <context>
+    <name>AiApiBridge</name>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="959"/>
+        <source>Check the AI endpoint URL in the model settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="962"/>
+        <source>Enter an AI endpoint URL in the model settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="965"/>
+        <source>Use an HTTP or HTTPS endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="968"/>
+        <source>Enter a host in the AI endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="971"/>
+        <source>Enter a valid endpoint host. Put IPv6 addresses in square brackets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="974"/>
+        <source>Use a port from 1 to 65535, or omit the port from the endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="977"/>
+        <source>Remove the username or password from the URL and use the model&apos;s credential settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="980"/>
+        <source>Check the endpoint URL for invalid characters or percent escapes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="983"/>
+        <source>Use an HTTPS Cloudflare endpoint with {{ACCOUNT}} in the account path segment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="986"/>
+        <source>Enter a Cloudflare account ID and API token.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="989"/>
+        <source>Enter a 32-digit hexadecimal Cloudflare account ID.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="992"/>
+        <source>Enter a Gemini model ID.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="995"/>
+        <source>Enter a model ID. This Cloudflare URL template does not support model listing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="1001"/>
+        <source>AI configuration error</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>
     <message>
         <location filename="../../AreYouSureYouWantToContinueConnectingDialog.ui" line="14"/>
@@ -1731,17 +1804,17 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1445"/>
-        <location filename="../../MainWindow.cpp" line="2760"/>
-        <location filename="../../MainWindow.cpp" line="2765"/>
-        <location filename="../../MainWindow.cpp" line="2778"/>
-        <location filename="../../MainWindow.cpp" line="2783"/>
+        <location filename="../../MainWindow.cpp" line="2799"/>
+        <location filename="../../MainWindow.cpp" line="2804"/>
+        <location filename="../../MainWindow.cpp" line="2817"/>
+        <location filename="../../MainWindow.cpp" line="2822"/>
         <source>Clone</source>
         <translation>克隆</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="131"/>
-        <location filename="../../MainWindow.cpp" line="4584"/>
-        <location filename="../../MainWindow.cpp" line="4585"/>
+        <location filename="../../MainWindow.cpp" line="4625"/>
+        <location filename="../../MainWindow.cpp" line="4626"/>
         <source>Fetch</source>
         <translation>获取</translation>
     </message>
@@ -1792,7 +1865,7 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="839"/>
-        <location filename="../../MainWindow.cpp" line="5465"/>
+        <location filename="../../MainWindow.cpp" line="5506"/>
         <source>Unstage</source>
         <translation>取消暂存变更</translation>
     </message>
@@ -1803,14 +1876,14 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="804"/>
-        <location filename="../../MainWindow.cpp" line="5382"/>
+        <location filename="../../MainWindow.cpp" line="5423"/>
         <source>Stage</source>
         <translation>暂存变更</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="875"/>
-        <location filename="../../MainWindow.cpp" line="2881"/>
-        <location filename="../../MainWindow.cpp" line="2916"/>
+        <location filename="../../MainWindow.cpp" line="2920"/>
+        <location filename="../../MainWindow.cpp" line="2955"/>
         <source>Commit</source>
         <translation>提交</translation>
     </message>
@@ -1835,7 +1908,7 @@
         <translation>设置</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5215"/>
+        <location filename="../../MainWindow.cpp" line="5256"/>
         <source>Edit tags...</source>
         <translation>编辑标签...</translation>
     </message>
@@ -1866,7 +1939,7 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="252"/>
-        <location filename="../../MainWindow.cpp" line="4849"/>
+        <location filename="../../MainWindow.cpp" line="4890"/>
         <source>Status</source>
         <translation>状态</translation>
     </message>
@@ -2247,7 +2320,7 @@
         <translation>检出(&amp;O)...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5220"/>
+        <location filename="../../MainWindow.cpp" line="5261"/>
         <source>Delete branch...</source>
         <translation>删除分支...</translation>
     </message>
@@ -2293,7 +2366,7 @@
         <translation>Ctrl+H</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5212"/>
+        <location filename="../../MainWindow.cpp" line="5253"/>
         <source>Merge...</source>
         <translation>合并...</translation>
     </message>
@@ -2338,7 +2411,7 @@
         <translation>重置到 HEAD~1</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5224"/>
+        <location filename="../../MainWindow.cpp" line="5265"/>
         <source>Delete remote branch...</source>
         <translation>删除远程分支...</translation>
     </message>
@@ -2353,388 +2426,388 @@
         <translation>日志(&amp;L)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1376"/>
+        <location filename="../../MainWindow.cpp" line="1399"/>
         <source>Unnamed</source>
         <translation>未命名</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1631"/>
-        <location filename="../../MainWindow.cpp" line="4658"/>
+        <location filename="../../MainWindow.cpp" line="1654"/>
+        <location filename="../../MainWindow.cpp" line="4699"/>
         <source>Uncommitted changes</source>
         <translation>未提交的更改</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>Are you sure you want to remove the repository from bookmarks?</source>
         <translation>确定要从书签中删除仓库吗？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>(Files will NOT be deleted)</source>
         <translation>（该文件未被删除。）</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
-        <location filename="../../MainWindow.cpp" line="1901"/>
-        <location filename="../../MainWindow.cpp" line="5749"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
+        <location filename="../../MainWindow.cpp" line="1924"/>
+        <location filename="../../MainWindow.cpp" line="5790"/>
         <source>Open Repository</source>
         <translation>打开仓库</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
         <source>No such folder</source>
         <translation>没有这样的文件夹。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1901"/>
+        <location filename="../../MainWindow.cpp" line="1924"/>
         <source>Not a valid git repository</source>
         <translation>不是有效的仓库</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2916"/>
+        <location filename="../../MainWindow.cpp" line="2955"/>
         <source>Commit message can not be omitted.</source>
         <translation>提交消息不能为空。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4977"/>
+        <location filename="../../MainWindow.cpp" line="5018"/>
         <source>&amp;Add new group</source>
         <translation>添加新组(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4978"/>
+        <location filename="../../MainWindow.cpp" line="5019"/>
         <source>&amp;Delete group</source>
         <translation>删除组(&amp;D)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4979"/>
+        <location filename="../../MainWindow.cpp" line="5020"/>
         <source>&amp;Rename group</source>
         <translation>重命名组(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4987"/>
+        <location filename="../../MainWindow.cpp" line="5028"/>
         <source>New group</source>
         <translation>新建组</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5044"/>
+        <location filename="../../MainWindow.cpp" line="5085"/>
         <source>Open &amp;terminal</source>
         <translation>打开终端(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5045"/>
+        <location filename="../../MainWindow.cpp" line="5086"/>
         <source>Open command promp&amp;t</source>
         <translation>打开命令提示符(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5047"/>
+        <location filename="../../MainWindow.cpp" line="5088"/>
         <source>&amp;Open</source>
         <translation>打开(&amp;O)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5068"/>
+        <location filename="../../MainWindow.cpp" line="5109"/>
         <source>Open &amp;folder</source>
         <translation>打开文件夹(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5073"/>
+        <location filename="../../MainWindow.cpp" line="5114"/>
         <source>&amp;Remove</source>
         <translation>删除(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5172"/>
+        <location filename="../../MainWindow.cpp" line="5213"/>
         <source>Copy commit id (7 letters)</source>
         <translation>复制提交 ID（7 个字符）</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5173"/>
+        <location filename="../../MainWindow.cpp" line="5214"/>
         <source>Copy commit id (completely)</source>
         <translation>复制完整的提交 ID</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1262"/>
-        <location filename="../../MainWindow.cpp" line="4701"/>
-        <location filename="../../MainWindow.cpp" line="5213"/>
+        <location filename="../../MainWindow.cpp" line="4742"/>
+        <location filename="../../MainWindow.cpp" line="5254"/>
         <source>Rebase</source>
         <translation>Rebase</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5229"/>
+        <location filename="../../MainWindow.cpp" line="5270"/>
         <source>Explore</source>
         <translation>查看提交内容</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5318"/>
-        <location filename="../../MainWindow.cpp" line="5387"/>
-        <location filename="../../MainWindow.cpp" line="5466"/>
+        <location filename="../../MainWindow.cpp" line="5359"/>
+        <location filename="../../MainWindow.cpp" line="5428"/>
+        <location filename="../../MainWindow.cpp" line="5507"/>
         <source>History</source>
         <translation>历史</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6729"/>
+        <location filename="../../MainWindow.cpp" line="6770"/>
         <source>No such commit</source>
         <translation>没有这样的提交</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4587"/>
-        <location filename="../../MainWindow.cpp" line="4588"/>
+        <location filename="../../MainWindow.cpp" line="4628"/>
+        <location filename="../../MainWindow.cpp" line="4629"/>
         <source>Update</source>
         <translation>更新</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7200"/>
+        <location filename="../../MainWindow.cpp" line="7241"/>
         <source>Authentication Failed</source>
         <translation>认证失败</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5216"/>
+        <location filename="../../MainWindow.cpp" line="5257"/>
         <source>Revert</source>
         <translation>Revert</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2954"/>
+        <location filename="../../MainWindow.cpp" line="2994"/>
         <source>Failed to commit</source>
         <translation>提交失败</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3008"/>
+        <location filename="../../MainWindow.cpp" line="3048"/>
         <source>Connection refused.</source>
         <translation>连接被拒绝。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1265"/>
+        <location filename="../../MainWindow.cpp" line="1288"/>
         <source>&amp;Property</source>
         <translation>属性(&amp;P)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="276"/>
+        <location filename="../../MainWindow.cpp" line="280"/>
         <source>Create shortcut file...</source>
         <translation>创建快捷方式...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3317"/>
+        <location filename="../../MainWindow.cpp" line="3357"/>
         <source>Select a folder</source>
         <translation>选择文件夹</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3336"/>
+        <location filename="../../MainWindow.cpp" line="3376"/>
         <source>No repositories found</source>
         <translation>未找到仓库</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3336"/>
+        <location filename="../../MainWindow.cpp" line="3376"/>
         <source>No repositories found in the folder.</source>
         <translation>该文件夹中没有仓库。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2982"/>
+        <location filename="../../MainWindow.cpp" line="3022"/>
         <source>Fetching...</source>
         <translation>正在获取远程更新...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2719"/>
+        <location filename="../../MainWindow.cpp" line="2758"/>
         <source>Cloning...</source>
         <translation>正在克隆...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2841"/>
+        <location filename="../../MainWindow.cpp" line="2880"/>
         <source>Submodule...</source>
         <translation>正在添加子模块...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3004"/>
+        <location filename="../../MainWindow.cpp" line="3044"/>
         <source>Pushing...</source>
         <translation>正在推送...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3019"/>
+        <location filename="../../MainWindow.cpp" line="3059"/>
         <source>Stageing...</source>
         <translation>正在暂存更改...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3026"/>
+        <location filename="../../MainWindow.cpp" line="3066"/>
         <source>Pulling...</source>
         <translation>正在拉取...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3033"/>
+        <location filename="../../MainWindow.cpp" line="3073"/>
         <source>Pushing tags...</source>
         <translation>正在推送标签...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4981"/>
+        <location filename="../../MainWindow.cpp" line="5022"/>
         <source>&amp;Add repository</source>
         <translation>添加仓库(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4982"/>
+        <location filename="../../MainWindow.cpp" line="5023"/>
         <source>&amp;Scan folder and add</source>
         <translation>扫描文件夹并添加仓库(&amp;S)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5051"/>
+        <location filename="../../MainWindow.cpp" line="5092"/>
         <source>&amp;Copy</source>
         <translation>复制(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5188"/>
+        <location filename="../../MainWindow.cpp" line="5229"/>
         <source>Checkout/Branch...</source>
         <translation>检出或创建分支...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5209"/>
+        <location filename="../../MainWindow.cpp" line="5250"/>
         <source>Edit message...</source>
         <translation>编辑消息...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5165"/>
+        <location filename="../../MainWindow.cpp" line="5206"/>
         <source>Merge</source>
         <translation>合并</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="744"/>
+        <location filename="../../MainWindow.cpp" line="758"/>
         <source>Offline Mode</source>
         <translation>离线模式</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="744"/>
+        <location filename="../../MainWindow.cpp" line="758"/>
         <source>Currently offline mode is enabled. Please enable online mode to use this command.</source>
         <translation>当前处于离线模式。请切换到在线模式后再使用此命令。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2018"/>
+        <location filename="../../MainWindow.cpp" line="2041"/>
         <source>Add Repository</source>
         <translation>添加仓库</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2019"/>
+        <location filename="../../MainWindow.cpp" line="2042"/>
         <source>The specified folder is not the root of the git repository.</source>
         <translation>指定的文件夹不是 Git 仓库的根目录。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2021"/>
+        <location filename="../../MainWindow.cpp" line="2044"/>
         <source>Specified folder:</source>
         <translation>指定的文件夹：</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2025"/>
+        <location filename="../../MainWindow.cpp" line="2048"/>
         <source>Repository root:</source>
         <translation>仓库根目录：</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2028"/>
+        <location filename="../../MainWindow.cpp" line="2051"/>
         <source>Do you want to use the repository root folder?</source>
         <translation>要使用仓库的根目录吗？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2881"/>
+        <location filename="../../MainWindow.cpp" line="2920"/>
         <source>No commit to amend.</source>
         <translation>没有可修订的上一条提交。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4642"/>
+        <location filename="../../MainWindow.cpp" line="4683"/>
         <source>Search</source>
         <translation>搜索</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5142"/>
+        <location filename="../../MainWindow.cpp" line="5183"/>
         <source>Switch to</source>
         <translation>切换到分支</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5166"/>
+        <location filename="../../MainWindow.cpp" line="5207"/>
         <source>[%1] %2</source>
         <translation>[%1] %2</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5214"/>
+        <location filename="../../MainWindow.cpp" line="5255"/>
         <source>Cherry-pick</source>
         <translation>Cherry-pick</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5315"/>
+        <location filename="../../MainWindow.cpp" line="5356"/>
         <source>Save as...</source>
         <translation>另存为...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5317"/>
-        <location filename="../../MainWindow.cpp" line="5386"/>
+        <location filename="../../MainWindow.cpp" line="5358"/>
+        <location filename="../../MainWindow.cpp" line="5427"/>
         <source>Untrack</source>
         <translation>停止跟踪</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5323"/>
-        <location filename="../../MainWindow.cpp" line="5388"/>
-        <location filename="../../MainWindow.cpp" line="5467"/>
+        <location filename="../../MainWindow.cpp" line="5364"/>
+        <location filename="../../MainWindow.cpp" line="5429"/>
+        <location filename="../../MainWindow.cpp" line="5508"/>
         <source>Blame</source>
         <translation>Blame</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5325"/>
+        <location filename="../../MainWindow.cpp" line="5366"/>
         <source>Clean</source>
         <translation>清理子模块...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5339"/>
+        <location filename="../../MainWindow.cpp" line="5380"/>
         <source>Save as</source>
         <translation>另存为</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5344"/>
+        <location filename="../../MainWindow.cpp" line="5385"/>
         <source>Error</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5344"/>
+        <location filename="../../MainWindow.cpp" line="5385"/>
         <source>Cannot get file information.</source>
         <translation>无法获取文件信息。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5349"/>
+        <location filename="../../MainWindow.cpp" line="5390"/>
         <source>Delete selected files.</source>
         <translation>删除所选文件。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5356"/>
+        <location filename="../../MainWindow.cpp" line="5397"/>
         <source>rm --cached files</source>
         <translation>停止跟踪所选文件（git rm --cached）。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5383"/>
+        <location filename="../../MainWindow.cpp" line="5424"/>
         <source>Reset</source>
         <translation>重置</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5384"/>
+        <location filename="../../MainWindow.cpp" line="5425"/>
         <source>Ignore</source>
         <translation>忽略</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5864"/>
+        <location filename="../../MainWindow.cpp" line="5905"/>
         <source>Create Local Branch</source>
         <translation>创建本地分支</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6910"/>
+        <location filename="../../MainWindow.cpp" line="6951"/>
         <source>Select directory for git worktree add</source>
         <translation>选择要通过 git worktree add 添加的工作树目录</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7059"/>
+        <location filename="../../MainWindow.cpp" line="7100"/>
         <source>WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!</source>
         <translation>警告：远程主机的标识已变更！</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7135"/>
+        <location filename="../../MainWindow.cpp" line="7176"/>
         <source>Consider git rebase --quit or git worktree add</source>
         <translation>请考虑使用 git rebase --quit 或 git worktree add</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7568"/>
+        <location filename="../../MainWindow.cpp" line="7609"/>
         <source>SSH Connection</source>
         <translation>SSH 连接</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7568"/>
+        <location filename="../../MainWindow.cpp" line="7609"/>
         <source>SSH connection is disabled</source>
         <translation>SSH 连接已禁用</translation>
     </message>
@@ -2745,143 +2818,143 @@ Do you want to jump to the existing commit?</source>
 要跳转到现有提交吗？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3168"/>
+        <location filename="../../MainWindow.cpp" line="3208"/>
         <source>Reset a file</source>
         <translation>放弃文件更改</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4698"/>
+        <location filename="../../MainWindow.cpp" line="4739"/>
         <source>Are you sure you want to rebase the commit?</source>
         <translation>要以所选提交为基点执行 Rebase 吗？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3838"/>
+        <location filename="../../MainWindow.cpp" line="3878"/>
         <source>No repository selected</source>
         <translation>没有选择仓库</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5316"/>
-        <location filename="../../MainWindow.cpp" line="5385"/>
+        <location filename="../../MainWindow.cpp" line="5357"/>
+        <location filename="../../MainWindow.cpp" line="5426"/>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4128"/>
+        <location filename="../../MainWindow.cpp" line="4168"/>
         <source>Are you sure you want to run the following command?</source>
         <translation>确定要运行以下命令吗？？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1325"/>
+        <location filename="../../MainWindow.cpp" line="1348"/>
         <source>Revert all files</source>
         <translation>放弃所有文件更改</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5695"/>
+        <location filename="../../MainWindow.cpp" line="5736"/>
         <source>git command not specified</source>
         <translation>未指定 Git 命令</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6689"/>
+        <location filename="../../MainWindow.cpp" line="6730"/>
         <source>Select %1 command</source>
         <translation>选择「%1」命令</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2060"/>
+        <location filename="../../MainWindow.cpp" line="2083"/>
         <source>The folder is not a valid git repository.</source>
         <translation>文件夹不是有效的Git仓库。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2064"/>
+        <location filename="../../MainWindow.cpp" line="2087"/>
         <source>Do you want to initialize it as a git repository?</source>
         <translation>是否要将其初始化为Git仓库？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2065"/>
+        <location filename="../../MainWindow.cpp" line="2088"/>
         <source>Initialize Repository</source>
         <translation>初始化仓库</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
         <source>Remove from bookmark?</source>
         <translation>是否确实要从书签中删除？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3974"/>
+        <location filename="../../MainWindow.cpp" line="4014"/>
         <source>, %1 ahead</source>
         <translation>，领先 %1 个提交</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3977"/>
+        <location filename="../../MainWindow.cpp" line="4017"/>
         <source>, %1 behind</source>
         <translation>，落后 %1 个提交</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>Confirm Remove</source>
         <translation>确认删除</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2759"/>
+        <location filename="../../MainWindow.cpp" line="2798"/>
         <source>A file with same name already exists</source>
         <translation>同名的文件已存在</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2764"/>
+        <location filename="../../MainWindow.cpp" line="2803"/>
         <source>A folder with same name already exists</source>
         <translation>同名的文件夹已存在</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2777"/>
+        <location filename="../../MainWindow.cpp" line="2816"/>
         <source>Invalid folder</source>
         <translation>文件夹无效</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2782"/>
+        <location filename="../../MainWindow.cpp" line="2821"/>
         <source>No such folder. Create it now?</source>
         <translation>此文件夹不存在。是否要创建？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3133"/>
+        <location filename="../../MainWindow.cpp" line="3173"/>
         <source>Failed to delete the branch &apos;%1&apos;</source>
         <translation>无法删除分支「%1」</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5146"/>
+        <location filename="../../MainWindow.cpp" line="5187"/>
         <source>current</source>
         <translation>当前</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5578"/>
+        <location filename="../../MainWindow.cpp" line="5619"/>
         <source>The URL is a valid repository</source>
         <translation>已成功连接到该 URL 的仓库</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5579"/>
+        <location filename="../../MainWindow.cpp" line="5620"/>
         <source>Failed to access the URL</source>
         <translation>无法访问此URL</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5584"/>
+        <location filename="../../MainWindow.cpp" line="5625"/>
         <source>Remote Repository</source>
         <translation>远程仓库</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5749"/>
+        <location filename="../../MainWindow.cpp" line="5790"/>
         <source>The specified commit ID was not found.</source>
         <translation>未找到指定的提交 ID。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5865"/>
+        <location filename="../../MainWindow.cpp" line="5906"/>
         <source>Failed to create a local branch.</source>
         <translation>无法创建本地分支。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5865"/>
+        <location filename="../../MainWindow.cpp" line="5906"/>
         <source>Do you want to jump to the existing commit?</source>
         <translation>要跳转到现有分支指向的提交吗？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6729"/>
+        <location filename="../../MainWindow.cpp" line="6770"/>
         <source>Jump</source>
         <translation>跳转</translation>
     </message>
@@ -3655,149 +3728,156 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
         <translation>...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="83"/>
+        <location filename="../../SelectAiModelDialog.ui" line="90"/>
         <source>Set as default</source>
         <translation>设为默认</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="92"/>
+        <location filename="../../SelectAiModelDialog.ui" line="99"/>
         <source>Up</source>
         <translation>上移</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="99"/>
+        <location filename="../../SelectAiModelDialog.ui" line="106"/>
         <source>Down</source>
         <translation>下移</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="177"/>
+        <location filename="../../SelectAiModelDialog.ui" line="80"/>
         <source>Load preset...</source>
         <translation>加载预设...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="197"/>
+        <location filename="../../SelectAiModelDialog.ui" line="184"/>
         <source>Test Hello</source>
         <translation>使用“Hello!”测试</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="231"/>
+        <location filename="../../SelectAiModelDialog.ui" line="218"/>
         <source>Name</source>
         <translation>名称</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="248"/>
+        <location filename="../../SelectAiModelDialog.ui" line="235"/>
         <source>Provider</source>
         <translation>提供方</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="258"/>
+        <location filename="../../SelectAiModelDialog.ui" line="245"/>
         <source>API type</source>
         <translation>API 类型</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="268"/>
+        <location filename="../../SelectAiModelDialog.ui" line="255"/>
         <source>Endpoint URL</source>
         <translation>端点 URL</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="278"/>
+        <location filename="../../SelectAiModelDialog.ui" line="265"/>
         <source>Credential</source>
         <translation>API 密钥获取方式</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="300"/>
+        <location filename="../../SelectAiModelDialog.ui" line="287"/>
         <source>Environment value</source>
         <translation>从环境变量获取</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="310"/>
+        <location filename="../../SelectAiModelDialog.ui" line="297"/>
         <source>Custom</source>
         <translation>使用密码库中的密钥</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="320"/>
+        <location filename="../../SelectAiModelDialog.ui" line="307"/>
         <source>Account</source>
         <translation>账户</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="327"/>
+        <location filename="../../SelectAiModelDialog.ui" line="314"/>
         <source>Symbol</source>
         <translation>密钥标识名</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="334"/>
+        <location filename="../../SelectAiModelDialog.ui" line="321"/>
         <source>API key</source>
         <translation>API 密钥</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="354"/>
+        <location filename="../../SelectAiModelDialog.ui" line="341"/>
         <source>Model</source>
         <translation>模型</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="390"/>
+        <location filename="../../SelectAiModelDialog.ui" line="377"/>
         <source>Query models...</source>
         <translation>获取模型列表...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="419"/>
+        <location filename="../../SelectAiModelDialog.ui" line="406"/>
         <source>Show API key</source>
         <translation>显示 API 密钥</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="439"/>
+        <location filename="../../SelectAiModelDialog.ui" line="426"/>
         <source>Manage API keys...</source>
         <translation>管理 API 密钥...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="479"/>
+        <location filename="../../SelectAiModelDialog.ui" line="466"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="489"/>
+        <location filename="../../SelectAiModelDialog.ui" line="476"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="464"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="428"/>
-        <location filename="../../SelectAiModelDialog.cpp" line="433"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="427"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="432"/>
         <source>Test AI Model</source>
         <translation>测试 AI 模型</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="428"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="427"/>
         <source>Error: %1</source>
         <translation>错误：%1</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="472"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="464"/>
+        <source>Querying AI models...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../SelectAiModelDialog.cpp" line="465"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="476"/>
         <source>Query AI Models</source>
         <translation>获取 AI 模型列表</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="472"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="474"/>
         <source>Failed to query AI models. Please check your network connection and API credentials.</source>
         <translation>无法获取 AI 模型列表。请检查网络连接和 API 凭据。</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="500"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="504"/>
         <source>&amp;Delete</source>
         <translation>删除(&amp;D)</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="790"/>
-        <location filename="../../SelectAiModelDialog.cpp" line="808"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="793"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="811"/>
         <source>AI Model Settings</source>
         <translation>AI 模型设置</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="790"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="793"/>
         <source>Could not read model settings or API keys. Existing files have been preserved.</source>
         <translation>无法读取模型设置或 API 密钥。已有文件已保留。</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="808"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="811"/>
         <source>Could not save model settings or API keys. Please retry; the dialog remains open.</source>
         <translation>无法保存模型设置或 API 密钥。请在此对话框中重试。</translation>
     </message>
@@ -3865,7 +3945,7 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
     <message>
         <location filename="../../SelectCommandDialog.cpp" line="29"/>
         <source>Please select the &apos;%1&apos; command you want to use.</source>
-        <translation>请选择想用的'%1' 命令。</translation>
+        <translation>请选择想用的&apos;%1&apos; 命令。</translation>
     </message>
     <message>
         <location filename="../../SelectCommandDialog.cpp" line="58"/>

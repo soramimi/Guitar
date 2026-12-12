@@ -157,6 +157,79 @@
     </message>
 </context>
 <context>
+    <name>AiApiBridge</name>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="959"/>
+        <source>Check the AI endpoint URL in the model settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="962"/>
+        <source>Enter an AI endpoint URL in the model settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="965"/>
+        <source>Use an HTTP or HTTPS endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="968"/>
+        <source>Enter a host in the AI endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="971"/>
+        <source>Enter a valid endpoint host. Put IPv6 addresses in square brackets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="974"/>
+        <source>Use a port from 1 to 65535, or omit the port from the endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="977"/>
+        <source>Remove the username or password from the URL and use the model&apos;s credential settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="980"/>
+        <source>Check the endpoint URL for invalid characters or percent escapes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="983"/>
+        <source>Use an HTTPS Cloudflare endpoint with {{ACCOUNT}} in the account path segment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="986"/>
+        <source>Enter a Cloudflare account ID and API token.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="989"/>
+        <source>Enter a 32-digit hexadecimal Cloudflare account ID.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="992"/>
+        <source>Enter a Gemini model ID.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="995"/>
+        <source>Enter a model ID. This Cloudflare URL template does not support model listing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="1001"/>
+        <source>AI configuration error</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>
     <message>
         <location filename="../../AreYouSureYouWantToContinueConnectingDialog.ui" line="14"/>
@@ -1731,17 +1804,17 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1445"/>
-        <location filename="../../MainWindow.cpp" line="2760"/>
-        <location filename="../../MainWindow.cpp" line="2765"/>
-        <location filename="../../MainWindow.cpp" line="2778"/>
-        <location filename="../../MainWindow.cpp" line="2783"/>
+        <location filename="../../MainWindow.cpp" line="2799"/>
+        <location filename="../../MainWindow.cpp" line="2804"/>
+        <location filename="../../MainWindow.cpp" line="2817"/>
+        <location filename="../../MainWindow.cpp" line="2822"/>
         <source>Clone</source>
         <translation>クローン</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="131"/>
-        <location filename="../../MainWindow.cpp" line="4584"/>
-        <location filename="../../MainWindow.cpp" line="4585"/>
+        <location filename="../../MainWindow.cpp" line="4625"/>
+        <location filename="../../MainWindow.cpp" line="4626"/>
         <source>Fetch</source>
         <translation>フェッチ</translation>
     </message>
@@ -1792,7 +1865,7 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="839"/>
-        <location filename="../../MainWindow.cpp" line="5465"/>
+        <location filename="../../MainWindow.cpp" line="5506"/>
         <source>Unstage</source>
         <translation>ステージから外す</translation>
     </message>
@@ -1803,14 +1876,14 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="804"/>
-        <location filename="../../MainWindow.cpp" line="5382"/>
+        <location filename="../../MainWindow.cpp" line="5423"/>
         <source>Stage</source>
         <translation>ステージに追加</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="875"/>
-        <location filename="../../MainWindow.cpp" line="2881"/>
-        <location filename="../../MainWindow.cpp" line="2916"/>
+        <location filename="../../MainWindow.cpp" line="2920"/>
+        <location filename="../../MainWindow.cpp" line="2955"/>
         <source>Commit</source>
         <translation>コミット</translation>
     </message>
@@ -1835,7 +1908,7 @@
         <translation>設定</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5215"/>
+        <location filename="../../MainWindow.cpp" line="5256"/>
         <source>Edit tags...</source>
         <translation>タグの編集...</translation>
     </message>
@@ -1866,7 +1939,7 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="252"/>
-        <location filename="../../MainWindow.cpp" line="4849"/>
+        <location filename="../../MainWindow.cpp" line="4890"/>
         <source>Status</source>
         <translation>ステータス</translation>
     </message>
@@ -2247,7 +2320,7 @@
         <translation>チェックアウト(&amp;O)...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5220"/>
+        <location filename="../../MainWindow.cpp" line="5261"/>
         <source>Delete branch...</source>
         <translation>ブランチの削除...</translation>
     </message>
@@ -2293,7 +2366,7 @@
         <translation>Ctrl+H</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5212"/>
+        <location filename="../../MainWindow.cpp" line="5253"/>
         <source>Merge...</source>
         <translation>マージ...</translation>
     </message>
@@ -2338,7 +2411,7 @@
         <translation>HEAD~1 にリセット</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5224"/>
+        <location filename="../../MainWindow.cpp" line="5265"/>
         <source>Delete remote branch...</source>
         <translation>リモートブランチの削除...</translation>
     </message>
@@ -2353,388 +2426,388 @@
         <translation>ログ(&amp;L)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1376"/>
+        <location filename="../../MainWindow.cpp" line="1399"/>
         <source>Unnamed</source>
         <translation>名前なし</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1631"/>
-        <location filename="../../MainWindow.cpp" line="4658"/>
+        <location filename="../../MainWindow.cpp" line="1654"/>
+        <location filename="../../MainWindow.cpp" line="4699"/>
         <source>Uncommitted changes</source>
         <translation>未コミットの変更</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>Are you sure you want to remove the repository from bookmarks?</source>
         <translation>リポジトリをブックマークから削除してよろしいですか？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>(Files will NOT be deleted)</source>
         <translation>（ファイルは削除されません）</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
-        <location filename="../../MainWindow.cpp" line="1901"/>
-        <location filename="../../MainWindow.cpp" line="5749"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
+        <location filename="../../MainWindow.cpp" line="1924"/>
+        <location filename="../../MainWindow.cpp" line="5790"/>
         <source>Open Repository</source>
         <translation>リポジトリを開く</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
         <source>No such folder</source>
         <translation>フォルダが見つかりません</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1901"/>
+        <location filename="../../MainWindow.cpp" line="1924"/>
         <source>Not a valid git repository</source>
         <translation>有効なGitリポジトリではありません</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2916"/>
+        <location filename="../../MainWindow.cpp" line="2955"/>
         <source>Commit message can not be omitted.</source>
         <translation>コミットメッセージを空にすることはできません。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4977"/>
+        <location filename="../../MainWindow.cpp" line="5018"/>
         <source>&amp;Add new group</source>
         <translation>新しいグループを追加(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4978"/>
+        <location filename="../../MainWindow.cpp" line="5019"/>
         <source>&amp;Delete group</source>
         <translation>グループを削除(&amp;D)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4979"/>
+        <location filename="../../MainWindow.cpp" line="5020"/>
         <source>&amp;Rename group</source>
         <translation>グループ名の変更(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4987"/>
+        <location filename="../../MainWindow.cpp" line="5028"/>
         <source>New group</source>
         <translation>新しいグループ</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5044"/>
+        <location filename="../../MainWindow.cpp" line="5085"/>
         <source>Open &amp;terminal</source>
         <translation>端末を開く(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5045"/>
+        <location filename="../../MainWindow.cpp" line="5086"/>
         <source>Open command promp&amp;t</source>
         <translation>コマンドプロンプトを開く(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5047"/>
+        <location filename="../../MainWindow.cpp" line="5088"/>
         <source>&amp;Open</source>
         <translation>開く(&amp;O)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5068"/>
+        <location filename="../../MainWindow.cpp" line="5109"/>
         <source>Open &amp;folder</source>
         <translation>フォルダを開く(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5073"/>
+        <location filename="../../MainWindow.cpp" line="5114"/>
         <source>&amp;Remove</source>
         <translation>削除(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5172"/>
+        <location filename="../../MainWindow.cpp" line="5213"/>
         <source>Copy commit id (7 letters)</source>
         <translation>コミットIDをコピー（7文字）</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5173"/>
+        <location filename="../../MainWindow.cpp" line="5214"/>
         <source>Copy commit id (completely)</source>
         <translation>コミットIDをコピー（全桁）</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1262"/>
-        <location filename="../../MainWindow.cpp" line="4701"/>
-        <location filename="../../MainWindow.cpp" line="5213"/>
+        <location filename="../../MainWindow.cpp" line="4742"/>
+        <location filename="../../MainWindow.cpp" line="5254"/>
         <source>Rebase</source>
         <translation>Rebase</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5229"/>
+        <location filename="../../MainWindow.cpp" line="5270"/>
         <source>Explore</source>
         <translation>コミットの内容を表示</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5318"/>
-        <location filename="../../MainWindow.cpp" line="5387"/>
-        <location filename="../../MainWindow.cpp" line="5466"/>
+        <location filename="../../MainWindow.cpp" line="5359"/>
+        <location filename="../../MainWindow.cpp" line="5428"/>
+        <location filename="../../MainWindow.cpp" line="5507"/>
         <source>History</source>
         <translation>履歴</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6729"/>
+        <location filename="../../MainWindow.cpp" line="6770"/>
         <source>No such commit</source>
         <translation>コミットが見つかりません</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4587"/>
-        <location filename="../../MainWindow.cpp" line="4588"/>
+        <location filename="../../MainWindow.cpp" line="4628"/>
+        <location filename="../../MainWindow.cpp" line="4629"/>
         <source>Update</source>
         <translation>更新</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7200"/>
+        <location filename="../../MainWindow.cpp" line="7241"/>
         <source>Authentication Failed</source>
         <translation>認証に失敗しました</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5216"/>
+        <location filename="../../MainWindow.cpp" line="5257"/>
         <source>Revert</source>
         <translation>Revert</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2954"/>
+        <location filename="../../MainWindow.cpp" line="2994"/>
         <source>Failed to commit</source>
         <translation>コミットに失敗しました</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3008"/>
+        <location filename="../../MainWindow.cpp" line="3048"/>
         <source>Connection refused.</source>
         <translation>接続が拒否されました。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1265"/>
+        <location filename="../../MainWindow.cpp" line="1288"/>
         <source>&amp;Property</source>
         <translation>プロパティ(&amp;P)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="276"/>
+        <location filename="../../MainWindow.cpp" line="280"/>
         <source>Create shortcut file...</source>
         <translation>ショートカットファイルを作成...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3317"/>
+        <location filename="../../MainWindow.cpp" line="3357"/>
         <source>Select a folder</source>
         <translation>フォルダを選択</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3336"/>
+        <location filename="../../MainWindow.cpp" line="3376"/>
         <source>No repositories found</source>
         <translation>リポジトリが見つかりません</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3336"/>
+        <location filename="../../MainWindow.cpp" line="3376"/>
         <source>No repositories found in the folder.</source>
         <translation>フォルダの中にリポジトリがありません。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2982"/>
+        <location filename="../../MainWindow.cpp" line="3022"/>
         <source>Fetching...</source>
         <translation>フェッチ中...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2719"/>
+        <location filename="../../MainWindow.cpp" line="2758"/>
         <source>Cloning...</source>
         <translation>サブモジュールを追加中...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2841"/>
+        <location filename="../../MainWindow.cpp" line="2880"/>
         <source>Submodule...</source>
         <translation>サブモジュール...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3004"/>
+        <location filename="../../MainWindow.cpp" line="3044"/>
         <source>Pushing...</source>
         <translation>プッシュしています...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3019"/>
+        <location filename="../../MainWindow.cpp" line="3059"/>
         <source>Stageing...</source>
         <translation>ステージに追加中...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3026"/>
+        <location filename="../../MainWindow.cpp" line="3066"/>
         <source>Pulling...</source>
         <translation>プル中...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3033"/>
+        <location filename="../../MainWindow.cpp" line="3073"/>
         <source>Pushing tags...</source>
         <translation>タグをプッシュしています...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4981"/>
+        <location filename="../../MainWindow.cpp" line="5022"/>
         <source>&amp;Add repository</source>
         <translation>リポジトリを追加(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4982"/>
+        <location filename="../../MainWindow.cpp" line="5023"/>
         <source>&amp;Scan folder and add</source>
         <translation>フォルダをスキャンして追加(&amp;S)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5051"/>
+        <location filename="../../MainWindow.cpp" line="5092"/>
         <source>&amp;Copy</source>
         <translation>コピー(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5188"/>
+        <location filename="../../MainWindow.cpp" line="5229"/>
         <source>Checkout/Branch...</source>
         <translation>チェックアウト／ブランチの作成...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5209"/>
+        <location filename="../../MainWindow.cpp" line="5250"/>
         <source>Edit message...</source>
         <translation>メッセージの編集...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5165"/>
+        <location filename="../../MainWindow.cpp" line="5206"/>
         <source>Merge</source>
         <translation>マージ</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="744"/>
+        <location filename="../../MainWindow.cpp" line="758"/>
         <source>Offline Mode</source>
         <translation>オフラインモード</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="744"/>
+        <location filename="../../MainWindow.cpp" line="758"/>
         <source>Currently offline mode is enabled. Please enable online mode to use this command.</source>
         <translation>オフラインモードです。このコマンドを使うにはオンラインモードに切り替えてください。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2018"/>
+        <location filename="../../MainWindow.cpp" line="2041"/>
         <source>Add Repository</source>
         <translation>リポジトリの追加</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2019"/>
+        <location filename="../../MainWindow.cpp" line="2042"/>
         <source>The specified folder is not the root of the git repository.</source>
         <translation>指定されたフォルダは Git リポジトリのルートではありません。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2021"/>
+        <location filename="../../MainWindow.cpp" line="2044"/>
         <source>Specified folder:</source>
         <translation>指定されたフォルダ：</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2025"/>
+        <location filename="../../MainWindow.cpp" line="2048"/>
         <source>Repository root:</source>
         <translation>リポジトリのルート：</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2028"/>
+        <location filename="../../MainWindow.cpp" line="2051"/>
         <source>Do you want to use the repository root folder?</source>
         <translation>リポジトリのルートフォルダを使用しますか？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2881"/>
+        <location filename="../../MainWindow.cpp" line="2920"/>
         <source>No commit to amend.</source>
         <translation>修正対象となる直前のコミットがありません。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4642"/>
+        <location filename="../../MainWindow.cpp" line="4683"/>
         <source>Search</source>
         <translation>検索</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5142"/>
+        <location filename="../../MainWindow.cpp" line="5183"/>
         <source>Switch to</source>
         <translation>ブランチを切り替え</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5166"/>
+        <location filename="../../MainWindow.cpp" line="5207"/>
         <source>[%1] %2</source>
         <translation>[%1] %2</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5214"/>
+        <location filename="../../MainWindow.cpp" line="5255"/>
         <source>Cherry-pick</source>
         <translation>Cherry-pick</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5315"/>
+        <location filename="../../MainWindow.cpp" line="5356"/>
         <source>Save as...</source>
         <translation>名前を付けて保存...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5317"/>
-        <location filename="../../MainWindow.cpp" line="5386"/>
+        <location filename="../../MainWindow.cpp" line="5358"/>
+        <location filename="../../MainWindow.cpp" line="5427"/>
         <source>Untrack</source>
         <translation>追跡対象から外す</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5323"/>
-        <location filename="../../MainWindow.cpp" line="5388"/>
-        <location filename="../../MainWindow.cpp" line="5467"/>
+        <location filename="../../MainWindow.cpp" line="5364"/>
+        <location filename="../../MainWindow.cpp" line="5429"/>
+        <location filename="../../MainWindow.cpp" line="5508"/>
         <source>Blame</source>
         <translation>Blame</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5325"/>
+        <location filename="../../MainWindow.cpp" line="5366"/>
         <source>Clean</source>
         <translation>サブモジュールをクリーン...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5339"/>
+        <location filename="../../MainWindow.cpp" line="5380"/>
         <source>Save as</source>
         <translation>名前を付けて保存</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5344"/>
+        <location filename="../../MainWindow.cpp" line="5385"/>
         <source>Error</source>
         <translation>エラー</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5344"/>
+        <location filename="../../MainWindow.cpp" line="5385"/>
         <source>Cannot get file information.</source>
         <translation>ファイル情報を取得できません。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5349"/>
+        <location filename="../../MainWindow.cpp" line="5390"/>
         <source>Delete selected files.</source>
         <translation>選択されたファイルを削除します。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5356"/>
+        <location filename="../../MainWindow.cpp" line="5397"/>
         <source>rm --cached files</source>
         <translation>選択したファイルを追跡対象から外します（git rm --cached）。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5383"/>
+        <location filename="../../MainWindow.cpp" line="5424"/>
         <source>Reset</source>
         <translation>リセット</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5384"/>
+        <location filename="../../MainWindow.cpp" line="5425"/>
         <source>Ignore</source>
         <translation>無視する</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5864"/>
+        <location filename="../../MainWindow.cpp" line="5905"/>
         <source>Create Local Branch</source>
         <translation>ローカルブランチの作成</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6910"/>
+        <location filename="../../MainWindow.cpp" line="6951"/>
         <source>Select directory for git worktree add</source>
         <translation>git worktree add で追加する作業ツリーのディレクトリを選択</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7059"/>
+        <location filename="../../MainWindow.cpp" line="7100"/>
         <source>WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!</source>
         <translation>警告：リモートホストの識別情報が変更されました！</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7135"/>
+        <location filename="../../MainWindow.cpp" line="7176"/>
         <source>Consider git rebase --quit or git worktree add</source>
         <translation>git rebase --quit または git worktree add の使用を検討してください。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7568"/>
+        <location filename="../../MainWindow.cpp" line="7609"/>
         <source>SSH Connection</source>
         <translation>SSH 接続</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7568"/>
+        <location filename="../../MainWindow.cpp" line="7609"/>
         <source>SSH connection is disabled</source>
         <translation>SSH 接続は無効です</translation>
     </message>
@@ -2745,143 +2818,143 @@ Do you want to jump to the existing commit?</source>
 </translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3168"/>
+        <location filename="../../MainWindow.cpp" line="3208"/>
         <source>Reset a file</source>
         <translation>ファイルの変更を破棄</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4698"/>
+        <location filename="../../MainWindow.cpp" line="4739"/>
         <source>Are you sure you want to rebase the commit?</source>
         <translation>選択したコミットを基点に Rebase しますか？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3838"/>
+        <location filename="../../MainWindow.cpp" line="3878"/>
         <source>No repository selected</source>
         <translation>リポジトリが選択されていません</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5316"/>
-        <location filename="../../MainWindow.cpp" line="5385"/>
+        <location filename="../../MainWindow.cpp" line="5357"/>
+        <location filename="../../MainWindow.cpp" line="5426"/>
         <source>Delete</source>
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4128"/>
+        <location filename="../../MainWindow.cpp" line="4168"/>
         <source>Are you sure you want to run the following command?</source>
         <translation>次のコマンドを実行してよろしいですか？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1325"/>
+        <location filename="../../MainWindow.cpp" line="1348"/>
         <source>Revert all files</source>
         <translation>すべてのファイルの変更を破棄</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5695"/>
+        <location filename="../../MainWindow.cpp" line="5736"/>
         <source>git command not specified</source>
         <translation>Gitコマンドが指定されていません</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6689"/>
+        <location filename="../../MainWindow.cpp" line="6730"/>
         <source>Select %1 command</source>
         <translation>%1 コマンドの選択</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2060"/>
+        <location filename="../../MainWindow.cpp" line="2083"/>
         <source>The folder is not a valid git repository.</source>
         <translation>フォルダは有効なGitリポジトリではありません。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2064"/>
+        <location filename="../../MainWindow.cpp" line="2087"/>
         <source>Do you want to initialize it as a git repository?</source>
         <translation>Gitリポジトリとして初期化しますか？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2065"/>
+        <location filename="../../MainWindow.cpp" line="2088"/>
         <source>Initialize Repository</source>
         <translation>リポジトリの初期化</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
         <source>Remove from bookmark?</source>
         <translation>ブックマークから削除しますか？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3974"/>
+        <location filename="../../MainWindow.cpp" line="4014"/>
         <source>, %1 ahead</source>
         <translation>、%1 コミット進んでいます</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3977"/>
+        <location filename="../../MainWindow.cpp" line="4017"/>
         <source>, %1 behind</source>
         <translation>、%1 コミット遅れています</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>Confirm Remove</source>
         <translation>削除の確認</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2759"/>
+        <location filename="../../MainWindow.cpp" line="2798"/>
         <source>A file with same name already exists</source>
         <translation>同じ名前のファイルが既に存在しています</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2764"/>
+        <location filename="../../MainWindow.cpp" line="2803"/>
         <source>A folder with same name already exists</source>
         <translation>同じ名前のフォルダが既に存在しています</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2777"/>
+        <location filename="../../MainWindow.cpp" line="2816"/>
         <source>Invalid folder</source>
         <translation>フォルダを使用できません</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2782"/>
+        <location filename="../../MainWindow.cpp" line="2821"/>
         <source>No such folder. Create it now?</source>
         <translation>指定したフォルダが見つかりません。作成しますか？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3133"/>
+        <location filename="../../MainWindow.cpp" line="3173"/>
         <source>Failed to delete the branch &apos;%1&apos;</source>
         <translation>ブランチ「%1」の削除に失敗しました</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5146"/>
+        <location filename="../../MainWindow.cpp" line="5187"/>
         <source>current</source>
         <translation>現在</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5578"/>
+        <location filename="../../MainWindow.cpp" line="5619"/>
         <source>The URL is a valid repository</source>
         <translation>指定したURLのリポジトリに接続できました</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5579"/>
+        <location filename="../../MainWindow.cpp" line="5620"/>
         <source>Failed to access the URL</source>
         <translation>このURLへのアクセスに失敗しました</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5584"/>
+        <location filename="../../MainWindow.cpp" line="5625"/>
         <source>Remote Repository</source>
         <translation>リモートリポジトリ</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5749"/>
+        <location filename="../../MainWindow.cpp" line="5790"/>
         <source>The specified commit ID was not found.</source>
         <translation>指定されたコミットIDが見つかりませんでした。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5865"/>
+        <location filename="../../MainWindow.cpp" line="5906"/>
         <source>Failed to create a local branch.</source>
         <translation>ローカルブランチの作成に失敗しました。</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5865"/>
+        <location filename="../../MainWindow.cpp" line="5906"/>
         <source>Do you want to jump to the existing commit?</source>
         <translation>既存のブランチが指すコミットに移動しますか？</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6729"/>
+        <location filename="../../MainWindow.cpp" line="6770"/>
         <source>Jump</source>
         <translation>移動</translation>
     </message>
@@ -3655,149 +3728,156 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
         <translation>...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="83"/>
+        <location filename="../../SelectAiModelDialog.ui" line="90"/>
         <source>Set as default</source>
         <translation>既定に設定</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="92"/>
+        <location filename="../../SelectAiModelDialog.ui" line="99"/>
         <source>Up</source>
         <translation>上</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="99"/>
+        <location filename="../../SelectAiModelDialog.ui" line="106"/>
         <source>Down</source>
         <translation>下</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="177"/>
+        <location filename="../../SelectAiModelDialog.ui" line="80"/>
         <source>Load preset...</source>
         <translation>プリセットを読み込む...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="197"/>
+        <location filename="../../SelectAiModelDialog.ui" line="184"/>
         <source>Test Hello</source>
         <translation>「Hello!」でテスト</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="231"/>
+        <location filename="../../SelectAiModelDialog.ui" line="218"/>
         <source>Name</source>
         <translation>名前</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="248"/>
+        <location filename="../../SelectAiModelDialog.ui" line="235"/>
         <source>Provider</source>
         <translation>プロバイダー</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="258"/>
+        <location filename="../../SelectAiModelDialog.ui" line="245"/>
         <source>API type</source>
         <translation>APIの種類</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="268"/>
+        <location filename="../../SelectAiModelDialog.ui" line="255"/>
         <source>Endpoint URL</source>
         <translation>エンドポイントURL</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="278"/>
+        <location filename="../../SelectAiModelDialog.ui" line="265"/>
         <source>Credential</source>
         <translation>APIキーの取得方法</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="300"/>
+        <location filename="../../SelectAiModelDialog.ui" line="287"/>
         <source>Environment value</source>
         <translation>環境変数から取得</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="310"/>
+        <location filename="../../SelectAiModelDialog.ui" line="297"/>
         <source>Custom</source>
         <translation>保管庫のキーを使用</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="320"/>
+        <location filename="../../SelectAiModelDialog.ui" line="307"/>
         <source>Account</source>
         <translation>アカウント</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="327"/>
+        <location filename="../../SelectAiModelDialog.ui" line="314"/>
         <source>Symbol</source>
         <translation>キーの識別名</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="334"/>
+        <location filename="../../SelectAiModelDialog.ui" line="321"/>
         <source>API key</source>
         <translation>APIキー</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="354"/>
+        <location filename="../../SelectAiModelDialog.ui" line="341"/>
         <source>Model</source>
         <translation>モデル</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="390"/>
+        <location filename="../../SelectAiModelDialog.ui" line="377"/>
         <source>Query models...</source>
         <translation>モデル一覧を取得...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="419"/>
+        <location filename="../../SelectAiModelDialog.ui" line="406"/>
         <source>Show API key</source>
         <translation>APIキーを表示</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="439"/>
+        <location filename="../../SelectAiModelDialog.ui" line="426"/>
         <source>Manage API keys...</source>
         <translation>APIキーを管理...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="479"/>
+        <location filename="../../SelectAiModelDialog.ui" line="466"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="489"/>
+        <location filename="../../SelectAiModelDialog.ui" line="476"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="464"/>
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="428"/>
-        <location filename="../../SelectAiModelDialog.cpp" line="433"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="427"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="432"/>
         <source>Test AI Model</source>
         <translation>AIモデルのテスト</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="428"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="427"/>
         <source>Error: %1</source>
         <translation>エラー：%1</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="472"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="464"/>
+        <source>Querying AI models...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../SelectAiModelDialog.cpp" line="465"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="476"/>
         <source>Query AI Models</source>
         <translation>AIモデル一覧の取得</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="472"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="474"/>
         <source>Failed to query AI models. Please check your network connection and API credentials.</source>
         <translation>AIモデルの一覧を取得できませんでした。ネットワーク接続とAPIの認証情報を確認してください。</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="500"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="504"/>
         <source>&amp;Delete</source>
         <translation>削除(&amp;D)</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="790"/>
-        <location filename="../../SelectAiModelDialog.cpp" line="808"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="793"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="811"/>
         <source>AI Model Settings</source>
         <translation>AIモデルの設定</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="790"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="793"/>
         <source>Could not read model settings or API keys. Existing files have been preserved.</source>
         <translation>モデル設定またはAPIキーを読み込めませんでした。既存のファイルは保持されています。</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="808"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="811"/>
         <source>Could not save model settings or API keys. Please retry; the dialog remains open.</source>
         <translation>モデル設定またはAPIキーを保存できませんでした。このダイアログでやり直してください。</translation>
     </message>

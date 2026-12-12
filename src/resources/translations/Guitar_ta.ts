@@ -157,6 +157,79 @@
     </message>
 </context>
 <context>
+    <name>AiApiBridge</name>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="959"/>
+        <source>Check the AI endpoint URL in the model settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="962"/>
+        <source>Enter an AI endpoint URL in the model settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="965"/>
+        <source>Use an HTTP or HTTPS endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="968"/>
+        <source>Enter a host in the AI endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="971"/>
+        <source>Enter a valid endpoint host. Put IPv6 addresses in square brackets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="974"/>
+        <source>Use a port from 1 to 65535, or omit the port from the endpoint URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="977"/>
+        <source>Remove the username or password from the URL and use the model&apos;s credential settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="980"/>
+        <source>Check the endpoint URL for invalid characters or percent escapes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="983"/>
+        <source>Use an HTTPS Cloudflare endpoint with {{ACCOUNT}} in the account path segment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="986"/>
+        <source>Enter a Cloudflare account ID and API token.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="989"/>
+        <source>Enter a 32-digit hexadecimal Cloudflare account ID.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="992"/>
+        <source>Enter a Gemini model ID.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="995"/>
+        <source>Enter a model ID. This Cloudflare URL template does not support model listing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="1001"/>
+        <source>AI configuration error</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>
     <message>
         <location filename="../../AreYouSureYouWantToContinueConnectingDialog.ui" line="14"/>
@@ -1731,17 +1804,17 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1445"/>
-        <location filename="../../MainWindow.cpp" line="2760"/>
-        <location filename="../../MainWindow.cpp" line="2765"/>
-        <location filename="../../MainWindow.cpp" line="2778"/>
-        <location filename="../../MainWindow.cpp" line="2783"/>
+        <location filename="../../MainWindow.cpp" line="2799"/>
+        <location filename="../../MainWindow.cpp" line="2804"/>
+        <location filename="../../MainWindow.cpp" line="2817"/>
+        <location filename="../../MainWindow.cpp" line="2822"/>
         <source>Clone</source>
         <translation>நகலி</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="131"/>
-        <location filename="../../MainWindow.cpp" line="4584"/>
-        <location filename="../../MainWindow.cpp" line="4585"/>
+        <location filename="../../MainWindow.cpp" line="4625"/>
+        <location filename="../../MainWindow.cpp" line="4626"/>
         <source>Fetch</source>
         <translation>தொலைநிலை மாற்றங்களைப் பெறு</translation>
     </message>
@@ -1792,7 +1865,7 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="839"/>
-        <location filename="../../MainWindow.cpp" line="5465"/>
+        <location filename="../../MainWindow.cpp" line="5506"/>
         <source>Unstage</source>
         <translation>இடைநிலையிலிருந்து நீக்கு</translation>
     </message>
@@ -1803,14 +1876,14 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="804"/>
-        <location filename="../../MainWindow.cpp" line="5382"/>
+        <location filename="../../MainWindow.cpp" line="5423"/>
         <source>Stage</source>
         <translation>இடைநிலைக்குச் சேர்</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="875"/>
-        <location filename="../../MainWindow.cpp" line="2881"/>
-        <location filename="../../MainWindow.cpp" line="2916"/>
+        <location filename="../../MainWindow.cpp" line="2920"/>
+        <location filename="../../MainWindow.cpp" line="2955"/>
         <source>Commit</source>
         <translation>கமிட் செய்</translation>
     </message>
@@ -1835,7 +1908,7 @@
         <translation>அமைப்புகள்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5215"/>
+        <location filename="../../MainWindow.cpp" line="5256"/>
         <source>Edit tags...</source>
         <translation>குறிச்சொற்களைத் திருத்து...</translation>
     </message>
@@ -1866,7 +1939,7 @@
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="252"/>
-        <location filename="../../MainWindow.cpp" line="4849"/>
+        <location filename="../../MainWindow.cpp" line="4890"/>
         <source>Status</source>
         <translation>நிலை</translation>
     </message>
@@ -2247,7 +2320,7 @@
         <translation>செக்அவுட்(&amp;O)...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5220"/>
+        <location filename="../../MainWindow.cpp" line="5261"/>
         <source>Delete branch...</source>
         <translation>கிளையை நீக்கு...</translation>
     </message>
@@ -2293,7 +2366,7 @@
         <translation>Ctrl+H</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5212"/>
+        <location filename="../../MainWindow.cpp" line="5253"/>
         <source>Merge...</source>
         <translation>ஒன்றிணை...</translation>
     </message>
@@ -2338,7 +2411,7 @@
         <translation>HEAD~1ஐ மீட்டமைக்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5224"/>
+        <location filename="../../MainWindow.cpp" line="5265"/>
         <source>Delete remote branch...</source>
         <translation>தொலை கிளையை நீக்கு...</translation>
     </message>
@@ -2353,388 +2426,388 @@
         <translation>பதிவு(&amp;L)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1376"/>
+        <location filename="../../MainWindow.cpp" line="1399"/>
         <source>Unnamed</source>
         <translation>பெயரில்லாதது</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1631"/>
-        <location filename="../../MainWindow.cpp" line="4658"/>
+        <location filename="../../MainWindow.cpp" line="1654"/>
+        <location filename="../../MainWindow.cpp" line="4699"/>
         <source>Uncommitted changes</source>
         <translation>கமிட் செய்யாத மாற்றங்கள்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>Are you sure you want to remove the repository from bookmarks?</source>
         <translation>புக்மார்க்குகளில் இருந்து களஞ்சியத்தை நிச்சயமாக அகற்ற விரும்புகிறீர்களா?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>(Files will NOT be deleted)</source>
         <translation>(கோப்புகள் நீக்கப்படாது)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
-        <location filename="../../MainWindow.cpp" line="1901"/>
-        <location filename="../../MainWindow.cpp" line="5749"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
+        <location filename="../../MainWindow.cpp" line="1924"/>
+        <location filename="../../MainWindow.cpp" line="5790"/>
         <source>Open Repository</source>
         <translation>களஞ்சியத்தைத் திற</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
         <source>No such folder</source>
         <translation>அத்தகைய கோப்புறை இல்லை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1901"/>
+        <location filename="../../MainWindow.cpp" line="1924"/>
         <source>Not a valid git repository</source>
         <translation>செல்லுபடியாகும் Git களஞ்சியம் அல்ல</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2916"/>
+        <location filename="../../MainWindow.cpp" line="2955"/>
         <source>Commit message can not be omitted.</source>
         <translation>கமிட் செய்தி காலியாக இருக்கக் கூடாது.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4977"/>
+        <location filename="../../MainWindow.cpp" line="5018"/>
         <source>&amp;Add new group</source>
         <translation>புதிய குழுவைச் சேர்க்கவும்(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4978"/>
+        <location filename="../../MainWindow.cpp" line="5019"/>
         <source>&amp;Delete group</source>
         <translation>குழுவை நீக்கவும்(&amp;D)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4979"/>
+        <location filename="../../MainWindow.cpp" line="5020"/>
         <source>&amp;Rename group</source>
         <translation>குழுவின் பெயரை மாற்று(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4987"/>
+        <location filename="../../MainWindow.cpp" line="5028"/>
         <source>New group</source>
         <translation>புதிய குழு</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5044"/>
+        <location filename="../../MainWindow.cpp" line="5085"/>
         <source>Open &amp;terminal</source>
         <translation>டெர்மினலைத் திற(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5045"/>
+        <location filename="../../MainWindow.cpp" line="5086"/>
         <source>Open command promp&amp;t</source>
         <translation>கட்டளை வரியில் திறக்கவும்(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5047"/>
+        <location filename="../../MainWindow.cpp" line="5088"/>
         <source>&amp;Open</source>
         <translation>திற(&amp;O)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5068"/>
+        <location filename="../../MainWindow.cpp" line="5109"/>
         <source>Open &amp;folder</source>
         <translation>கோப்புறையைத் திறக்கவும்(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5073"/>
+        <location filename="../../MainWindow.cpp" line="5114"/>
         <source>&amp;Remove</source>
         <translation>நீக்கு(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5172"/>
+        <location filename="../../MainWindow.cpp" line="5213"/>
         <source>Copy commit id (7 letters)</source>
         <translation>கமிட் ஐடியை நகலெடுக்கவும் (7 எழுத்துக்கள்)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5173"/>
+        <location filename="../../MainWindow.cpp" line="5214"/>
         <source>Copy commit id (completely)</source>
         <translation>கமிட் ஐடியை நகலெடு (முழுமையாக)</translation>
     </message>
     <message>
         <location filename="../../MainWindow.ui" line="1262"/>
-        <location filename="../../MainWindow.cpp" line="4701"/>
-        <location filename="../../MainWindow.cpp" line="5213"/>
+        <location filename="../../MainWindow.cpp" line="4742"/>
+        <location filename="../../MainWindow.cpp" line="5254"/>
         <source>Rebase</source>
         <translation>Rebase</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5229"/>
+        <location filename="../../MainWindow.cpp" line="5270"/>
         <source>Explore</source>
         <translation>கமிட்டின் உள்ளடக்கத்தைக் காட்டு</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5318"/>
-        <location filename="../../MainWindow.cpp" line="5387"/>
-        <location filename="../../MainWindow.cpp" line="5466"/>
+        <location filename="../../MainWindow.cpp" line="5359"/>
+        <location filename="../../MainWindow.cpp" line="5428"/>
+        <location filename="../../MainWindow.cpp" line="5507"/>
         <source>History</source>
         <translation>வரலாறு</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6729"/>
+        <location filename="../../MainWindow.cpp" line="6770"/>
         <source>No such commit</source>
         <translation>கமிட் கிடைக்கவில்லை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4587"/>
-        <location filename="../../MainWindow.cpp" line="4588"/>
+        <location filename="../../MainWindow.cpp" line="4628"/>
+        <location filename="../../MainWindow.cpp" line="4629"/>
         <source>Update</source>
         <translation>புதுப்பிப்பு</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7200"/>
+        <location filename="../../MainWindow.cpp" line="7241"/>
         <source>Authentication Failed</source>
         <translation>அங்கீகாரம் தோல்வியடைந்தது</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5216"/>
+        <location filename="../../MainWindow.cpp" line="5257"/>
         <source>Revert</source>
         <translation>Revert</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2954"/>
+        <location filename="../../MainWindow.cpp" line="2994"/>
         <source>Failed to commit</source>
         <translation>கமிட் செய்ய முடியவில்லை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3008"/>
+        <location filename="../../MainWindow.cpp" line="3048"/>
         <source>Connection refused.</source>
         <translation>இணைப்பு மறுக்கப்பட்டது.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1265"/>
+        <location filename="../../MainWindow.cpp" line="1288"/>
         <source>&amp;Property</source>
         <translation>சொத்து(&amp;P)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="276"/>
+        <location filename="../../MainWindow.cpp" line="280"/>
         <source>Create shortcut file...</source>
         <translation>சார்ட்கட் கோப்பை உருவாக்கவும்...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3317"/>
+        <location filename="../../MainWindow.cpp" line="3357"/>
         <source>Select a folder</source>
         <translation>ஒரு கோப்புறையைத் தேர்ந்தெடுக்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3336"/>
+        <location filename="../../MainWindow.cpp" line="3376"/>
         <source>No repositories found</source>
         <translation>களஞ்சியங்கள் எதுவும் இல்லை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3336"/>
+        <location filename="../../MainWindow.cpp" line="3376"/>
         <source>No repositories found in the folder.</source>
         <translation>கோப்புறையில் களஞ்சியங்கள் எதுவும் இல்லை.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2982"/>
+        <location filename="../../MainWindow.cpp" line="3022"/>
         <source>Fetching...</source>
         <translation>தொலைநிலை மாற்றங்களைப் பெறுகிறது...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2719"/>
+        <location filename="../../MainWindow.cpp" line="2758"/>
         <source>Cloning...</source>
         <translation>நகலெடுக்கிறது...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2841"/>
+        <location filename="../../MainWindow.cpp" line="2880"/>
         <source>Submodule...</source>
         <translation>துணைத்தொகுதியைச் சேர்க்கிறது...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3004"/>
+        <location filename="../../MainWindow.cpp" line="3044"/>
         <source>Pushing...</source>
         <translation>மாற்றங்களை அனுப்புகிறது...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3019"/>
+        <location filename="../../MainWindow.cpp" line="3059"/>
         <source>Stageing...</source>
         <translation>இடைநிலைக்குச் சேர்க்கிறது...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3026"/>
+        <location filename="../../MainWindow.cpp" line="3066"/>
         <source>Pulling...</source>
         <translation>மாற்றங்களைப் பெற்று ஒன்றிணைக்கிறது...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3033"/>
+        <location filename="../../MainWindow.cpp" line="3073"/>
         <source>Pushing tags...</source>
         <translation>குறிச்சொற்களை அனுப்புகிறது...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4981"/>
+        <location filename="../../MainWindow.cpp" line="5022"/>
         <source>&amp;Add repository</source>
         <translation>களஞ்சியத்தைச் சேர்(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4982"/>
+        <location filename="../../MainWindow.cpp" line="5023"/>
         <source>&amp;Scan folder and add</source>
         <translation>கோப்புறையை வருடு செய்து சேர்க்கவும்(&amp;S)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5051"/>
+        <location filename="../../MainWindow.cpp" line="5092"/>
         <source>&amp;Copy</source>
         <translation>நகலெடு (&amp;c)</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5188"/>
+        <location filename="../../MainWindow.cpp" line="5229"/>
         <source>Checkout/Branch...</source>
         <translation>செக்அவுட் / கிளையை உருவாக்கு...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5209"/>
+        <location filename="../../MainWindow.cpp" line="5250"/>
         <source>Edit message...</source>
         <translation>செய்தியைத் திருத்து...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5165"/>
+        <location filename="../../MainWindow.cpp" line="5206"/>
         <source>Merge</source>
         <translation>ஒன்றிணைக்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="744"/>
+        <location filename="../../MainWindow.cpp" line="758"/>
         <source>Offline Mode</source>
         <translation>இணைப்பில்லா பயன்முறை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="744"/>
+        <location filename="../../MainWindow.cpp" line="758"/>
         <source>Currently offline mode is enabled. Please enable online mode to use this command.</source>
         <translation>இணைப்பில்லா பயன்முறை இயக்கத்தில் உள்ளது. இந்தக் கட்டளையைப் பயன்படுத்த இணையப் பயன்முறைக்கு மாறவும்.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2018"/>
+        <location filename="../../MainWindow.cpp" line="2041"/>
         <source>Add Repository</source>
         <translation>களஞ்சியத்தைச் சேர்க்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2019"/>
+        <location filename="../../MainWindow.cpp" line="2042"/>
         <source>The specified folder is not the root of the git repository.</source>
         <translation>குறிப்பிட்ட கோப்புறை Git களஞ்சியத்தின் மூலம் அல்ல.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2021"/>
+        <location filename="../../MainWindow.cpp" line="2044"/>
         <source>Specified folder:</source>
         <translation>குறிப்பிட்ட கோப்புறை:</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2025"/>
+        <location filename="../../MainWindow.cpp" line="2048"/>
         <source>Repository root:</source>
         <translation>களஞ்சியத்தின் மூலக் கோப்புறை:</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2028"/>
+        <location filename="../../MainWindow.cpp" line="2051"/>
         <source>Do you want to use the repository root folder?</source>
         <translation>களஞ்சியத்தின் மூலக் கோப்புறையைப் பயன்படுத்தவா?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2881"/>
+        <location filename="../../MainWindow.cpp" line="2920"/>
         <source>No commit to amend.</source>
         <translation>திருத்துவதற்கு முந்தைய கமிட் இல்லை.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4642"/>
+        <location filename="../../MainWindow.cpp" line="4683"/>
         <source>Search</source>
         <translation>தேடல்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5142"/>
+        <location filename="../../MainWindow.cpp" line="5183"/>
         <source>Switch to</source>
         <translation>கிளைக்கு மாறு</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5166"/>
+        <location filename="../../MainWindow.cpp" line="5207"/>
         <source>[%1] %2</source>
         <translation>[%1] %2</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5214"/>
+        <location filename="../../MainWindow.cpp" line="5255"/>
         <source>Cherry-pick</source>
         <translation>Cherry-pick</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5315"/>
+        <location filename="../../MainWindow.cpp" line="5356"/>
         <source>Save as...</source>
         <translation>என சேமி...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5317"/>
-        <location filename="../../MainWindow.cpp" line="5386"/>
+        <location filename="../../MainWindow.cpp" line="5358"/>
+        <location filename="../../MainWindow.cpp" line="5427"/>
         <source>Untrack</source>
         <translation>கண்காணிப்பதை நிறுத்து</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5323"/>
-        <location filename="../../MainWindow.cpp" line="5388"/>
-        <location filename="../../MainWindow.cpp" line="5467"/>
+        <location filename="../../MainWindow.cpp" line="5364"/>
+        <location filename="../../MainWindow.cpp" line="5429"/>
+        <location filename="../../MainWindow.cpp" line="5508"/>
         <source>Blame</source>
         <translation>Blame</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5325"/>
+        <location filename="../../MainWindow.cpp" line="5366"/>
         <source>Clean</source>
         <translation>துணைத்தொகுதியைச் சுத்தப்படுத்து...</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5339"/>
+        <location filename="../../MainWindow.cpp" line="5380"/>
         <source>Save as</source>
         <translation>என சேமி</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5344"/>
+        <location filename="../../MainWindow.cpp" line="5385"/>
         <source>Error</source>
         <translation>பிழை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5344"/>
+        <location filename="../../MainWindow.cpp" line="5385"/>
         <source>Cannot get file information.</source>
         <translation>கோப்புத் தகவலைப் பெற முடியவில்லை.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5349"/>
+        <location filename="../../MainWindow.cpp" line="5390"/>
         <source>Delete selected files.</source>
         <translation>தேர்ந்தெடுக்கப்பட்ட கோப்புகளை நீக்கவும்.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5356"/>
+        <location filename="../../MainWindow.cpp" line="5397"/>
         <source>rm --cached files</source>
         <translation>தேர்ந்தெடுத்த கோப்புகளைக் கண்காணிப்பதை நிறுத்து (git rm --cached).</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5383"/>
+        <location filename="../../MainWindow.cpp" line="5424"/>
         <source>Reset</source>
         <translation>மீட்டமை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5384"/>
+        <location filename="../../MainWindow.cpp" line="5425"/>
         <source>Ignore</source>
         <translation>புறக்கணிக்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5864"/>
+        <location filename="../../MainWindow.cpp" line="5905"/>
         <source>Create Local Branch</source>
         <translation>உள்ளக கிளையை உருவாக்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6910"/>
+        <location filename="../../MainWindow.cpp" line="6951"/>
         <source>Select directory for git worktree add</source>
         <translation>git worktree add மூலம் சேர்க்க வேண்டிய வேலை மரத்திற்கான கோப்புறையைத் தேர்ந்தெடுக்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7059"/>
+        <location filename="../../MainWindow.cpp" line="7100"/>
         <source>WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!</source>
         <translation>எச்சரிக்கை: தொலைநிலைப் புரவலனின் அடையாளம் மாறிவிட்டது!</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7135"/>
+        <location filename="../../MainWindow.cpp" line="7176"/>
         <source>Consider git rebase --quit or git worktree add</source>
         <translation>git rebase --quit அல்லது git worktree add கட்டளையைப் பயன்படுத்திப் பார்க்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7568"/>
+        <location filename="../../MainWindow.cpp" line="7609"/>
         <source>SSH Connection</source>
         <translation>SSH இணைப்பு</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="7568"/>
+        <location filename="../../MainWindow.cpp" line="7609"/>
         <source>SSH connection is disabled</source>
         <translation>SSH இணைப்பு முடக்கப்பட்டது</translation>
     </message>
@@ -2745,143 +2818,143 @@ Do you want to jump to the existing commit?</source>
 ஏற்கெனவே உள்ள கமிட்டிற்குச் செல்லவா?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3168"/>
+        <location filename="../../MainWindow.cpp" line="3208"/>
         <source>Reset a file</source>
         <translation>கோப்பு மாற்றங்களைக் கைவிடு</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4698"/>
+        <location filename="../../MainWindow.cpp" line="4739"/>
         <source>Are you sure you want to rebase the commit?</source>
         <translation>தேர்ந்தெடுத்த கமிட்டை அடிப்படையாகக் கொண்டு Rebase செய்யவா?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3838"/>
+        <location filename="../../MainWindow.cpp" line="3878"/>
         <source>No repository selected</source>
         <translation>களஞ்சியம் எதுவும் தேர்ந்தெடுக்கப்படவில்லை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5316"/>
-        <location filename="../../MainWindow.cpp" line="5385"/>
+        <location filename="../../MainWindow.cpp" line="5357"/>
+        <location filename="../../MainWindow.cpp" line="5426"/>
         <source>Delete</source>
         <translation>நீக்கு</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4128"/>
+        <location filename="../../MainWindow.cpp" line="4168"/>
         <source>Are you sure you want to run the following command?</source>
         <translation>பின்வரும் கட்டளையை நிச்சயமாக இயக்க விரும்புகிறீர்களா?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1325"/>
+        <location filename="../../MainWindow.cpp" line="1348"/>
         <source>Revert all files</source>
         <translation>எல்லாக் கோப்புகளிலும் செய்த மாற்றங்களைக் கைவிடு</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5695"/>
+        <location filename="../../MainWindow.cpp" line="5736"/>
         <source>git command not specified</source>
         <translation>git கட்டளை குறிப்பிடப்படவில்லை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6689"/>
+        <location filename="../../MainWindow.cpp" line="6730"/>
         <source>Select %1 command</source>
         <translation>%1 கட்டளையைத் தேர்ந்தெடுக்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2060"/>
+        <location filename="../../MainWindow.cpp" line="2083"/>
         <source>The folder is not a valid git repository.</source>
         <translation>இந்தக் கோப்புறை செல்லுபடியாகும் Git களஞ்சியம் அல்ல.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2064"/>
+        <location filename="../../MainWindow.cpp" line="2087"/>
         <source>Do you want to initialize it as a git repository?</source>
         <translation>நீங்கள் அதை ஒரு git களஞ்சியமாக துவக்க விரும்புகிறீர்களா?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2065"/>
+        <location filename="../../MainWindow.cpp" line="2088"/>
         <source>Initialize Repository</source>
         <translation>களஞ்சியத்தை துவக்கவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="1894"/>
+        <location filename="../../MainWindow.cpp" line="1917"/>
         <source>Remove from bookmark?</source>
         <translation>புக்மார்க்கிலிருந்து அகற்றவா?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3974"/>
+        <location filename="../../MainWindow.cpp" line="4014"/>
         <source>, %1 ahead</source>
         <translation>, %1 கமிட் முன்னிலையில்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3977"/>
+        <location filename="../../MainWindow.cpp" line="4017"/>
         <source>, %1 behind</source>
         <translation>, %1 கமிட் பின்னிலையில்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="4021"/>
+        <location filename="../../MainWindow.cpp" line="4061"/>
         <source>Confirm Remove</source>
         <translation>அகற்றுவதை உறுதிப்படுத்தவும்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2759"/>
+        <location filename="../../MainWindow.cpp" line="2798"/>
         <source>A file with same name already exists</source>
         <translation>அதே பெயரில் ஒரு கோப்பு ஏற்கனவே உள்ளது</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2764"/>
+        <location filename="../../MainWindow.cpp" line="2803"/>
         <source>A folder with same name already exists</source>
         <translation>அதே பெயரில் ஒரு கோப்புறை ஏற்கனவே உள்ளது</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2777"/>
+        <location filename="../../MainWindow.cpp" line="2816"/>
         <source>Invalid folder</source>
         <translation>கோப்புறையைப் பயன்படுத்த முடியவில்லை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="2782"/>
+        <location filename="../../MainWindow.cpp" line="2821"/>
         <source>No such folder. Create it now?</source>
         <translation>அத்தகைய கோப்புறை இல்லை. இப்போது உருவாக்கவா?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="3133"/>
+        <location filename="../../MainWindow.cpp" line="3173"/>
         <source>Failed to delete the branch &apos;%1&apos;</source>
-        <translation>'%1' கிளையை நீக்க முடியவில்லை</translation>
+        <translation>&apos;%1&apos; கிளையை நீக்க முடியவில்லை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5146"/>
+        <location filename="../../MainWindow.cpp" line="5187"/>
         <source>current</source>
         <translation>தற்போதையது</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5578"/>
+        <location filename="../../MainWindow.cpp" line="5619"/>
         <source>The URL is a valid repository</source>
         <translation>குறிப்பிட்ட URL-இன் களஞ்சியத்துடன் இணைக்க முடிந்தது</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5579"/>
+        <location filename="../../MainWindow.cpp" line="5620"/>
         <source>Failed to access the URL</source>
         <translation>முகவரி ஐ அணுக முடியவில்லை</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5584"/>
+        <location filename="../../MainWindow.cpp" line="5625"/>
         <source>Remote Repository</source>
         <translation>தொலை களஞ்சியம்</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5749"/>
+        <location filename="../../MainWindow.cpp" line="5790"/>
         <source>The specified commit ID was not found.</source>
         <translation>குறிப்பிட்ட கமிட் அடையாளம் கிடைக்கவில்லை.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5865"/>
+        <location filename="../../MainWindow.cpp" line="5906"/>
         <source>Failed to create a local branch.</source>
         <translation>உள்ளூர்க் கிளையை உருவாக்க முடியவில்லை.</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="5865"/>
+        <location filename="../../MainWindow.cpp" line="5906"/>
         <source>Do you want to jump to the existing commit?</source>
         <translation>ஏற்கெனவே உள்ள கிளை சுட்டும் கமிட்டிற்குச் செல்லவா?</translation>
     </message>
     <message>
-        <location filename="../../MainWindow.cpp" line="6729"/>
+        <location filename="../../MainWindow.cpp" line="6770"/>
         <source>Jump</source>
         <translation>தாவு</translation>
     </message>
@@ -3655,149 +3728,156 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
         <translation>...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="83"/>
+        <location filename="../../SelectAiModelDialog.ui" line="90"/>
         <source>Set as default</source>
         <translation>இயல்புநிலையாக அமை</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="92"/>
+        <location filename="../../SelectAiModelDialog.ui" line="99"/>
         <source>Up</source>
         <translation>மேலே</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="99"/>
+        <location filename="../../SelectAiModelDialog.ui" line="106"/>
         <source>Down</source>
         <translation>கீழே</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="177"/>
+        <location filename="../../SelectAiModelDialog.ui" line="80"/>
         <source>Load preset...</source>
         <translation>முன்னமைவை ஏற்று...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="197"/>
+        <location filename="../../SelectAiModelDialog.ui" line="184"/>
         <source>Test Hello</source>
         <translation>«Hello!» என அனுப்பிச் சோதி</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="231"/>
+        <location filename="../../SelectAiModelDialog.ui" line="218"/>
         <source>Name</source>
         <translation>பெயர்</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="248"/>
+        <location filename="../../SelectAiModelDialog.ui" line="235"/>
         <source>Provider</source>
         <translation>வழங்குநர்</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="258"/>
+        <location filename="../../SelectAiModelDialog.ui" line="245"/>
         <source>API type</source>
         <translation>API வகை</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="268"/>
+        <location filename="../../SelectAiModelDialog.ui" line="255"/>
         <source>Endpoint URL</source>
         <translation>API முனைய URL</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="278"/>
+        <location filename="../../SelectAiModelDialog.ui" line="265"/>
         <source>Credential</source>
         <translation>API விசை பெறும் முறை</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="300"/>
+        <location filename="../../SelectAiModelDialog.ui" line="287"/>
         <source>Environment value</source>
         <translation>சூழல் மாறியிலிருந்து பெறு</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="310"/>
+        <location filename="../../SelectAiModelDialog.ui" line="297"/>
         <source>Custom</source>
         <translation>பெட்டகத்திலுள்ள விசையைப் பயன்படுத்து</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="320"/>
+        <location filename="../../SelectAiModelDialog.ui" line="307"/>
         <source>Account</source>
         <translation>கணக்கு</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="327"/>
+        <location filename="../../SelectAiModelDialog.ui" line="314"/>
         <source>Symbol</source>
         <translation>விசையின் அடையாளப் பெயர்</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="334"/>
+        <location filename="../../SelectAiModelDialog.ui" line="321"/>
         <source>API key</source>
         <translation>API விசை</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="354"/>
+        <location filename="../../SelectAiModelDialog.ui" line="341"/>
         <source>Model</source>
         <translation>மாதிரியுரு</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="390"/>
+        <location filename="../../SelectAiModelDialog.ui" line="377"/>
         <source>Query models...</source>
         <translation>மாதிரிப் பட்டியலைப் பெறு...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="419"/>
+        <location filename="../../SelectAiModelDialog.ui" line="406"/>
         <source>Show API key</source>
         <translation>API விசையைக் காட்டு</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="439"/>
+        <location filename="../../SelectAiModelDialog.ui" line="426"/>
         <source>Manage API keys...</source>
         <translation>API விசைகளை நிர்வகி...</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="479"/>
+        <location filename="../../SelectAiModelDialog.ui" line="466"/>
         <source>OK</source>
         <translation>சரி</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.ui" line="489"/>
+        <location filename="../../SelectAiModelDialog.ui" line="476"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="464"/>
         <source>Cancel</source>
         <translation>ரத்துசெய்</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="428"/>
-        <location filename="../../SelectAiModelDialog.cpp" line="433"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="427"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="432"/>
         <source>Test AI Model</source>
         <translation>AI மாதிரியைச் சோதி</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="428"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="427"/>
         <source>Error: %1</source>
         <translation>பிழை: %1</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="472"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="464"/>
+        <source>Querying AI models...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../SelectAiModelDialog.cpp" line="465"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="476"/>
         <source>Query AI Models</source>
         <translation>AI மாதிரிப் பட்டியலைப் பெறுதல்</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="472"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="474"/>
         <source>Failed to query AI models. Please check your network connection and API credentials.</source>
         <translation>AI மாதிரிப் பட்டியலைப் பெற முடியவில்லை. பிணைய இணைப்பையும் API அங்கீகார விவரங்களையும் சரிபார்க்கவும்.</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="500"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="504"/>
         <source>&amp;Delete</source>
         <translation>நீக்கு(&amp;D)</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="790"/>
-        <location filename="../../SelectAiModelDialog.cpp" line="808"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="793"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="811"/>
         <source>AI Model Settings</source>
         <translation>AI மாதிரி அமைப்புகள்</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="790"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="793"/>
         <source>Could not read model settings or API keys. Existing files have been preserved.</source>
         <translation>மாதிரி அமைப்புகளையோ API விசைகளையோ படிக்க முடியவில்லை. ஏற்கெனவே உள்ள கோப்புகள் பாதுகாக்கப்பட்டுள்ளன.</translation>
     </message>
     <message>
-        <location filename="../../SelectAiModelDialog.cpp" line="808"/>
+        <location filename="../../SelectAiModelDialog.cpp" line="811"/>
         <source>Could not save model settings or API keys. Please retry; the dialog remains open.</source>
         <translation>மாதிரி அமைப்புகளையோ API விசைகளையோ சேமிக்க முடியவில்லை. இந்தச் சாளரத்தில் மீண்டும் முயலவும்.</translation>
     </message>
@@ -3865,7 +3945,7 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
     <message>
         <location filename="../../SelectCommandDialog.cpp" line="29"/>
         <source>Please select the &apos;%1&apos; command you want to use.</source>
-        <translation>நீங்கள் பயன்படுத்த விரும்பும் '%1' கட்டளையைத் தேர்ந்தெடுக்கவும்.</translation>
+        <translation>நீங்கள் பயன்படுத்த விரும்பும் &apos;%1&apos; கட்டளையைத் தேர்ந்தெடுக்கவும்.</translation>
     </message>
     <message>
         <location filename="../../SelectCommandDialog.cpp" line="58"/>
