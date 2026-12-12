@@ -13,7 +13,7 @@ namespace GenerativeAI {
 enum class ProviderID {
 	Invalid,
 	Custom,
-	OpenAI,
+	// OpenAI,
 	OpenAI_responses,
 	OpenAI_chat_completions,
 	Anthropic,
@@ -63,7 +63,7 @@ public:
 	{
 		switch (provider) {
 		case ProviderID::Custom:                  return case_Custom();
-		case ProviderID::OpenAI:                  return case_OpenAI();
+		// case ProviderID::OpenAI:                  return case_OpenAI();
 		case ProviderID::OpenAI_responses:        return case_OpenAI_responses();
 		case ProviderID::OpenAI_chat_completions: return case_OpenAI_chat_completions();
 		case ProviderID::Anthropic:               return case_Anthropic();

@@ -52,7 +52,7 @@ void setTextAndDeselect(QLineEdit *le, std::string const &text)
 std::vector<ProviderID> api_choices(ProviderID provider)
 {
 	switch (provider) {
-	case ProviderID::OpenAI: return {ProviderID::OpenAI_responses, ProviderID::OpenAI_chat_completions};
+	// case ProviderID::OpenAI: return {ProviderID::OpenAI_responses, ProviderID::OpenAI_chat_completions};
 	case ProviderID::OpenAI_responses: case ProviderID::OpenAI_chat_completions:
 	case ProviderID::Anthropic: case ProviderID::Google: case ProviderID::Cloudflare: return {provider};
 	case ProviderID::Custom: return {ProviderID::OpenAI_responses, ProviderID::OpenAI_chat_completions, ProviderID::Anthropic, ProviderID::Google, ProviderID::Cloudflare};
@@ -61,7 +61,7 @@ std::vector<ProviderID> api_choices(ProviderID provider)
 }
 void set_api_type(ModelConf &conf, ProviderID type)
 {
-	if (type == ProviderID::OpenAI) type = ProviderID::OpenAI_responses;
+	// if (type == ProviderID::OpenAI) type = ProviderID::OpenAI_responses;
 	conf.api_type = api_type_name(type);
 	conf.model.api_compatibility_override = type;
 }
@@ -526,7 +526,7 @@ void SelectAiModelDialog::selectItem(int row)
 	ui->comboBox_api_type->clear();
 	auto choices = api_choices(conf->model.provider_id());
 	auto type = conf->model.api_compatibility();
-	if (type == ProviderID::OpenAI) type = ProviderID::OpenAI_responses;
+	// if (type == ProviderID::OpenAI) type = ProviderID::OpenAI_responses;
 	if (std::find(choices.begin(), choices.end(), type) == choices.end()) choices.push_back(type);
 	for (auto api : choices) ui->comboBox_api_type->addItem(QString::fromStdString(api_type_name(api)), static_cast<int>(api));
 	ui->comboBox_api_type->setCurrentIndex(ui->comboBox_api_type->findData(static_cast<int>(type)));
