@@ -48,6 +48,8 @@ jobs:
       run: ruby prepare.rb
       
     - name: Build Guitar
+      env:
+        CLEAN_MECAB: "1"
       run: |
         ruby scripts/make_all.rb
         

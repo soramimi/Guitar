@@ -71,6 +71,10 @@ my_xxd matrixbin matrix.bin
 
 pushd mecab/mecab
 ./configure --enable-utf8-only
+# AppImage builds must not reuse objects compiled against another host's libc.
+if [[ ${CLEAN_MECAB:-0} == 1 ]]; then
+	make clean
+fi
 make -j8
 popd
 
