@@ -5,7 +5,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y apt-util
 	build-essential clang libc++-dev cmake \
 	libncurses6 \
 	python3 python3-pip ruby zstd libzstd-dev wget curl \
-	fuse \
+	fuse appstream desktop-file-utils file \
 	automake autoconf shtool libtool \
 	doxygen graphviz \
 	nkf universal-ctags \
