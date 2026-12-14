@@ -8,6 +8,17 @@ pushd $BASEDIR
 # 環境変数で qmake を上書きできるようにし、未指定時は qmake6 を使う。
 : "${QMAKE:=qmake6}"
 
+# 同梱している MeCab と辞書生成ツールをソースからビルドする。
+pushd mecab/mecab
+./configure --enable-utf8-only
+# AppImage builds must not reuse objects compiled against another host's libc.
+if [[ ${CLEAN_MECAB:-0} == 1 ]]; then
+	make clean
+fi
+make -j8
+popd
+MECAB_DICT_INDEX="$BASEDIR/mecab/mecab/src/mecab-dict-index"
+
 # UTF-8 の MeCab 辞書を組み立てる作業用ディレクトリ。
 
 DICDIR=utf8dic
@@ -43,14 +54,14 @@ cp userdic/* ${DICDIR}/
 
 # UTF-8 の MeCab バイナリ辞書を生成する。
 pushd ${DICDIR}
-/usr/lib/mecab/mecab-dict-index -c UTF-8 -f UTF-8
+"$MECAB_DICT_INDEX" -c UTF-8 -f UTF-8
 popd
 
 
 mkdir -p ${DICDIR}/reading
 cp utf8dic/unk.dic utf8dic/char.bin utf8dic/matrix.bin ${DICDIR}/reading/
 cp dicrc-reading ${DICDIR}/reading/dicrc
-/usr/lib/mecab/mecab-dict-index -d utf8dic -o ${DICDIR}/reading -s -c UTF-8 -f UTF-8 -F '%f[7]'
+"$MECAB_DICT_INDEX" -d utf8dic -o ${DICDIR}/reading -s -c UTF-8 -f UTF-8 -F '%f[7]'
 
 # 生成した辞書データを圧縮し、埋め込み用の C 配列へ変換する。
 
@@ -66,17 +77,6 @@ my_xxd unkdic unk.dic
 my_xxd charbin char.bin
 my_xxd sysdic sys.dic
 my_xxd matrixbin matrix.bin
-
-# 同梱している MeCab ライブラリをソースからビルドする。
-
-pushd mecab/mecab
-./configure --enable-utf8-only
-# AppImage builds must not reuse objects compiled against another host's libc.
-if [[ ${CLEAN_MECAB:-0} == 1 ]]; then
-	make clean
-fi
-make -j8
-popd
 
 function make2 () {
 	echo --- $1 $2

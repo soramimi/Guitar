@@ -39,7 +39,6 @@ jobs:
           libsecret-1-dev \
           qt6-base-dev \
           qt6-svg-dev \
-          mecab-utils \
           wget \
           desktop-file-utils \
           appstream
