@@ -12,7 +12,6 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y apt-util
 	qtbase5-dev libqt5svg5-dev \
 	qt6-base-dev libqt6svg6-dev libglu1-mesa-dev libbsd-dev libssl-dev \
 	libcurl4-openssl-dev \
-	mecab-utils \
 	libsodium-dev \
 	libsecret-1-dev \
 	&& rm -rf /var/lib/apt/lists/*

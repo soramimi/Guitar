@@ -19,13 +19,12 @@ sudo apt install \
   qmake6 qt6-base-dev qt6-svg-dev libqt6svg6-dev libqt6core5compat6-dev \
   zlib1g-dev libzstd-dev zstd \
   libssl-dev libsodium-dev libcurl4-openssl-dev libsecret-1-dev \
-  libgl1-mesa-dev \
-  mecab-utils
+  libgl1-mesa-dev
 ```
 
 - `ruby` runs the build scripts (`scripts/make_all.rb`, `prepare.rb`).
 - `autoconf`, `automake` and `libtool` are used to build libmagic (`file`) and oniguruma bundled with FileTypePlugin.
-- `mecab-utils` provides `/usr/lib/mecab/mecab-dict-index`, and `zstd`, `iconv`, `perl` and `gzip` are used to build the dictionary embedded in IncrementalSearchPlugin.
+- IncrementalSearchPlugin uses the bundled MeCab and requires `iconv`, `gzip`, `zstd` and `perl` to prepare the embedded dictionary. No system MeCab installation is required.
 
 ## Clone the Repository
 
@@ -93,7 +92,7 @@ NO_DEBUG=1 bash build-gcc.sh
 cd ../..
 ```
 
-This converts the MeCab dictionary to UTF-8, builds and compresses it, builds the bundled MeCab, and then builds the plugin.
+The script first builds the bundled MeCab with `--enable-utf8-only`. It converts IPADIC to UTF-8 and uses the resulting `mecab/mecab/src/mecab-dict-index` to generate both the full dictionary and the reading-only dictionary. It then compresses the reading-only dictionary and embeds it in the plugin.
 
 ### 4. Build Guitar
 
