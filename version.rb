@@ -16,7 +16,7 @@ $version_d = 0
 
 # History
 #
-# v1.5.0 (Unreleased)
+# v1.5.0 2026-12-14
 # - Overhaul generative AI model management: discover and test models, add and reorder entries, and choose a default model
 # - Improve custom provider configuration, add support for PLaMo, OrcaRouter, Requesty, and Kilo Gateway, and update model presets
 # - Store AI API keys in an encrypted local vault and generate commit messages from staged changes
