@@ -32,6 +32,7 @@ incrementalsearchplugin5:
 deb: build
 	cd /Guitar/packaging/deb && ruby mk-deb.rb
 
+appimage: export CLEAN_MECAB = 1
 appimage: build
 	bash make-appimage.sh
 
