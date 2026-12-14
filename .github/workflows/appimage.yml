@@ -39,7 +39,6 @@ jobs:
           libsecret-1-dev \
           qt6-base-dev \
           qt6-svg-dev \
-          mecab-utils \
           wget \
           desktop-file-utils \
           appstream
@@ -48,6 +47,8 @@ jobs:
       run: ruby prepare.rb
       
     - name: Build Guitar
+      env:
+        CLEAN_MECAB: "1"
       run: |
         ruby scripts/make_all.rb
         

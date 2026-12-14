@@ -33,8 +33,7 @@ jobs:
           qt6-svg-dev \
           libcurl4-openssl-dev \
           libsecret-1-dev \
-          libgtest-dev \
-          mecab-utils
+          libgtest-dev
           
     - name: Test nightly deployment without network
       run: ruby scripts/test_nightly_deploy.rb
