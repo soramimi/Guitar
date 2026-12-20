@@ -39,8 +39,13 @@ private:
 		QUrl url(QString::fromStdString(request.url().full_request()), QUrl::StrictMode);
 		if (!url.isValid() || url.host().isEmpty() || url.port(80) == 0 || (url.scheme() != "https" && url.scheme() != "http")) return fail(Error::InvalidUrl);
 		QNetworkAccessManager manager;
-		const auto proxy = ai_proxy::resolve(url);
+		auto proxy = ai_proxy::resolve(url);
 		if (!proxy) return fail(Error::InvalidProxy);
+		// Qt's proxy hostname lookup can reject IPv6 literals before connecting.
+		// Numeric addresses require no name lookup and use SOCKS address fields.
+		if (proxy->type() == QNetworkProxy::Socks5Proxy && !QHostAddress(url.host()).isNull()) {
+			proxy->setCapabilities(proxy->capabilities() & ~QNetworkProxy::HostNameLookupCapability);
+		}
 		manager.setProxy(*proxy);
 		QNetworkRequest req(url);
 		req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);

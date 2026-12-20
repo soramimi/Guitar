@@ -1237,7 +1237,7 @@ AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string c
 			}
 #if !USE_AI_HTTP
 			// Do not expose a plain HTTP proxy's error page in diagnostics.
-			if (ret / 100 == 2 || url.scheme() == "https" || !webcx.http_proxy())
+			if (ret / 100 == 2 || url.scheme() == "https" || !webcx.http_proxy() || webcx.http_proxy()->socks5())
 #endif
 			{
 				response_json.assign(http.content_data(), http.content_length());

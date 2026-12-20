@@ -53,7 +53,7 @@ int main(int argc, char **argv)
 	const std::string backend = argv[1];
 	const std::string scenario = argv[2];
 	InetClient::Request request(argv[3]);
-	if (scenario == "proxy") {
+	if (scenario == "proxy" || scenario == "legacy") {
 		request.add_header("Authorization: Bearer DUMMY_ORIGIN");
 		request.add_header("proxy-Authorization: DUMMY_INJECTED");
 	}
@@ -100,7 +100,8 @@ int main(int argc, char **argv)
 			return 0;
 		}
 		WebContext context;
-		if (scenario == "proxy" && !ai_proxy::configure(context, QUrl(argv[3]))) return 13;
+		if ((scenario == "proxy" || scenario.starts_with("socks-")) && !ai_proxy::configure(context, QUrl(argv[3]))) return 13;
+		if (scenario == "legacy") context.set_http_proxy(std::getenv("HTTP_PROXY"));
 		WebClient client(&context);
 		if (scenario == "bounded") {
 			WebClient::RequestOption opt;
@@ -156,7 +157,9 @@ int main(int argc, char **argv)
 				stall_connect = true;
 			}
 #endif
-			if (scenario.starts_with("proxy-")) {
+			if (scenario.starts_with("socks-")) {
+				stage = Stage::Proxy;
+			} else if (scenario.starts_with("proxy-")) {
 				context.set_https_proxy(argv[3]);
 				request = InetClient::Request("https://target.invalid/");
 				stage = Stage::Proxy;
@@ -181,6 +184,7 @@ int main(int argc, char **argv)
 				return 10;
 			}
 			token->store(false);
+			context.set_proxy({});
 			return client.get(InetClient::Request(std::getenv("PROBE_RETRY"))) == 200 ? 0 : 11;
 		}
 		run(client);

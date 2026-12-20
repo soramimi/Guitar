@@ -442,6 +442,7 @@ void WebClient::clear_error()
 int WebClient::get_port(InetClient::URL const *url)
 {
 	if (url->port() > 0) return url->port();
+	if (url->scheme() == "socks5") return 1080;
 	return url->is_ssl() ? 443 : 80;
 }
 
@@ -523,11 +524,12 @@ std::string WebClient::make_http_request(InetClient::Request const &url, InetCli
 	str = postdata ? "POST " : "GET ";
 
 	// Fragments are client-side only. Leave escaped path and query bytes intact.
-	const auto &target = proxy && !https ? url.url().full_request() : url.url().path();
+	const bool forward = proxy && !proxy->socks5() && !https;
+	const auto &target = forward ? url.url().full_request() : url.url().path();
 	str.append(target, 0, target.find('#'));
 	str += m->http_version == HTTP_1_1 ? " HTTP/1.1\r\n" : " HTTP/1.0\r\n";
 
-	if (proxy && !https) str += proxy_authorization(*proxy);
+	if (forward) str += proxy_authorization(*proxy);
 	for (std::string const &s: m->request_header) {
 		str += s;
 		str += "\r\n";
@@ -641,6 +643,78 @@ int http_status(std::string_view line)
 		throw InetClient::Error("Invalid HTTP status", InetClient::Error::Protocol);
 	}
 	return status;
+}
+
+// Read exactly one SOCKS5 field. Do not consume bytes belonging to the tunnel.
+std::string proxy_read(WebRequestState const &state, socket_t fd, int size)
+{
+	std::string bytes(size, '\0');
+	int pos = 0;
+	while (pos < size) {
+		int n = socket_io(state, fd, POLLIN, [&] { return recv(fd, bytes.data() + pos, size - pos, 0); });
+		if (n <= 0) throw InetClient::Error("Incomplete SOCKS5 response", InetClient::Error::Protocol);
+		pos += n;
+	}
+	return bytes;
+}
+
+void socks5_connect(WebRequestState &state, socket_t fd, WebProxy const &proxy, std::string const &host, int port)
+{
+	using Error = InetClient::Error;
+	state.enter(Error::Stage::Proxy);
+	auto send_packet = [&](std::string const &bytes) {
+		send_all(state, fd, nullptr, bytes.data(), bytes.size());
+	};
+	const bool auth = !proxy.user.empty();
+	if (proxy.user.empty() != proxy.password.empty() || proxy.user.size() > 255 || proxy.password.size() > 255) {
+		throw Error("Invalid SOCKS5 credentials", Error::ProxyAuthenticationRequired);
+	}
+
+	std::string request("\x05\x01\x00", 3);
+	unsigned char address[16];
+	if (inet_pton(AF_INET, host.c_str(), address) == 1) {
+		request += '\x01';
+		request.append(reinterpret_cast<char *>(address), 4);
+	} else if (inet_pton(AF_INET6, host.c_str(), address) == 1) {
+		request += '\x04';
+		request.append(reinterpret_cast<char *>(address), 16);
+	} else {
+		// Domain names are resolved by the proxy, never by the local resolver.
+		if (host.empty() || host.size() > 255 || host.find(':') != std::string::npos) {
+			throw Error("Invalid SOCKS5 destination", Error::Protocol);
+		}
+		request += '\x03';
+		request += static_cast<char>(host.size());
+		request += host;
+	}
+	request += static_cast<char>(port >> 8);
+	request += static_cast<char>(port & 255);
+
+	// Offer only the configured method. Never downgrade an authenticated session.
+	const char method = auth ? 2 : 0;
+	send_packet({'\x05', '\x01', method});
+	auto choice = proxy_read(state, fd, 2);
+	if (choice[0] != 5) throw Error("Invalid SOCKS5 version", Error::Protocol);
+	if (choice[1] != method) throw Error("SOCKS5 method rejected", Error::ProxyAuthenticationRequired);
+	if (auth) {
+		send_packet(std::string(1, '\x01') + static_cast<char>(proxy.user.size()) + proxy.user
+		            + static_cast<char>(proxy.password.size()) + proxy.password);
+		auto reply = proxy_read(state, fd, 2);
+		if (reply[0] != 1 || reply[1] != 0) throw Error("SOCKS5 authentication failed", Error::ProxyAuthenticationRequired);
+	}
+
+	send_packet(request);
+	const auto reply = proxy_read(state, fd, 4);
+	if (reply[0] != 5 || reply[2] != 0) throw Error("Invalid SOCKS5 reply", Error::Protocol);
+	if (reply[1] != 0) throw Error("SOCKS5 connection failed", reply[1] == 5 ? Error::ConnectionRefused : Error::Network);
+	int length = 0;
+	switch (reply[3]) {
+	case 1: length = 4; break;
+	case 4: length = 16; break;
+	case 3: length = static_cast<unsigned char>(proxy_read(state, fd, 1)[0]); break;
+	}
+	if (!length) throw Error("Invalid SOCKS5 bound address", Error::Protocol);
+	proxy_read(state, fd, length + 2);
 }
 
 void connect_tunnel(WebRequestState const &state, socket_t sock, WebProxy const &proxy, std::string const &target)
@@ -941,6 +1015,7 @@ bool connecting(int error)
 
 Socket inet_connect(std::string const &host, int port, WebRequestState &state)
 {
+	if (host.empty()) throw Error("Missing connection host", Error::Protocol);
 	auto lookup = resolve_host(host, port, state);
 	std::vector<Socket> candidates;
 	std::vector<PollFd> fds;
@@ -1025,12 +1100,15 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 	std::string hostname = server_req.url().host();
 	int port = get_port(&server_req.url());
 
-	m->keep_alive = opt.keep_alive && !m->ssl && hostname == m->last_host_name && port == m->last_port;
+	m->keep_alive = opt.keep_alive && !(proxy && proxy->socks5()) && !m->ssl && hostname == m->last_host_name && port == m->last_port;
 	if (!m->keep_alive) close();
 
 	Socket connection = std::move(m->sock);
 	if (connection.get() == INVALID_SOCKET) {
 		connection = inet_connect(hostname, port, state);
+		if (proxy && proxy->socks5()) {
+			socks5_connect(state, connection.get(), *proxy, request.url().host(), get_port(&request.url()));
+		}
 	}
 	m->last_host_name = hostname;
 	m->last_port = port;
@@ -1049,7 +1127,7 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 	receive_(opt, [&](char *ptr, int len) {
 		return socket_io(state, connection.get(), POLLIN, [&] { return recv(connection.get(), ptr, len, 0); });
 	});
-	if (m->keep_alive) m->sock = std::move(connection);
+	if (m->keep_alive && !(proxy && proxy->socks5())) m->sock = std::move(connection);
 	return true;
 }
 
@@ -1077,7 +1155,7 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	int tls_port = get_port(&request_req.url());
 	bool strict = m->webcx->m->strict_certificate_verification;
 
-	m->keep_alive = opt.keep_alive && m->ssl && hostname == m->last_host_name && port == m->last_port
+	m->keep_alive = opt.keep_alive && !(proxy && proxy->socks5()) && m->ssl && hostname == m->last_host_name && port == m->last_port
 			&& tls_host == m->last_tls_host && tls_port == m->last_tls_port
 			&& (!strict || (SSL_get_verify_mode(m->ssl.get()) & SSL_VERIFY_PEER));
 	if (!m->keep_alive) close();
@@ -1087,7 +1165,9 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	if (!session) {
 		connection = inet_connect(hostname, port, state);
 		const auto sock = connection.get();
-		if (proxy) {
+		if (proxy && proxy->socks5()) {
+			socks5_connect(state, sock, *proxy, tls_host, tls_port);
+		} else if (proxy) {
 			state.enter(Stage::Proxy);
 			connect_tunnel(state, sock, *proxy, http_host(tls_host) + ":" + std::to_string(tls_port));
 		}
@@ -1130,7 +1210,7 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	receive_(opt, [&](char *ptr, int len) {
 		return tls_io(state, connection.get(), session.get(), [&] { return SSL_read(session.get(), ptr, len); });
 	});
-	if (m->keep_alive) {
+	if (m->keep_alive && !(proxy && proxy->socks5())) {
 		m->sock = std::move(connection);
 		m->ssl = std::move(session);
 	} else {
@@ -1381,16 +1461,53 @@ void WebContext::set_proxy(WebProxy const &proxy)
 	m->allow_http_proxy_fallback = false;
 }
 
+// The legacy string setters also accept SOCKS5 URLs with escaped user info.
+// Keep credentials separate from the server address used for DNS and routing.
+static WebProxy proxy_from_url(std::string const &server)
+{
+	WebProxy proxy{server, {}, {}};
+	if (!proxy.socks5()) return proxy;
+	constexpr size_t start = std::string_view("socks5://").size();
+	const auto at = server.find('@', start);
+	if (at == server.npos) return proxy;
+	auto decode = [](std::string_view value) {
+		std::string result;
+		for (size_t i = 0; i < value.size(); ++i) {
+			if (value[i] != '%') {
+				result += value[i];
+				continue;
+			}
+			if (value.size() - i < 3) return std::string{};
+			unsigned byte = 0;
+			const auto end = value.data() + i + 3;
+			if (std::from_chars(end - 2, end, byte, 16).ptr != end) return std::string{};
+			result += static_cast<char>(byte);
+			i += 2;
+		}
+		return result;
+	};
+	const auto info = std::string_view(server).substr(start, at - start);
+	auto sep = info.find(':');
+	if (sep != info.npos && info.find_first_of("/?#") == info.npos) {
+		proxy.user = decode(info.substr(0, sep));
+		proxy.password = decode(info.substr(sep + 1));
+	}
+	if (proxy.user.empty() || proxy.password.empty()) {
+		// Invalid settings must not fall back to anonymous or direct access.
+		return {"socks5://", {}, {}};
+	}
+	proxy.server.erase(start, at + 1 - start);
+	return proxy;
+}
+
 void WebContext::set_http_proxy(std::string const &proxy)
 {
-	m->http_proxy = WebProxy();
-	m->http_proxy.server = proxy;
+	m->http_proxy = proxy_from_url(proxy);
 }
 
 void WebContext::set_https_proxy(std::string const &proxy, bool allow_http_fallback)
 {
-	m->https_proxy = WebProxy();
-	m->https_proxy.server = proxy;
+	m->https_proxy = proxy_from_url(proxy);
 	m->allow_http_proxy_fallback = allow_http_fallback;
 }
 

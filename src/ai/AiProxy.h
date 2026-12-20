@@ -36,9 +36,10 @@ inline bool configure(WebContext &context, const QUrl &url)
 		context.set_proxy({});
 		return true;
 	}
-	if (proxy->type() != QNetworkProxy::HttpProxy) return false;
+	const bool socks = proxy->type() == QNetworkProxy::Socks5Proxy;
+	if (!socks && proxy->type() != QNetworkProxy::HttpProxy) return false;
 	QUrl server;
-	server.setScheme("http");
+	server.setScheme(socks ? "socks5" : "http");
 	server.setHost(proxy->hostName());
 	server.setPort(proxy->port());
 	if (!server.isValid() || server.host().isEmpty()) return false;

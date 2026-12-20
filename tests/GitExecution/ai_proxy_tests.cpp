@@ -95,6 +95,9 @@ TEST(AiProxyParsing, ValidatesPortsAndKeepsProxyDefaults)
     EXPECT_EQ(socks->user().toStdString(), "dummy");
     EXPECT_EQ(socks->password().toStdString(), "p@ss");
 
+    EXPECT_FALSE(qt_proxy::parse("socks5://user@proxy.invalid"));
+    EXPECT_FALSE(qt_proxy::parse("socks5://user:" + QString(256, 'x') + "@proxy.invalid"));
+    EXPECT_FALSE(qt_proxy::parse("socks5://" + QString(128, QChar(0x00e9)) + ":pass@proxy.invalid"));
     for (const auto *value : {"http://127.0.0.1:", "http://127.0.0.1:/", "http://127.0.0.1:?",
                               "socks5://[::1]:", "http://127.0.0.1:0", "http://127.0.0.1:65536",
                               "http://127.0.0.1:80abc", "https://127.0.0.1:8080"}) {
@@ -208,7 +211,9 @@ TEST_F(AiProxy, SendsHttpThroughSocks5)
             }
             if (stage == 2 && input.contains("\r\n\r\n")) {
                 sent = input;
-                socket->write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                const QByteArray body = R"({"data":[{"id":"demo"}]})";
+                socket->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) +
+                              "\r\nConnection: close\r\n\r\n" + body);
                 socket->disconnectFromHost();
             }
         });
@@ -217,6 +222,14 @@ TEST_F(AiProxy, SendsHttpThroughSocks5)
     AiHttp http({}, 1500);
     EXPECT_EQ(http.get(InetClient::Request("http://0.0.0.0:1/probe")), 200);
     EXPECT_TRUE(sent.startsWith("GET /probe HTTP/"));
+    sent.clear();
+    GenerativeAI::Model model(GenerativeAI::ProviderID::Custom, "demo");
+    model.set_endpoint_url("http://0.0.0.0:1/v1/chat/completions");
+    AiApiBridge bridge(model, {"DUMMY_TOKEN"});
+    bridge.set_timeout_seconds(2);
+    EXPECT_TRUE(bridge.queryModels());
+    EXPECT_TRUE(sent.startsWith("GET /v1/models HTTP/"));
+    EXPECT_FALSE(sent.toLower().contains("proxy-authorization"));
 }
 
 TEST_F(AiProxy, BridgeUsesSelectedRouteAndDestinationAuthority)

@@ -82,7 +82,10 @@ inline std::optional<QNetworkProxy> parse(QString server)
 	const bool socks = url.scheme() == "socks5";
 	const int port = url.port(socks ? 1080 : 8080);
 	if (url.hasQuery() || url.hasFragment() || (!url.path().isEmpty() && url.path() != "/")) return {};
-	if (url.userName().contains(':') || (url.userName().isEmpty() && !url.password().isEmpty())) return {};
+	if (socks) {
+		if (url.userName().isEmpty() != url.password().isEmpty() ||
+		        url.userName().toUtf8().size() > 255 || url.password().toUtf8().size() > 255) return {};
+	} else if (url.userName().contains(':') || (url.userName().isEmpty() && !url.password().isEmpty())) return {};
 	if (!url.isValid() || url.host().isEmpty() || port < 1 || port > 65535 || (!socks && url.scheme() != "http")) return {};
 	return QNetworkProxy(socks ? QNetworkProxy::Socks5Proxy : QNetworkProxy::HttpProxy,
 	                     url.host(), port, url.userName(), url.password());

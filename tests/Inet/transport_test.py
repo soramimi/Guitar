@@ -1,5 +1,7 @@
 """Run each request in a child. subprocess.run kills and reaps a hung probe."""
 import http.server
+import ipaddress
+import socketserver
 import os
 from pathlib import Path
 import ssl
@@ -80,6 +82,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.reply(200, body)
 
     def do_GET(self):
+        if isinstance(getattr(self.server, "target", None), tuple) and self.path != "/auth":
+            self.reply(400, b"")
+            return
         if self.path.startswith("http://target.invalid:8345/"):
             if not self.authenticate():
                 return
@@ -147,6 +152,72 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+class SocksHandler(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.connection.settimeout(3)
+        mode = self.server.mode
+        read = self.rfile.read
+
+        def reply(stage, data):
+            self.server.stage = stage
+            if mode == "stall-" + stage:
+                time.sleep(2)
+                return False
+            self.wfile.write(data[:1])
+            time.sleep(0.005)
+            self.wfile.write(data[1:])
+            return True
+
+        if read(1) != b"\x05":
+            return
+        methods = read(read(1)[0])
+        method = 0 if mode in ("anonymous", "downgrade") else 2
+        if mode == "reject":
+            method = 255
+        self.server.methods = methods
+        if not reply("method", bytes((5, method))) or method == 255:
+            return
+        if method == 2:
+            if read(1) != b"\x01":
+                return
+            user = read(read(1)[0])
+            password = read(read(1)[0])
+            valid = user == b"dummy" and password == b"p@ss" and mode != "denied"
+            if not reply("auth", bytes((1, int(not valid)))) or not valid:
+                return
+        if read(3) != b"\x05\x01\x00":
+            return
+        kind = read(1)[0]
+        if kind == 3:
+            host = read(read(1)[0]).decode("ascii")
+        elif kind in (1, 4):
+            host = str(ipaddress.ip_address(read(4 if kind == 1 else 16)))
+        else:
+            return
+        port = int.from_bytes(read(2), "big")
+        self.server.target = (kind, host, port)
+        if mode in ("failed", "bad-version", "bad-type", "bad-reserved", "empty-domain", "truncated"):
+            self.wfile.write({
+                "failed": b"\x05\x05\x00\x01",
+                "bad-version": b"\x04\x00\x00\x01",
+                "bad-type": b"\x05\x00\x00\x02",
+                "bad-reserved": b"\x05\x00\x01\x01",
+                "empty-domain": b"\x05\x00\x00\x03\x00",
+                "truncated": b"\x05\x00\x00\x04\x01",
+            }[mode])
+            return
+        if not reply("connect", bytes((5, 0, 0, kind))):
+            return
+        bound = {1: bytes(4), 4: bytes(16), 3: b"\x03abc"}[kind]
+        if not reply("address", bound + b"\x00\x50"):
+            return
+        if port == 8443:
+            with self.server.tls.wrap_socket(self.connection, server_side=True) as tls:
+                Handler(tls, self.client_address, self.server)
+        else:
+            Handler(self.connection, self.client_address, self.server)
+
+
 class SilentHandler(http.server.BaseHTTPRequestHandler):
     def handle(self):
         time.sleep(2)
@@ -184,11 +255,11 @@ class TransportTest(unittest.TestCase):
         cls.addClassCleanup(server.shutdown)
         return ("https" if tls else "http") + f"://127.0.0.1:{server.server_port}"
 
-    def probe(self, backend, scenario, url, trust=False):
+    def probe(self, backend, scenario, url, trust=False, proxy=None):
         env = {**os.environ, "NO_PROXY": "*", "PROBE_RETRY": self.http + "/200"}
         env.pop("PROBE_CA", None)
-        if scenario == "proxy":
-            proxy = self.http.replace("127.", "dummy:p%40ss@127.")
+        if scenario == "proxy" or proxy:
+            proxy = proxy or self.http.replace("127.", "dummy:p%40ss@127.")
             env.update(HTTP_PROXY=proxy, HTTPS_PROXY=proxy, NO_PROXY="", no_proxy="")
         if trust:
             env["PROBE_CA"] = self.cert
@@ -223,6 +294,59 @@ class TransportTest(unittest.TestCase):
                                ("read", self.https + "/drip")):
                 with self.subTest(stage=stage, reason=reason, url=url):
                     self.probe("web", stage + "-" + reason, url.replace("127.0.0.1", "localhost"), trust=True)
+
+    def socks(self, mode):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SocksHandler)
+        server.mode, server.stage, server.target = mode, None, None
+        server.tls = self.tls
+        thread = threading.Thread(target=server.serve_forever, args=(0.02,))
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        auth = "" if mode == "anonymous" else "dummy:p%40ss@"
+        return server, f"socks5://{auth}127.0.0.1:{server.server_port}"
+
+    def test_socks5_routes(self):
+        for mode in ("anonymous", "authenticated"):
+            server, proxy = self.socks(mode)
+            for backend in ("web", "qt"):
+                for kind, host, port in ((1, "192.0.2.10", 8080), (4, "2001:db8::1", 8080),
+                                         (3, "target.invalid", 8080), (3, "target.invalid", 8443)):
+                    with self.subTest(mode=mode, backend=backend, host=host, port=port):
+                        scheme = "https" if port == 8443 else "http"
+                        authority = f"[{host}]" if kind == 4 else host
+                        url = f"{scheme}://{authority}:{port}/auth"
+                        server.stage = server.target = None
+                        result = self.probe(backend, "proxy", url, trust=True, proxy=proxy)
+                        self.assertEqual(result, b"200 ok", (server.stage, server.target))
+                        self.assertEqual(server.target, (kind, host, port))
+                        if backend == "web":
+                            self.assertEqual(server.methods, b"\x00" if mode == "anonymous" else b"\x02")
+
+    def test_socks5_url_settings(self):
+        server, proxy = self.socks("authenticated")
+        for url in ("http://target.invalid/auth", "https://target.invalid:8443/auth"):
+            self.assertEqual(self.probe("web", "legacy", url, trust=True, proxy=proxy), b"200 ok")
+        self.assertEqual(server.methods, b"\x02")
+
+    def test_socks5_rejects_bad_replies(self):
+        for mode in ("reject", "downgrade", "denied", "failed", "bad-type", "bad-version",
+                     "bad-reserved", "empty-domain", "truncated"):
+            with self.subTest(mode=mode):
+                server, proxy = self.socks(mode)
+                self.assertEqual(self.probe("web", "proxy", "http://target.invalid/auth", proxy=proxy), b"-1 ")
+                self.assertIsNotNone(server.stage)
+                if mode in ("reject", "downgrade", "denied"):
+                    self.assertIsNone(server.target)
+
+    def test_socks5_interruption(self):
+        for stage in ("method", "auth", "connect", "address"):
+            for reason in ("timeout", "cancel"):
+                with self.subTest(stage=stage, reason=reason):
+                    server, proxy = self.socks("stall-" + stage)
+                    self.probe("web", "socks-" + reason, "https://target.invalid/", proxy=proxy)
+                    self.assertEqual(server.stage, stage)
 
     def test_proxy_authentication(self):
         for backend in ("web", "qt"):

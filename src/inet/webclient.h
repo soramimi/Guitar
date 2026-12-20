@@ -34,6 +34,7 @@ public:
 	std::string server;
 	std::string user;
 	std::string password;
+	bool socks5() const { return server.starts_with("socks5://"); }
 	bool empty() const
 	{
 		return server.empty();
