@@ -89,7 +89,7 @@ private:
 	struct Private;
 	Private *m;
 	void clear_error();
-	static int get_port(InetClient::URL const *url, char const *scheme, char const *protocol);
+	static int get_port(InetClient::URL const *url);
         void set_default_header(InetClient::Request const &url, bool is_standard_port, InetClient::Post const *postdata, const RequestOption &opt);
 	std::string make_http_request(InetClient::Request const &url, InetClient::Post const *postdata, const WebProxy *proxy, bool https);
 	void parse_http_header(char const *begin, char const *end, std::vector<std::string> *header);

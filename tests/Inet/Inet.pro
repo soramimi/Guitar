@@ -14,3 +14,5 @@ win32 {
 } else {
     LIBS += -lssl -lcrypto
 }
+
+linux:QMAKE_LFLAGS += -Wl,--wrap=getaddrinfo

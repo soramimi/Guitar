@@ -1,5 +1,7 @@
 
-#include "inetresolver.h"
+#ifndef _WIN32
+#include <arpa/inet.h>
+#endif
 #include <inet/webclient.h>
 #include <algorithm>
 #include <chrono>
@@ -439,25 +441,10 @@ void WebClient::clear_error()
 	m->error = {};
 }
 
-int WebClient::get_port(InetClient::URL const *url, char const *scheme, char const *protocol)
+int WebClient::get_port(InetClient::URL const *url)
 {
-	int port = url->port();
-	if (port < 1 || port > 65535) {
-		struct servent *s;
-		s = getservbyname(url->scheme().c_str(), protocol);
-		if (s) {
-			port = ntohs(s->s_port);
-		} else {
-			s = getservbyname(scheme, protocol);
-			if (s) {
-				port = ntohs(s->s_port);
-			}
-		}
-		if (port < 1 || port > 65535) {
-			port = 80;
-		}
-	}
-	return port;
+	if (url->port() > 0) return url->port();
+	return url->is_ssl() ? 443 : 80;
 }
 
 static inline std::string to_s(size_t n)
@@ -912,110 +899,179 @@ void WebClient::receive_(RequestOption const &opt, std::function<int(char *, int
 	}
 }
 
-static socket_t inet_connect(std::string const &hostname, int port)
-{
-	socket_t sock = INVALID_SOCKET;
-	InetResolver::Addr addr;
+namespace {
 
+using Error = InetClient::Error;
+using Stage = Error::Stage;
+
+struct Address {
+	sockaddr_storage bytes{};
+	int length = 0;
+};
+
+struct Lookup {
 	std::mutex mutex;
-	std::condition_variable cv;
+	std::condition_variable changed;
+	std::vector<Address> ready;
+	int pending = 0;
+};
 
-	auto Check = [&](){
-		std::lock_guard lock(mutex);
-		return !addr; // Continue if addr is not yet set
-	};
+// getaddrinfo has no portable cancellation. Only DNS runs outside the caller:
+// workers own their input and output, never a client, socket or request reference.
+// No backlog: at most eight pairs of lookups can outlive their requests.
+std::atomic<int> active_lookups{0};
 
-	auto Connect4 = [&](int delay){
-		bool ret = false;
-		if (Check()) {
-			InetResolver::Addr addr4;
-			if (InetResolver().resolve(hostname.data(), InetResolver::IN4, &addr4) && addr4) {
-				if (delay > 0) {
-					std::unique_lock lock(mutex);
-					cv.wait_for(lock, std::chrono::milliseconds(delay));
-				}
-				if (Check()) {
-					struct sockaddr_in host;
-					memset((char *)&host, 0, sizeof(host));
-					host.sin_family = AF_INET;
-					host.sin_addr = *(in_addr const *)addr4.to_in4(0);
-					host.sin_port = htons(port);
-					socket_t sock4 = socket(AF_INET, SOCK_STREAM, 0);
-					if (sock4 != INVALID_SOCKET) {
-						if (Check()) {
-							if (connect(sock4, (struct sockaddr *)&host, sizeof(host)) != SOCKET_ERROR) {
-								std::lock_guard lock(mutex);
-								if (!addr) {
-									addr = addr4;
-									sock = sock4;
-									ret = true;
-								}
-							}
-						}
-						if (!ret) {
-							closesocket(sock4);
-						}
-					}
-				}
+void resolve_family(std::shared_ptr<Lookup> lookup, std::string host, int family, int port)
+{
+	addrinfo hints{};
+	hints.ai_family = family;
+	hints.ai_socktype = SOCK_STREAM;
+	hints.ai_flags = AI_NUMERICSERV;
+	addrinfo *list = nullptr;
+	try {
+		if (getaddrinfo(host.c_str(), std::to_string(port).c_str(), &hints, &list) == 0) {
+			std::unique_ptr<addrinfo, decltype(&freeaddrinfo)> owner(list, freeaddrinfo);
+			std::lock_guard lock(lookup->mutex);
+			for (auto *it = list; it && lookup->ready.size() < 32; it = it->ai_next) {
+				if (!it->ai_addr || it->ai_addrlen > sizeof(sockaddr_storage)) continue;
+				Address address;
+				address.length = (int)it->ai_addrlen;
+				memcpy(&address.bytes, it->ai_addr, address.length);
+				lookup->ready.push_back(address);
 			}
 		}
-		cv.notify_all();
-		return ret;
-	};
-
-	auto Connect6 = [&](int delay){
-		bool ret = false;
-		if (Check()) {
-			InetResolver::Addr addr6;
-			if (InetResolver().resolve(hostname.data(), InetResolver::IN6, &addr6) && addr6) {
-				if (delay > 0) {
-					std::unique_lock lock(mutex);
-					cv.wait_for(lock, std::chrono::milliseconds(delay));
-				}
-				if (Check()) {
-					struct sockaddr_in6 host;
-					memset((char *)&host, 0, sizeof(host));
-					host.sin6_family = AF_INET6;
-					host.sin6_addr = *(in6_addr const *)addr6.to_in6(0);
-					host.sin6_port = htons(port);
-					socket_t sock6 = socket(AF_INET6, SOCK_STREAM, 0);
-					if (sock6 != INVALID_SOCKET) {
-						if (Check()) {
-							if (connect(sock6, (struct sockaddr *)&host, sizeof(host)) != SOCKET_ERROR) {
-								std::lock_guard lock(mutex);
-								if (!addr) {
-									addr = addr6;
-									sock = sock6;
-									ret = true;
-								}
-							}
-						}
-						if (!ret) {
-							closesocket(sock6);
-						}
-					}
-				}
-			}
-		}
-		cv.notify_all();
-		return ret;
-	};
-
-	std::thread thread6([&](){
-		Connect6(0);
-	});
-	std::thread thread4([&](){
-		Connect4(50);
-	});
-	{
-		std::unique_lock lock(mutex);
-		cv.wait(lock);
+	} catch (std::bad_alloc const &) {
+		// Publish completion even if no addresses could be stored.
 	}
-	thread4.join();
-	thread6.join();
-
-	return sock;
+	{
+		std::lock_guard lock(lookup->mutex);
+		--lookup->pending;
+	}
+	--active_lookups;
+	lookup->changed.notify_one();
 }
+
+std::shared_ptr<Lookup> resolve_host(std::string const &host, int port, WebRequestState &state)
+{
+	state.enter(Stage::Resolve);
+	auto lookup = std::make_shared<Lookup>();
+	Address literal;
+	auto *v4 = reinterpret_cast<sockaddr_in *>(&literal.bytes);
+	auto *v6 = reinterpret_cast<sockaddr_in6 *>(&literal.bytes);
+	if (inet_pton(AF_INET, host.c_str(), &v4->sin_addr) == 1) {
+		v4->sin_family = AF_INET;
+		v4->sin_port = htons(port);
+		literal.length = sizeof(*v4);
+	} else if (inet_pton(AF_INET6, host.c_str(), &v6->sin6_addr) == 1) {
+		v6->sin6_family = AF_INET6;
+		v6->sin6_port = htons(port);
+		literal.length = sizeof(*v6);
+	}
+	if (literal.length) {
+		lookup->ready.push_back(literal);
+		return lookup;
+	}
+
+	// Reserve both slots before starting either family. A stalled resolver
+	// cannot cause unbounded thread creation, even with repeated cancellations.
+	if (active_lookups.fetch_add(2) > 14) {
+		active_lookups -= 2;
+		throw Error("DNS resolver busy", Error::ResolveFailed);
+	}
+	lookup->pending = 2;
+	int unstarted = 2;
+	try {
+		for (int family : {AF_INET6, AF_INET}) {
+			std::thread worker(resolve_family, lookup, host, family, port);
+			--unstarted;
+			worker.detach();
+		}
+	} catch (...) {
+		active_lookups -= unstarted;
+		throw Error("DNS worker unavailable", Error::ResolveFailed);
+	}
+	return lookup;
+}
+
+bool connecting(int error)
+{
+#ifdef _WIN32
+	return error == WSAEWOULDBLOCK || error == WSAEINPROGRESS;
+#else
+	return error == EINPROGRESS || error == EINTR;
+#endif
+}
+
+Socket inet_connect(std::string const &host, int port, WebRequestState &state)
+{
+	auto lookup = resolve_host(host, port, state);
+	std::vector<Socket> candidates;
+	std::vector<PollFd> fds;
+	int last_error = 0;
+	bool resolved = false;
+	for (;;) {
+		std::vector<Address> addresses;
+		bool pending;
+		{
+			std::unique_lock lock(lookup->mutex);
+			if (candidates.empty() && lookup->pending && lookup->ready.empty()) {
+				state.enter(Stage::Resolve);
+				lookup->changed.wait_for(lock, std::chrono::milliseconds(state.remaining_ms()));
+				continue;
+			}
+			pending = lookup->pending != 0;
+			addresses.swap(lookup->ready);
+		}
+		if (!addresses.empty()) resolved = true;
+		state.remaining_ms();
+		if (!resolved) throw Error("DNS lookup failed", Error::ResolveFailed);
+		state.enter(Stage::Connect);
+		for (auto const &address : addresses) {
+			state.remaining_ms();
+			Socket candidate(socket(address.bytes.ss_family, SOCK_STREAM, IPPROTO_TCP));
+			if (candidate.get() == INVALID_SOCKET) continue;
+			candidate.set_nonblocking(true);
+			if (connect(candidate.get(), reinterpret_cast<sockaddr const *>(&address.bytes), address.length) == 0) {
+				candidate.set_nonblocking(false);
+				return candidate;
+			}
+			last_error = socket_error();
+			if (!connecting(last_error)) continue;
+			fds.push_back({candidate.get(), POLLOUT, 0});
+			candidates.push_back(std::move(candidate));
+		}
+		if (candidates.empty()) {
+			if (pending) continue;
+			break;
+		}
+		// Wake periodically only while a second family may still become ready.
+		if (!state.poll_once(fds.data(), (int)fds.size(), pending ? 25 : std::numeric_limits<int>::max())) continue;
+		for (size_t i = fds.size(); i-- > 0;) {
+			if (!fds[i].revents) continue;
+			int error = 0;
+#ifdef _WIN32
+			int size = sizeof(error);
+#else
+			socklen_t size = sizeof(error);
+#endif
+			if (getsockopt(fds[i].fd, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&error), &size) == 0 && !error) {
+				candidates[i].set_nonblocking(false);
+				return std::move(candidates[i]);
+			}
+			last_error = error;
+			fds.erase(fds.begin() + i);
+			candidates.erase(candidates.begin() + i);
+		}
+	}
+#ifdef _WIN32
+	constexpr int refused = WSAECONNREFUSED;
+#else
+	constexpr int refused = ECONNREFUSED;
+#endif
+	throw Error("Connect failed", last_error == refused ? Error::ConnectionRefused : Error::Network);
+}
+
+} // namespace
 
 bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Post const *postdata, WebRequestState &state, ResponseHeader *rh, std::vector<char> *out)
 {
@@ -1033,15 +1089,14 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 	}
 
 	std::string hostname = server_req.url().host();
-	int port = get_port(&server_req.url(), "http", "tcp");
+	int port = get_port(&server_req.url());
 
 	m->keep_alive = opt.keep_alive && !m->ssl && hostname == m->last_host_name && port == m->last_port;
 	if (!m->keep_alive) close();
 
 	Socket connection = std::move(m->sock);
 	if (connection.get() == INVALID_SOCKET) {
-		connection = Socket(inet_connect(hostname, port));
-		if (connection.get() == INVALID_SOCKET) throw InetClient::Error("Connect failed", InetClient::Error::Network);
+		connection = inet_connect(hostname, port, state);
 	}
 	m->last_host_name = hostname;
 	m->last_port = port;
@@ -1080,10 +1135,10 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	}
 
 	std::string hostname = server_req.url().host();
-	int port = get_port(&server_req.url(), "https", "tcp");
+	int port = get_port(&server_req.url());
 	std::string const &tls_host = request_req.url().host();
 	if (tls_host.empty()) throw InetClient::Error("Missing TLS server hostname", InetClient::Error::Security);
-	int tls_port = get_port(&request_req.url(), "https", "tcp");
+	int tls_port = get_port(&request_req.url());
 	bool strict = m->webcx->m->strict_certificate_verification;
 
 	m->keep_alive = opt.keep_alive && m->ssl && hostname == m->last_host_name && port == m->last_port
@@ -1094,9 +1149,8 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	Socket connection = std::move(m->sock);
 	auto session = std::move(m->ssl);
 	if (!session) {
-		connection = Socket(inet_connect(hostname, port));
+		connection = inet_connect(hostname, port, state);
 		const auto sock = connection.get();
-		if (sock == INVALID_SOCKET) throw InetClient::Error("Connect failed", InetClient::Error::Network);
 		if (proxy) {
 			const std::string tunnel = "CONNECT " + tls_host + ":" + std::to_string(tls_port) + " HTTP/1.0\r\n\r\n";
 			send_(sock, tunnel.data(), (int)tunnel.size());

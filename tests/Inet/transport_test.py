@@ -65,6 +65,14 @@ class TransportTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "uses the linker wrapper for getaddrinfo")
+    def test_slow_dns(self):
+        slow = self.http.replace("127.0.0.1", "slow.invalid")
+        for scenario in ("dns-timeout", "dns-cancel", "dns-full"):
+            self.probe("web", scenario, slow + "/200")
+        fast = self.http.replace("127.0.0.1", "race.invalid")
+        self.assertEqual(self.probe("web", "get", fast + "/200"), b"200 reply")
+
     def test_request_options(self):
         for scenario in ("pre-cancel", "limit"):
             self.probe("web", scenario, self.http + "/200")
