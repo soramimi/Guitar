@@ -12,6 +12,9 @@
 #include "common/q/FileInfo.h"
 #include "common/str.h"
 #include "inet/curlclient.h"
+#include <QCoreApplication>
+#include <QSettings>
+#include <misc.h>
 #include <string_view>
 
 #ifdef _WIN32
@@ -32,11 +35,11 @@ std::string realpath(std::string const &path);
 }
 
 static CurlContext curlcx;
-static GenerativeAI::Model ai_model;
+static GenerativeAI::ModelConf ai_modelconf;
 
 struct Option {
-	std::string model_name;
 	std::string dir;
+	std::string secret_config_dir;
 	std::string config_file_path;
 	std::string git_command;
 	bool git_add_A = false;
@@ -44,28 +47,16 @@ struct Option {
 
 Option opt;
 
-// AiApiBridgeからコールバックされる関数
-
-void global_write_log(QString const &s)
-{
-	// nop:
-}
-
-GenerativeAI::Model global_appsettings_ai_model()
-{
-	return ai_model;
-}
-
-GenerativeAI::Credential global_get_ai_credential(GenerativeAI::Model const &model)
+GenerativeAI::Credential get_ai_credential(GenerativeAI::ModelConf const &model)
 {
 	GenerativeAI::Credential cred;
-	std::string env_name = model.env_name();
+	std::string env_name = model.api_key_symbol;
 	if (!env_name.empty()) {
 		char const *env = std::getenv(env_name.c_str());
 		if (env) {
 			cred.api_key = env;
 		} else {
-			fprintf(stderr, "Warning: Environment variable %s is not set. API key for %s will be empty.\n", env_name.c_str(), model.model_name().c_str());
+			// fprintf(stderr, "Warning: Environment variable %s is not set. API key for %s will be empty.\n", env_name.c_str(), model.model_name().c_str());
 		}
 	}
 	return cred;
@@ -84,7 +75,7 @@ FileTypeDetector file_type_detector;
 
 std::string global_mimetype_by_file(std::string const &path)
 {
-	return file_type_detector.mimetype_by_file(path);
+	return file_type_detector.detect_by_file(path.c_str()).mimetype.toStdString();
 }
 
 struct GitReturn {
@@ -225,8 +216,9 @@ std::vector<std::string> request(Option const &opt)
 	std::string diff = CommitMessageGenerator::make_diff(opt.git_command, opt.dir, {});
 
 	CommitMessageGenerator::Request request(diff, {}, {});
-
-	CommitMessageGenerator gen(ai_model, request);
+	
+	GenerativeAI::Credential cred = get_ai_credential(ai_modelconf);
+	CommitMessageGenerator gen(ai_modelconf.model, cred, request);
 	CommitMessageGenerator::CommitMessageGenerator::Result msg;
 	if (request.diff.empty()) {
 		msg.error = true;
@@ -237,7 +229,7 @@ std::vector<std::string> request(Option const &opt)
 		msg.error_message = fmt("diff is too large (%d bytes)")(request.diff.size());
 	} else {
 		auto r = gen.request();
-		msg = CommitMessageGenerator::parse_response(ai_model, r);
+		msg = CommitMessageGenerator::parse_response(ai_modelconf.model, r);
 	}
 	if (msg.error) {
 		fprintf(stderr, "Error generating commit message: %s - %s\n", msg.error_status.c_str(), msg.error_message.c_str());
@@ -322,15 +314,15 @@ git = %s
 		return 1;
 	}
 
-	std::string model_name = opt.model_name;
-	if (model_name.empty()) {
-		model_name = GenerativeAI::Model::default_model();
-	}
-	ai_model = GenerativeAI::Model::from_name(model_name);
-	if (!ai_model) {
-		fprintf(stderr, "error: Invalid model name: %s\n", model_name.c_str());
-		return 1;
-	}
+	// std::string model_name = opt.model_name;
+	// if (model_name.empty()) {
+	// 	model_name = GenerativeAI::Model::default_model();
+	// }
+	// ai_model = GenerativeAI::Model::from_name(model_name);
+	// if (!ai_model) {
+	// 	fprintf(stderr, "error: Invalid model name: %s\n", model_name.c_str());
+	// 	return 1;
+	// }
 
 	auto list = request(opt);
 	if (!list.empty()) {
@@ -375,6 +367,8 @@ static std::string writable_generic_config_location()
 
 int main(int argc, char **argv)
 {
+	QCoreApplication a(argc, argv); // QNetworkAccessManager を利用するために必要
+	
 	if (0) {
 		std::string s = git("--version");
 		puts(s.c_str());
@@ -385,20 +379,38 @@ int main(int argc, char **argv)
 	std::string application_name = "coms";
 	std::string this_executive_program = FileInfo(argv[0]).absoluteFilePath();
 	std::string generic_config_dir = writable_generic_config_location();
+	std::string app_org_config_dir = generic_config_dir / organization_name;
 	std::string app_config_dir = generic_config_dir / organization_name / application_name;
 	std::string log_dir = app_config_dir / "log";
+	std::string app_secret_config_dir = app_org_config_dir / ".secret";
+	opt.secret_config_dir = app_secret_config_dir;
 	opt.config_file_path = app_config_dir / application_name + ".ini";
 	opt.config_file_path = misc::realpath(opt.config_file_path);
-
+	
+	{
+		std::string path = opt.secret_config_dir / "aimodels.json";
+		std::optional<std::vector<GenerativeAI::ModelConf>> opt = GenerativeAI::ModelConf::load(nullptr, path.c_str());
+		if (opt) {
+			QString guid;
+			{
+				QSettings s("/home/soramimi/.config/soramimi.jp/chat/chat.ini", QSettings::IniFormat);
+				s.beginGroup("AI");
+				guid = s.value("DefaultModelGUID").toString();
+				s.endGroup();
+			}
+			for (GenerativeAI::ModelConf const &mc : *opt) {
+				if (mc.guid == guid) {
+					ai_modelconf = mc;
+					break;
+				}
+			}
+		}
+	}
 	{
 		ConfigParser parser;
 		parser.parse(opt.config_file_path.c_str(), [](std::string const &section, std::string const &key, std::string const &value, void *cookie){
 			Option *opt = static_cast<Option *>(cookie);
-			if (section == "AI") {
-				if (key == "model") {
-					opt->model_name = value;
-				}
-			} else if (section == "Programs") {
+			if (section == "Programs") {
 				if (key == "git") {
 					std::string s = value;
 #ifdef _WIN32

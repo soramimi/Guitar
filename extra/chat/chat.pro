@@ -1,7 +1,7 @@
 DESTDIR = $$PWD/_bin
 TARGET = chat
 CONFIG += console c++20
-QT += core
+QT += core network
 
 gcc:QMAKE_CXXFLAGS += -std=c++17 -Wall -Wextra -Werror=return-type -Werror=trigraphs -Wno-switch -Wno-reorder -Wno-unused-parameter -Wno-unused-parameter
 
@@ -41,11 +41,24 @@ win32 {
 !win32:LIBS += -lcurl
 win32:LIBS += -llibcurl
 
+# OpenSSL
+
+linux {
+	static_link_openssl {
+		LIBS += $$OPENSSL_LIB_DIR/libssl.a $$OPENSSL_LIB_DIR/libcrypto.a -ldl
+	} else {
+		LIBS += -lssl -lcrypto
+	}
+}
+win32:LIBS += -llibcrypto -llibssl -lcrypt32
+
+
 FILETYPEPLUGIN = $$PWD/../../subprojects/FileTypePlugin
 
-SOURCES += $$FILETYPEPLUGIN/lib/magic_mgc_zst.c \
+SOURCES += $$FILETYPEPLUGIN/gen/xxd_magic_mgc_zst.c \
 	../../src/FileTypeDetector.cpp \
 	../../src/inet/httpstatus.cpp \
+	../../src/inet/webclient.cpp \
 	../../subprojects/FileTypePlugin/src/FileType.cpp \
 	../../subprojects/FileTypePlugin/src/zs.cpp
 
@@ -79,6 +92,7 @@ SOURCES += \
 HEADERS +=  \
 ../../src/FileTypeDetector.h \
 ../../src/ai/AiApiBridge.h \
+    ../../src/ai/AiHttp.h \
 ../../src/ai/CommitMessageGenerator.h \
 ../../src/ai/GenerativeAI.h \
 ../../src/common/misc.h \
@@ -91,6 +105,7 @@ HEADERS +=  \
     ../../src/inet/httpstatus.h \
 ../../src/inet/inetclient.h \
 ../../src/inet/inetresolver.h \
+    ../../src/inet/webclient.h \
 ../../src/process/src/AbstractProcess.h \
 ../../src/process/src/BasicProcessPosix.h \
 ../../src/process/src/ProcessHelper.h \

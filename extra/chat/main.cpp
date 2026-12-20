@@ -1,5 +1,5 @@
 
-// cmms: Commit Message
+// chat: Simple Chat
 //
 // experimental code for generating commit messages using AI
 
@@ -23,6 +23,7 @@
 #include <windows.h>
 #else
 #include <BasicProcessPosix.h>
+#include <QCoreApplication>
 #include <QSettings>
 #include <fcntl.h>
 #include <unistd.h>
@@ -38,33 +39,20 @@ std::string realpath(std::string const &path);
 }
 
 static CurlContext curlcx;
-static GenerativeAI::Model ai_model;
+static GenerativeAI::ModelConf ai_modelconf;
 
 struct Option {
 	std::string secret_config_dir;
 	std::string config_file_path;
-	// std::string model_name;
 	std::string prompt;
 };
 
 Option opt;
 
-// AiApiBridgeからコールバックされる関数
-
-void global_write_log(QString const &s)
-{
-	// nop:
-}
-
-GenerativeAI::Model global_appsettings_ai_model()
-{
-	return ai_model;
-}
-
-GenerativeAI::Credential global_get_ai_credential(GenerativeAI::Model const &model)
+GenerativeAI::Credential get_ai_credential(GenerativeAI::ModelConf const &model)
 {
 	GenerativeAI::Credential cred;
-	std::string env_name = model.env_name();
+	std::string env_name = model.api_key_symbol;
 	if (!env_name.empty()) {
 		char const *env = std::getenv(env_name.c_str());
 		if (env) {
@@ -89,7 +77,7 @@ FileTypeDetector file_type_detector;
 
 std::string global_mimetype_by_file(std::string const &path)
 {
-	return file_type_detector.mimetype_by_file(path);
+	return file_type_detector.detect_by_file(path.c_str()).mimetype.toStdString();
 }
 
 struct GitReturn {
@@ -153,25 +141,19 @@ static std::vector<std::string_view> split_lines(std::string_view const &str)
 
 std::string request(Option const &opt)
 {
-	AiApiBridge gen;
-	GenerativeAI::Credential cred = AiApiBridge::default_credential(ai_model);
-	gen.set_ai_model(ai_model, cred);
-	AiResult msg = gen.request(opt.prompt);
+	AiApiBridge api;
+	GenerativeAI::Credential cred = get_ai_credential(ai_modelconf);
+	ai_modelconf.model.api_compatibility_override = GenerativeAI::parse_api_type(ai_modelconf.api_type);
+	api.set_ai_model(ai_modelconf.model, cred);
+	
+	AiResult msg = api.request(opt.prompt, {});
+	
 	if (!msg) {
 		fprintf(stderr, "Error generating message: %s - %s\n", msg.error_status().c_str(), msg.error_message().c_str());
 		return { };
 	}
 
 	return msg.content();
-}
-
-static std::string default_git_command_path()
-{
-#if _WIN32
-	return "C:\\Program Files\\Git\\cmd\\git.exe";
-#else
-	return "/usr/bin/git";
-#endif
 }
 
 #ifdef _WIN32
@@ -279,22 +261,12 @@ int main2(int argc, char **argv)
 			}
 			for (GenerativeAI::ModelConf const &mc : *opt) {
 				if (mc.guid == guid) {
-					ai_model = mc.model;
+					ai_modelconf = mc;
 					break;
 				}
 			}
 		}
-		
 	}
-	// std::string model_name = opt.model_name;
-	// if (model_name.empty()) {
-	// 	model_name = GenerativeAI::Model::default_model();
-	// }
-	// ai_model = GenerativeAI::Model::from_name(model_name);
-	// if (!ai_model) {
-	// 	fprintf(stderr, "error: Invalid model name: %s\n", model_name.c_str());
-	// 	return 1;
-	// }
 	
 	// ai_model.reasoning_effort_ = "low";
 
@@ -434,32 +406,21 @@ static std::string writable_generic_config_location()
 
 int main(int argc, char **argv)
 {
+	QCoreApplication a(argc, argv); // QNetworkAccessManager を利用するために必要
+	
 	if (0) {
 		return { };
 	}
 
 	std::string organization_name = "soramimi.jp";
 	std::string application_name = "chat";
-	// std::string this_executive_program = FileInfo(argv[0]).absoluteFilePath();
 	std::string generic_config_dir = writable_generic_config_location();
 	std::string app_org_config_dir = generic_config_dir / organization_name;
 	std::string app_config_dir = generic_config_dir / organization_name / application_name;
 	std::string app_secret_config_dir = app_org_config_dir / ".secret";
-	// std::string log_dir = app_config_dir / "log";
 	opt.secret_config_dir = app_secret_config_dir;
 	opt.config_file_path = app_config_dir / application_name + ".ini";
 	opt.config_file_path = misc::realpath(opt.config_file_path);
-
-	// {
-	// 	ConfigParser parser;
-	// 	parser.parse(opt.config_file_path.c_str(), [](std::string const &section, std::string const &key, std::string const &value, void *cookie) {
-	// 		Option *opt = static_cast<Option *>(cookie);
-	// 		if (section == "AI") {
-	// 			if (key == "model") {
-	// 				opt->model_name = value;
-	// 			}
-	// 		} }, &opt);
-	// }
 
 	return main2(argc, argv);
 	// return main3jev(argc, argv);

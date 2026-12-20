@@ -1,16 +1,18 @@
 DESTDIR = $$PWD/../_bin
 TARGET = tooluse
-CONFIG += console c++17
-QT += core
+STD_CPP = c++20
+CONFIG += console $$STD_CPP
+QT += core network
 
-gcc:QMAKE_CXXFLAGS += -std=c++17 -Wall -Wextra -Werror=return-type -Werror=trigraphs -Wno-switch -Wno-reorder -Wno-unused-parameter -Wno-unused-parameter
+gcc:QMAKE_CXXFLAGS += -std=$$STD_CPP -Wall -Wextra -Werror=return-type -Werror=trigraphs -Wno-switch -Wno-reorder -Wno-unused-parameter -Wno-unused-parameter
 
-BASEDIR = $$PWD/../..
-SRCDIR = $$BASEDIR/../src
+BASEDIR = $$PWD/../../../
+SRCDIR = $$BASEDIR/src
+INCLUDEPATH += $$PWD/../../
 INCLUDEPATH += $$BASEDIR/
 INCLUDEPATH += $$SRCDIR
 INCLUDEPATH += $$SRCDIR/common
-INCLUDEPATH += $$BASEDIR/../filetype/src
+INCLUDEPATH += $$SRCDIR/process/src/
 
 DEFINES += NO_LOGGER
 DEFINES += NO_TRACELOG
@@ -33,14 +35,13 @@ msvc {
 !msvc:LIBS += -lcurl
 msvc:LIBS += -llibcurl
 
-include($$BASEDIR/../libfiletype.pri)
+# include($$BASEDIR/../libfiletype.pri)
 
 SRC = $$PWD/../../../src
 
 SOURCES += \
-	$$SRC/AbstractProcess.cpp \
+	$$SRC/process/src/AbstractProcess.cpp \
 	$$SRC/ai/AiApiBridge.cpp \
-	$$SRC/FileTypeDetector.cpp \
 	$$SRC/Logger.cpp \
 	$$SRC/MyProcess.cpp \
 	$$SRC/ai/GenerativeAI.cpp \
@@ -54,7 +55,8 @@ SOURCES += \
 	$$SRC/inet/inetclient.cpp \
 	$$SRC/inet/inetresolver.cpp \
 	$$SRC/inet/webclient.cpp \
-	$$SRC/process/MyProcess2.cpp \
+	../../../src/inet/httpstatus.cpp \
+	../../../src/process/src/ProcessHelper.cpp \
 	../../common/ConfigParser.cpp \
 	../../common/LineReader.cpp \
 	../../common/rwfile.cpp \
@@ -63,7 +65,6 @@ SOURCES += \
 HEADERS +=  \
 	$$SRC/AbstractProcess.h \
 	$$SRC/ai/AiApiBridge.h \
-	$$SRC/FileTypeDetector.h \
 	$$SRC/Logger.h \
 	$$SRC/MyProcess.h \
 	$$SRC/ai/GenerativeAI.h \
@@ -80,7 +81,11 @@ HEADERS +=  \
 	$$SRC/inet/inetclient.h \
 	$$SRC/inet/inetresolver.h \
 	$$SRC/inet/webclient.h \
-	$$SRC/process/MyProcess2.h \
+	../../../src/inet/httpstatus.h \
+	../../../src/process/src/AbstractProcess.h \
+	../../../src/process/src/CommandLine.h \
+	../../../src/process/src/ConPtyWorkerProtocol.h \
+	../../../src/process/src/ProcessHelper.h \
 	../../common/ConfigParser.h \
 	../../common/LineReader.h \
 	../../common/rwfile.h
@@ -88,20 +93,27 @@ HEADERS +=  \
 msvc {
 SOURCES += \
 	$$SRC/common/wstring.cpp \
-	$$SRC/process/ProcessWin.cpp \
-	$$SRC/win32/Win32Process.cpp
+	../../../src/process/src/BasicProcessWin.cpp \
+	../../../src/process/src/BasicProcessWinConPty.cpp \
+	../../../src/process/src/ProcessWin.cpp \
+	../../../src/process/src/ProcessWinConPty.cpp \
+	../../../src/process/src/ProcessWinConPtyWithWorker.cpp \
+	../../../src/process/src/ProcessWinPty.cpp
 HEADERS +=  \
 	$$SRC/common/wstring.h \
-	$$SRC/process/ProcessWin.h \
-	$$SRC/win32/Win32Process.h
+	../../../src/process/src/BasicProcessWin.h \
+	../../../src/process/src/BasicProcessWinConPty.h \
+	../../../src/process/src/ProcessWin.h \
+	../../../src/process/src/ProcessWinConPty.h \
+	../../../src/process/src/ProcessWinConPtyWithWorker.h \
+	../../../src/process/src/ProcessWinHelper.h \
+	../../../src/process/src/ProcessWinPty.h
 }
 
 !msvc {
 	SOURCES += \
-		$$SRC/process/ProcessPosix.cpp \
-		$$SRC/unix/UnixProcess.cpp
-	HEADERS +=  \
-		$$SRC/process/ProcessPosix.h \
-		$$SRC/unix/UnixProcess.h
+		../../../src/process/src/BasicProcessPosix.cpp
+	HEADERS += \
+		../../../src/process/src/BasicProcessPosix.h
 }
 

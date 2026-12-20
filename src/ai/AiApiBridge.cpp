@@ -14,6 +14,8 @@
 #include <subprojects/OnePasswordPlugin/src/OnePassword.h>
 #include <subprojects/OnePasswordPlugin/src/OnePasswordInterface.h>
 #include <set>
+#include "inet/webclient.h"
+#include "inet/httpstatus.h"
 
 #ifdef APP_GUITAR
 #include <QMessageBox>
@@ -34,10 +36,10 @@ struct AiApiBridge::Private {
  * @brief コンストラクタ。アプリ設定からAIモデルを初期化する。
  */
 #ifdef APP_GUITAR
-GenerativeAI::Credential global_get_ai_credential(GenerativeAI::Model const &model)
-{
-	return global->get_ai_credential(model);
-}
+// GenerativeAI::Credential global_get_ai_credential(GenerativeAI::Model const &model)
+// {
+// 	return global->get_ai_credential(model);
+// }
 std::shared_ptr<AbstractInetClient> global_inet_client()
 {
 	return global->inet_client();
@@ -55,8 +57,8 @@ AiApiBridge::AiApiBridge(GenerativeAI::Model model, GenerativeAI::Credential cre
 }
 
 #else
-GenerativeAI::Model global_appsettings_ai_model();
-GenerativeAI::Credential global_get_ai_credential(GenerativeAI::Model const &model);
+// GenerativeAI::Model global_appsettings_ai_model();
+// GenerativeAI::Credential global_get_ai_credential(GenerativeAI::Model const &model);
 std::shared_ptr<AbstractInetClient> global_inet_client();
 
 AiApiBridge::AiApiBridge()
@@ -1004,6 +1006,7 @@ static AiResult endpoint_error_result(GenerativeAI::EndpointError error)
 	return result;
 }
 
+#ifndef APP_GUITAR
 // experimental query for multi-turn conversation with tool use support
 AiResult AiApiBridge::x_request(const Query2Request &req)
 {
@@ -1027,7 +1030,8 @@ AiResult AiApiBridge::x_request(const Query2Request &req)
 		{
 			// APIキーなどの認証情報を取得してリクエストヘッダーを組み立てる
 
-			auto cred = global_get_ai_credential(model());
+			// auto cred = get_ai_credential(model());
+			auto cred = m->ai_credential;
 			const auto error = prepare_web_request(web_req, GenerativeAI::EndPoint::Type::Chat, model(), cred);
 			if (error != GenerativeAI::EndpointError::None) return endpoint_error_result(error);
 		}
@@ -1055,6 +1059,7 @@ AiResult AiApiBridge::x_request(const Query2Request &req)
 	AiResult result = AiChatResponseParser(model(), response_json).visit(model().api_compatibility());
 	return result;
 }
+#endif
 
 /**
  * @brief 指定されたエンドポイントタイプに対してプロンプトを送信し、AIの応答を取得する。
@@ -1066,10 +1071,6 @@ AiResult AiApiBridge::x_request(const Query2Request &req)
  */
 AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string const &prompt, Query2Request const &req, std::string const &prefill)
 {
-	// if (model().provider_id() == GenerativeAI::ProviderID::Unknown) {
-	// 	return Error("error", "AI model is not defined.");
-	// }
-
 	std::string response_json;
 	{
 		std::string request_json;
@@ -1121,9 +1122,14 @@ AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string c
 			const auto error = prepare_web_request(web_req, eptype, model(), cred, req.cursor);
 			if (error != GenerativeAI::EndpointError::None) return endpoint_error_result(error);
 		}
-
+		
 		{
+#if 1 // 本番用
 			AiHttp http(m->cancelled);
+#else // デバッグ用
+			WebContext webcx;
+			WebClient http(&webcx);
+#endif
 
 			int ret = -1;
 			if (eptype == GenerativeAI::EndPoint::Type::Chat) {
@@ -1324,9 +1330,9 @@ std::optional<AiResult::Models> AiApiBridge::queryModels(std::string *configurat
 	return models;
 }
 
-GenerativeAI::Credential AiApiBridge::default_credential(GenerativeAI::Model model)
-{
-	return global_get_ai_credential(model);
-}
+// GenerativeAI::Credential AiApiBridge::default_credential(GenerativeAI::Model model)
+// {
+// 	return global_get_ai_credential(model);
+// }
 
 

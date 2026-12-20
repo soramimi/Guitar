@@ -39,7 +39,7 @@ public:
 	virtual ~AbstractVisitor() = default;
 
 	virtual T case_Custom() = 0;
-	virtual T case_OpenAI() {return {};} // placeholder
+	// virtual T case_OpenAI() {return {};} // placeholder
 	virtual T case_OpenAI_responses() = 0;
 	virtual T case_OpenAI_chat_completions() = 0;
 	virtual T case_Anthropic() = 0;

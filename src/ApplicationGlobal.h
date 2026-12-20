@@ -74,6 +74,7 @@ public:
 	bool unsafe_enabled = false;
 #endif
 	
+#ifdef APP_GUITAR
 	struct Graphics {
 		QIcon repository_icon;
 		QIcon folder_icon;
@@ -84,6 +85,7 @@ public:
 		QPixmap small_digits;
 	};
 	std::unique_ptr<Graphics> graphics;
+#endif
 	
 	GitContext gcx();
 	
@@ -142,8 +144,10 @@ public:
 	std::string mimetype_by_file(std::string const &path);
 	
 	std::shared_ptr<OnePassword> onepassword;
-	
+
+#ifndef APP_GUITAR
 	GenerativeAI::Credential get_ai_credential(const GenerativeAI::Model &model);
+#endif
 	
 	static bool isMainThread();
 	

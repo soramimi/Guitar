@@ -346,6 +346,7 @@ void GlobalRestoreOverrideCursor()
 	QApplication::restoreOverrideCursor();
 }
 
+#ifndef APP_GUITAR
 GenerativeAI::Credential ApplicationGlobal::get_ai_credential(GenerativeAI::Model const &model)
 {
 	GenerativeAI::Credential cred;
@@ -366,6 +367,7 @@ GenerativeAI::Credential ApplicationGlobal::get_ai_credential(GenerativeAI::Mode
 
 	return cred;
 }
+#endif
 
 std::string ApplicationGlobal::mimetype_by_data(char const *data, size_t size)
 {
