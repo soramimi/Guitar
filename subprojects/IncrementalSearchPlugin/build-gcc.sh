@@ -19,6 +19,8 @@ make -j8
 popd
 MECAB_DICT_INDEX="$BASEDIR/mecab/mecab/src/mecab-dict-index"
 
+export LD_LIBRARY_PATH="$BASEDIR/mecab/mecab/src/.libs"
+
 # UTF-8 の MeCab 辞書を組み立てる作業用ディレクトリ。
 
 DICDIR=utf8dic
@@ -56,7 +58,6 @@ cp userdic/* ${DICDIR}/
 pushd ${DICDIR}
 "$MECAB_DICT_INDEX" -c UTF-8 -f UTF-8
 popd
-
 
 mkdir -p ${DICDIR}/reading
 cp utf8dic/unk.dic utf8dic/char.bin utf8dic/matrix.bin ${DICDIR}/reading/
