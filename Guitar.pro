@@ -80,6 +80,10 @@ win32:LIBS += -llibsodium
 
 # network library
 
+CONFIG += use_ai_http
+use_ai_http { DEFINES += USE_AI_HTTP=1 }
+!use_ai_http { DEFINES += USE_AI_HTTP=0 }
+
 # CONFIG += use_libcurl
 use_libcurl {
 	DEFINES += USE_LIBCURL
