@@ -1,0 +1,30 @@
+#include <ai/AiHttp.h>
+#include <inet/webclient.h>
+#include <QCoreApplication>
+#include <iostream>
+
+int main(int argc, char **argv)
+{
+	QCoreApplication app(argc, argv);
+	if (argc != 4) return 2;
+	const std::string backend = argv[1];
+	const std::string scenario = argv[2];
+	InetClient::Request request(argv[3]);
+	InetClient::Post post{"text/plain", {}, {'p', 'i', 'n', 'g'}};
+	auto run = [&](auto &client) {
+		int status = scenario == "post" ? client.post(request, &post) : client.get(request);
+		std::cout << status << ' ';
+		std::cout.write(client.content_data(), client.content_length());
+	};
+	if (backend == "qt") {
+		AiHttp client;
+		run(client);
+	} else if (backend == "web") {
+		WebClient::initialize();
+		WebContext context;
+		WebClient client(&context);
+		run(client);
+	} else {
+		return 2;
+	}
+}
