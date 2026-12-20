@@ -472,6 +472,7 @@ void WebClient::set_default_header(InetClient::Request const &url, bool is_stand
 		}
 	};
 	std::string host = url.url().host();
+	if (host.find(':') != std::string::npos) host = "[" + host + "]";
 	if (!is_standard_port) {
 		host += ':';
 		host += std::to_string(url.url().port());
@@ -516,24 +517,10 @@ std::string WebClient::make_http_request(InetClient::Request const &url, InetCli
 
 	str = postdata ? "POST " : "GET ";
 
-	char const *httpver = "1.0";
-	switch (m->http_version) {
-	case HTTP_1_1:
-		httpver = "1.1";
-		break;
-	}
-
-	if (proxy && !https) {
-		str += url.url().full_request();
-		str += " HTTP/";
-		str += httpver;
-		str += "\r\n";
-	} else {
-		str += url.url().path();
-		str += " HTTP/";
-		str += httpver;
-		str += "\r\n";
-	}
+	// Fragments are client-side only. Leave escaped path and query bytes intact.
+	const auto &target = proxy && !https ? url.url().full_request() : url.url().path();
+	str.append(target, 0, target.find('#'));
+	str += m->http_version == HTTP_1_1 ? " HTTP/1.1\r\n" : " HTTP/1.0\r\n";
 
 	for (std::string const &s: m->request_header) {
 		str += s;

@@ -30,18 +30,26 @@ InetClient::URL::URL(const std::string &addr)
 	}
 
 	// Find start of path, or end of string if no path
-	right = strchr(left, '/');
+	right = strpbrk(left, "/?#");
 	if (!right) {
 		right = left + strlen(left);
 	}
 
 	// Handle host:port format
 	if (left < right) {
-		// Look for port separator
+		// IPv6 literals include colons inside the brackets.
 		char const *p = strchr(left, ':');
+		if (*left == '[') {
+			auto close = strchr(left, ']');
+			if (!close || close >= right || close == left + 1) return;
+			++left;
+			p = close + 1;
+			if (p < right && *p != ':') return;
+			data_.host.assign(left, close - left);
+		}
 		if (p && left < p && p < right) {
 			// Extract hostname
-			data_.host.assign(left, p - left);
+			if (data_.host.empty()) data_.host.assign(left, p - left);
 
 			// Parse port number
 			int n = 0;
@@ -72,12 +80,14 @@ InetClient::URL::URL(const std::string &addr)
 			}
 		} else {
 			// No port specified, just hostname
-			data_.host.assign(left, right - left);
+			if (data_.host.empty()) data_.host.assign(left, right - left);
 		}
 	}
 
 	// Extract path
-	if (*right) {
+	if (*right == '?') {
+		data_.path += right;
+	} else if (*right == '/') {
 		data_.path = right;
 	}
 }

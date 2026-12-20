@@ -234,3 +234,44 @@ TEST(AiModels, AppliesTimeoutToChatAndModelListWithoutDisclosingCredentials)
     EXPECT_EQ(error, response.error_message());
     EXPECT_FALSE(cancelled->load());
 }
+
+TEST(AiModels, CancelledChatCanBeRetriedWithTheSameBridge)
+{
+    QTcpServer server;
+    ASSERT_TRUE(server.listen(QHostAddress::LocalHost));
+    Model model(ProviderID::OpenAI_chat_completions, "test");
+    model.set_endpoint_url("http://127.0.0.1:" + std::to_string(server.serverPort()) + "/v1/chat/completions");
+    AiApiBridge api(model, {"DUMMY_SECRET"});
+    api.set_timeout_seconds(2);
+    auto token = std::make_shared<std::atomic_bool>(true);
+    api.set_cancellation_token(token);
+    int requests = 0;
+    QObject::connect(&server, &QTcpServer::newConnection, &server, [&] {
+        auto *socket = server.nextPendingConnection();
+        QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket, input = QByteArray{}]() mutable {
+            input += socket->readAll();
+            if (!input.contains("synthetic prompt")) return;
+            if (++requests == 1) {
+                token->store(true);
+                return;
+            }
+            QByteArray body = R"({"object":"chat.completion","choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]})";
+            socket->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) +
+                          "\r\nConnection: close\r\n\r\n" + body);
+            socket->disconnectFromHost();
+        });
+    });
+
+    for (int expected_requests : {0, 1}) {
+        const auto result = api.request("synthetic prompt", {});
+        EXPECT_EQ(result.d.transport_error, TransportError::Cancelled);
+        EXPECT_EQ(requests, expected_requests);
+        EXPECT_FALSE(result.error_message().empty());
+        EXPECT_EQ(result.error_message().find("DUMMY_SECRET"), std::string::npos);
+        token->store(false);
+    }
+    const auto result = api.request("synthetic prompt", {});
+    ASSERT_TRUE(result) << result.error_message();
+    EXPECT_EQ(result.content(), "OK");
+    EXPECT_EQ(requests, 2);
+}

@@ -306,6 +306,11 @@
         <source>AI requests require a running QCoreApplication instance.</source>
         <translation>Las solicitudes de IA requieren una instancia activa de QCoreApplication.</translation>
     </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="80"/>
+        <source>Network request failed.</source>
+        <translation>Falló la solicitud de red.</translation>
+    </message>
 </context>
 <context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>

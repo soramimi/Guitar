@@ -306,6 +306,11 @@
         <source>AI requests require a running QCoreApplication instance.</source>
         <translation>AI கோரிக்கைகளுக்கு இயங்கும் QCoreApplication தேவை.</translation>
     </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="80"/>
+        <source>Network request failed.</source>
+        <translation>பிணையக் கோரிக்கை தோல்வியடைந்தது.</translation>
+    </message>
 </context>
 <context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>

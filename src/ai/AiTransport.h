@@ -2,6 +2,7 @@
 
 namespace GenerativeAI {
 
+constexpr int max_response_bytes = 4 * 1024 * 1024;
 constexpr int default_timeout_seconds = 120;
 constexpr int max_timeout_seconds = 86400;
 

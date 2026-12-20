@@ -86,7 +86,7 @@ private:
 		};
 		auto read = [&] {
 			auto chunk = reply->readAll();
-			if (body_.size() + chunk.size() > 4 * 1024 * 1024) {
+			if (body_.size() + chunk.size() > GenerativeAI::max_response_bytes) {
 				abort(Error::ResponseTooLarge);
 			} else {
 				body_ += chunk;

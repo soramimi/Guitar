@@ -12,6 +12,7 @@
 #include "common/q/FileInfo.h"
 #include "common/str.h"
 #include <inet/curlclient.h>
+#include <inet/webclient.h>
 #include "ApplicationSettings.h"
 #include "common/jstream.h"
 
@@ -411,6 +412,7 @@ static std::string writable_generic_config_location()
 
 int main(int argc, char **argv)
 {
+	WebClient::initialize();
 	QCoreApplication a(argc, argv); // QNetworkAccessManager を利用するために必要
 	
 	if (0) {

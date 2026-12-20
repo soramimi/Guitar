@@ -27,6 +27,62 @@
 #define USE_AI_HTTP 1
 #endif
 
+#if !USE_AI_HTTP
+#include <QThread>
+#include <future>
+
+namespace {
+
+// Keep the socket client independent of Qt. On the Qt main thread the caller
+// must still be able to deliver cancellation while this synchronous API waits.
+int web_request(WebClient &client, InetClient::Request const &request, InetClient::Post const *post,
+                WebClient::RequestOption const &options)
+{
+	auto transfer = [&] {
+		return post ? client.post(request, post, options) : client.get(request, options);
+	};
+	auto app = QCoreApplication::instance();
+	if (!app || app->thread() != QThread::currentThread()) return transfer();
+
+	QEventLoop loop;
+	std::packaged_task<int()> task(transfer);
+	auto result = task.get_future();
+	std::unique_ptr<QThread> worker(QThread::create([&] { task(); }));
+	QObject::connect(worker.get(), &QThread::finished, &loop, &QEventLoop::quit, Qt::QueuedConnection);
+	worker->start();
+	loop.exec();
+	if (result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) options.cancelled->store(true);
+	worker->wait();
+	return result.get();
+}
+
+std::pair<GenerativeAI::TransportError, QString> web_error(InetClient::Error const &error, int timeout_ms)
+{
+	using Code = InetClient::Error;
+	using Kind = GenerativeAI::TransportError;
+	switch (error.code()) {
+	case Code::Cancelled:
+		return {Kind::Cancelled, AiHttp::tr("The request was cancelled.")};
+	case Code::Timeout:
+		return {Kind::Timeout, AiHttp::tr("The request timed out after %1 s.").arg(timeout_ms / 1000.0)};
+	case Code::ResponseTooLarge:
+		return {Kind::ResponseTooLarge, AiHttp::tr("The response exceeded the 4 MiB limit.")};
+	case Code::ResolveFailed:
+		return {Kind::Network, AiHttp::tr("Could not resolve the server name.")};
+	case Code::ConnectionRefused:
+		return {Kind::Network, AiHttp::tr("The server refused the connection.")};
+	default:
+		break;
+	}
+	if (error.stage() == Code::Stage::Handshake) {
+		return {Kind::Network, AiHttp::tr("TLS handshake failed. Check the server certificate.")};
+	}
+	return {Kind::Network, AiHttp::tr("Network request failed.")};
+}
+
+} // namespace
+#endif
+
 struct AiApiBridge::Private {
 	int timeout_seconds = GenerativeAI::default_timeout_seconds;
 	GenerativeAI::Model ai_model;
@@ -1135,39 +1191,42 @@ AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string c
 		}
 		
 		{
+			const int timeout_ms = m->timeout_seconds * 1000;
+			const bool chat = eptype == GenerativeAI::EndPoint::Type::Chat;
+			InetClient::Post post;
+			if (chat) {
+				post.content_type = "application/json";
+				post.data.assign(request_json.begin(), request_json.end());
+			} else if (eptype != GenerativeAI::EndPoint::Type::Models) {
+				return Error("Error", "Invalid request type");
+			}
+
 #if USE_AI_HTTP
-			AiHttp http(m->cancelled, m->timeout_seconds * 1000);
-#else // デバッグ用
+			AiHttp http(m->cancelled, timeout_ms);
+			const int ret = chat ? http.post(web_req, &post) : http.get(web_req);
+#else
 			WebContext webcx;
 			WebClient http(&webcx);
+			WebClient::RequestOption options;
+			options.keep_alive = false;
+			options.timeout_ms = timeout_ms;
+			options.cancelled = m->cancelled ? m->cancelled : std::make_shared<std::atomic_bool>(false);
+			options.max_response_size = GenerativeAI::max_response_bytes;
+			const int ret = web_request(http, web_req, chat ? &post : nullptr, options);
 #endif
-
-			int ret = -1;
-			if (eptype == GenerativeAI::EndPoint::Type::Chat) {
-				InetClient::Post post;
-				post.content_type = "application/json";
-				post.data.insert(post.data.end(), request_json.begin(), request_json.end());
-				ret = http.post(web_req, &post);
-			} else if (eptype == GenerativeAI::EndPoint::Type::Models) {
-				ret = http.get(web_req);
-			} else {
-				assert(0);
-			}
-
-#if USE_AI_HTTP
 			if (ret < 0) {
+#if USE_AI_HTTP
+				const auto kind = http.error();
+				const auto message = http.error_message();
+#else
+				const auto [kind, message] = web_error(http.error(), timeout_ms);
+#endif
 				auto result = Error(QCoreApplication::translate("AiApiBridge", "AI transport error").toStdString(),
-				                    http.error_message().toStdString());
-				result.d.transport_error = http.error();
+				                    message.toStdString());
+				result.d.transport_error = kind;
 				return result;
 			}
-#endif
-			{
-				char const *data = http.content_data();
-				size_t size = http.content_length();
-				response_json.assign(data, size);
-// logprintf(LOG_RAW, response_json.c_str());
-			}
+			response_json.assign(http.content_data(), http.content_length());
 
 			std::string_view httpstat = http_status_text(ret);
 
