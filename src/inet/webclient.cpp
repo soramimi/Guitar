@@ -58,7 +58,7 @@ typedef void SSL;
 typedef void SSL_CTX;
 #endif
 
-#include <set>
+#include <optional>
 #include <cassert>
 #include "base64.h"
 
@@ -340,8 +340,6 @@ struct WebClient::Private {
 	InetClient::Response response;
 	WebContext *webcx;
 	WebClient::HttpVersion http_version = WebClient::HTTP_1_0;
-	int crlf_state = 0;
-	size_t content_offset = 0;
 	std::string last_host_name;
 	int last_port = 0;
 	std::string last_tls_host;
@@ -411,8 +409,6 @@ void WebClient::reset()
 {
 	m->error = {};
 	m->response = {};
-	m->crlf_state = 0;
-	m->content_offset = 0;
 }
 
 void WebClient::output_debug_string(char const *str)
@@ -539,45 +535,6 @@ std::string WebClient::make_http_request(InetClient::Request const &url, InetCli
 
 	str += "\r\n";
 	return str;
-}
-
-void WebClient::parse_http_header(char const *begin, char const *end, std::vector<std::string> *header)
-{
-	if (begin < end) {
-		char const *left = begin;
-		char const *right = left;
-		while (1) {
-			if (right >= end) {
-				break;
-			}
-			if (*right == '\r' || *right == '\n') {
-				if (left < right) {
-					header->push_back(std::string(left, right));
-				}
-				if (right + 1 < end && *right == '\r' && right[1] == '\n') {
-					right++;
-				}
-				right++;
-				if (*right == '\r' || *right == '\n') {
-					if (right + 1 < end && *right == '\r' && right[1] == '\n') {
-						right++;
-					}
-					right++;
-					break;
-				}
-				left = right;
-			} else {
-				right++;
-			}
-		}
-	}
-}
-
-void WebClient::parse_http_header(char const *begin, char const *end, InetClient::Response *out)
-{
-	*out = {};
-	parse_http_header(begin, end, &out->header);
-	parse_header(&out->header, out);
 }
 
 namespace {
@@ -711,313 +668,177 @@ void connect_tunnel(WebRequestState const &state, socket_t sock, WebProxy const 
 	}
 }
 
-} // namespace
+using Error = InetClient::Error;
 
-void WebClient::on_end_header(std::vector<char> const *vec, WebClientHandler *handler)
+[[noreturn]] void invalid_response()
 {
-	if (vec->empty()) return;
-	char const *begin = &vec->at(0);
-	char const *end = begin + vec->size();
-	parse_http_header(begin, end, &m->response);
-	if (m->response.code == 407) throw InetClient::Error("Proxy authentication required", InetClient::Error::ProxyAuthenticationRequired);
-	if (handler) {
-		handler->checkHeader(this);
+	throw Error("Invalid or incomplete HTTP response", Error::Protocol);
+}
+
+void check_body_size(size_t current, size_t additional, size_t limit)
+{
+	if (limit && (current > limit || additional > limit - current)) {
+		throw Error("Response too large", Error::ResponseTooLarge);
 	}
 }
 
-void WebClient::append(char const *ptr, size_t len, std::vector<char> *out, WebClientHandler *handler)
+size_t parse_size(std::string_view value, int base)
 {
-	size_t offset = out->size();
-	out->insert(out->end(), ptr, ptr + len);
-
-	if (m->crlf_state < 0) {
-		// nop
-	} else {
-		for (size_t i = 0; i < len; i++) {
-			int c = (unsigned char)ptr[i];
-			if (c == '\r') {
-				m->crlf_state |= 1;
-			} else if (c == '\n') {
-				m->crlf_state |= 1;
-				m->crlf_state++;
-			} else {
-				m->crlf_state = 0;
-			}
-			if (m->crlf_state == 4) {
-				m->content_offset = offset + i + 1;
-				on_end_header(out, handler);
-				m->crlf_state = -1;
-				break;
-			}
-		}
-	}
-	if (handler && m->content_offset > 0) {
-		offset = out->size();
-		if (offset > m->content_offset) {
-			size_t len = offset - m->content_offset;
-			char const *ptr = &out->at(m->content_offset);
-			handler->checkContent(ptr, len);
-		}
-	}
+	size_t size = 0;
+	const auto end = value.data() + value.size();
+	const auto result = std::from_chars(value.data(), end, size, base);
+	if (result.ec != std::errc{} || result.ptr != end) invalid_response();
+	return size;
 }
 
-static char *stristr(char *str1, char const *str2)
-{
-	if (!str1 || !str2) return nullptr;
-	
-	size_t len1 = strlen(str1);
-	size_t len2 = strlen(str2);
-	
-	if (len2 == 0) return str1; // Empty search string
-	if (len2 > len1) return nullptr; // Search string longer than target
-	
-	for (size_t i = 0; i + len2 <= len1; i++) {
-		if (x_strnicmp(str1 + i, str2, len2) == 0) {
-			return str1 + i;
-		}
-	}
-	return nullptr;
-}
+// Only retain decoded payload bytes. Framing and partial lines have separate
+// bounds, even for a response consisting entirely of very small chunks.
+class ResponseReader {
+	std::function<int(char *, int)> receive;
+	char buffer[16384];
+	std::string_view pending;
+	std::vector<char> &body;
+	WebClient::RequestOption const &options;
 
-class ResponseHeader {
-public:
-	size_t pos = 0;
-	std::vector<char> line;
-	int content_length = -1;
-	bool connection_keep_alive = false;
-	bool connection_close = false;
-	struct {
-		bool chunked = false;
-	} internal;
-	int lf = 0;
-	enum State {
-		Header,
-		Content,
-	};
-	State state = Header;
-	void put(int c)
+	bool available()
 	{
-		pos++;
-		if (state == Header) {
-			if (c== '\r' || c == '\n') {
-				if (!line.empty()) {
-					line.push_back(0);
-					char *begin = &line[0];
-					char *p = strchr(begin, ':');
-					if (p && *p == ':') {
-						*p++ = 0;
-						auto IS = [&](char const *name){ return x_stricmp(begin, name) == 0; };
-						if (IS("content-length")) {
-							content_length = strtol(p, nullptr, 10);
-						} else if (IS("connection")) {
-							if (stristr(p, "keep-alive")) {
-								connection_keep_alive = true;
-							} else if (stristr(p, "close")) {
-								connection_close = true;
-							}
-						} else if (IS("transfer-encoding")) {
-							std::vector<std::string> vec;
-							auto SPLIT = [](char const *str, char sep, std::vector<std::string> *out){
-								out->clear();
-								char const *begin = str;
-								char const *end = begin + strlen(str);
-								char const *ptr = begin;
-								char const *left = ptr;
-								while (1) {
-									char c = 0;
-									if (ptr < end) {
-										c = *ptr;
-									}
-									if (c == sep || c == 0) {
-										if (left < ptr) {
-											char const *l = left;
-											char const *r = ptr;
-											while (l < r && isspace((unsigned char)*l)) l++;
-											while (l < r && isspace((unsigned char)r[-1])) r--;
-											out->emplace_back(l, r);
-										}
-										if (c == 0) break;
-										ptr++;
-										left = ptr;
-									} else {
-										ptr++;
-									}
-								}
-							};
-							SPLIT(p, ',', &vec);
-							auto it = std::find(vec.begin(), vec.end(), "chunked");
-							internal.chunked = it != vec.end();
-						}
-					}
-					line.clear();
-				}
-				if (c== '\r') {
-					return;
-				}
-				if (c == '\n') {
-					lf++;
-					if (lf == 2) {
-						state = Content;
-					}
-					return;
-				}
+		if (!pending.empty()) return true;
+		const int n = receive(buffer, sizeof(buffer));
+		if (n < 0) throw Error("Receive failed", Error::Network);
+		pending = std::string_view(buffer, n);
+		return n != 0;
+	}
+public:
+	ResponseReader(std::function<int(char *, int)> receive, std::vector<char> &body, WebClient::RequestOption const &options)
+		: receive(std::move(receive)), body(body), options(options) {}
+
+	std::string line(size_t limit)
+	{
+		std::string result;
+		while (available()) {
+			auto n = pending.find('\n');
+			const bool complete = n != std::string_view::npos;
+			n = complete ? n + 1 : pending.size();
+			if (n > limit - result.size()) invalid_response();
+			result.append(pending.data(), n);
+			pending.remove_prefix(n);
+			if (complete) {
+				if (!result.ends_with("\r\n")) invalid_response();
+				result.resize(result.size() - 2);
+				if (result.find_first_of("\r\0", 0, 2) != std::string::npos) invalid_response();
+				return result;
 			}
-			lf = 0;
-			line.push_back(c);
 		}
+		invalid_response();
+	}
+
+	void read_body(std::optional<size_t> remaining)
+	{
+		if (remaining) check_body_size(body.size(), *remaining, options.max_response_size);
+		while ((!remaining || *remaining) && available()) {
+			const auto n = std::min(pending.size(), remaining.value_or(pending.size()));
+			check_body_size(body.size(), n, options.max_response_size);
+			body.insert(body.end(), pending.data(), pending.data() + n);
+			pending.remove_prefix(n);
+			if (remaining) *remaining -= n;
+			if (options.handler) options.handler->checkContent(body.data(), body.size());
+		}
+		if (remaining && *remaining) invalid_response();
+	}
+
+	void read_chunks()
+	{
+		for (;;) {
+			const auto header = line(MAX_CHUNK_LINE_LENGTH);
+			const auto digits = std::string_view(header).substr(0, header.find(';'));
+			const auto size = parse_size(digits, 16);
+			if (!size) break;
+			check_body_size(body.size(), size, options.max_response_size);
+			if (size > MAX_CHUNK_HEADER_VALUE || size > MAX_CHUNK_TOTAL_SIZE - body.size()) invalid_response();
+			read_body(size);
+			if (!line(2).empty()) invalid_response();
+		}
+		size_t left = max_header_size;
+		for (;;) {
+			const auto trailer = line(std::min(left, MAX_CHUNK_LINE_LENGTH));
+			if (trailer.empty()) return;
+			if (trailer.find(':') == std::string::npos || trailer.front() == ':') invalid_response();
+			left -= trailer.size() + 2;
+		}
+	}
+
+	void finish() const
+	{
+		if (!pending.empty()) invalid_response();
 	}
 };
 
-void WebClient::receive_(RequestOption const &opt, std::function<int(char *, int)> const &rcv, ResponseHeader *rh, std::vector<char> *out)
-{
-	char buf[4096];
-	size_t pos = 0;
-	enum ChunkState {
-		NO_CHUNK,
-		CHUNK_HEADER,
-		CHUNK_EXTENSION,
-		CHUNK_DATA,
-		CHUNK_END,
-		CHUNK_TRAILER,
-	};
+} // namespace
 
-	int chunk_state = NO_CHUNK;
-	size_t chunked_offset = 0;
-	size_t chunked_length = 0;
-	size_t decoded_size = 0;
-	size_t line_length = 0; // chunk size/extension 行の長さ
-	size_t trailer_line_length = 0; // trailer 行の長さ
-	while (1) {
-		int n;
-		if (rh->state == ResponseHeader::Content && chunk_state != NO_CHUNK) {
-			while (chunked_offset < out->size()) {
-				int c = (unsigned char)(*out)[chunked_offset++];
-				if (chunk_state == CHUNK_HEADER) {
-					if (c == '\n') {
-						line_length = 0;
-						if (chunked_length == 0) {
-							chunk_state = CHUNK_TRAILER;
-							continue;
-						}
-						chunk_state = CHUNK_DATA;
-						continue;
-					}
-					if (c == '\r') continue;
-					if (c == ';') {
-						chunk_state = CHUNK_EXTENSION;
-						continue;
-					}
-					if (!isxdigit(c)) {
-						throw InetClient::Error("Invalid chunked encoding: unexpected character in chunk size");
-					}
-					if (++line_length > MAX_CHUNK_LINE_LENGTH) {
-						throw InetClient::Error("Invalid chunked encoding: chunk size line too long");
-					}
-					// 16進変換（ロケール非依存）
-					size_t digit;
-					if (c >= '0' && c <= '9') {
-						digit = c - '0';
-					} else if (c >= 'a' && c <= 'f') {
-						digit = c - 'a' + 10;
-					} else {
-						digit = c - 'A' + 10;
-					}
-					// オーバーフロー防止
-					if (chunked_length > (std::numeric_limits<size_t>::max() - digit) / 16) {
-						throw InetClient::Error("Invalid chunked encoding: chunk size overflow");
-					}
-					chunked_length = chunked_length * 16 + digit;
-					if (chunked_length > MAX_CHUNK_HEADER_VALUE) {
-						throw InetClient::Error("Invalid chunked encoding: chunk size exceeds limit");
-					}
-				} else if (chunk_state == CHUNK_EXTENSION) {
-					if (c == '\n') {
-						line_length = 0;
-						if (chunked_length == 0) {
-							chunk_state = CHUNK_TRAILER;
-							continue;
-						}
-						chunk_state = CHUNK_DATA;
-						continue;
-					}
-					if (c == '\r') continue;
-					if (++line_length > MAX_CHUNK_LINE_LENGTH) {
-						throw InetClient::Error("Invalid chunked encoding: chunk extension line too long");
-					}
-				} else if (chunk_state == CHUNK_DATA) {
-					if (opt.max_response_size && decoded_size >= opt.max_response_size) {
-						throw InetClient::Error("Response too large", InetClient::Error::ResponseTooLarge);
-					}
-					++decoded_size;
-					if (--chunked_length == 0) chunk_state = CHUNK_END;
-				} else if (chunk_state == CHUNK_END) {
-					if (c == '\n') {
-						chunk_state = CHUNK_HEADER;
-						chunked_length = 0;
-						continue;
-					}
-					if (c == '\r') {
-						continue;
-					}
-					throw InetClient::Error("Invalid chunked encoding: expected CRLF after chunk data");
-				} else if (chunk_state == CHUNK_TRAILER) {
-					if (c == '\n') {
-						if (trailer_line_length == 0) return;
-						trailer_line_length = 0;
-						continue;
-					}
-					if (c == '\r') continue;
-					if (++trailer_line_length > MAX_CHUNK_LINE_LENGTH) {
-						throw InetClient::Error("Invalid chunked encoding: trailer line too long");
-					}
-				}
-			}
-			n = (int)sizeof(buf);
-		} else if (rh->state == ResponseHeader::Content && rh->content_length >= 0) {
-			size_t received = pos - rh->pos;
-			if (received >= (size_t)rh->content_length) break;
-			n = (int)std::min(sizeof(buf), (size_t)rh->content_length - received);
-		} else {
-			n = (int)sizeof(buf);
+void WebClient::receive_(RequestOption const &opt, std::function<int(char *, int)> receive)
+{
+	auto &response = m->response;
+	ResponseReader reader(std::move(receive), response.content, opt);
+	size_t left = max_header_size;
+	auto next_line = [&] {
+		auto line = reader.line(left);
+		left -= line.size() + 2;
+		return line;
+	};
+	// Skip interim responses, keeping a single header budget for the exchange.
+	do {
+		response.header.clear();
+		response.header.push_back(next_line());
+		const auto &status = response.header.front();
+		response.code = http_status(status);
+		response.version = {1, unsigned(status[7] - '0')};
+		if (response.code == 101) invalid_response();
+		if (response.code == 407) throw Error("Proxy authentication required", Error::ProxyAuthenticationRequired);
+		for (;;) {
+			auto line = next_line();
+			if (line.empty()) break;
+			response.header.push_back(std::move(line));
 		}
-		if (opt.max_response_size && rh->state == ResponseHeader::Content && !rh->internal.chunked &&
-		        (pos - rh->pos > opt.max_response_size || (rh->content_length >= 0 && (size_t)rh->content_length > opt.max_response_size))) {
-			throw InetClient::Error("Response too large", InetClient::Error::ResponseTooLarge);
-		}
-		n = rcv(buf, n);
-		if (n < 0) throw InetClient::Error("Receive failed", InetClient::Error::Network);
-		if (n == 0) {
-			m->keep_alive = false;
-			if (rh->state != ResponseHeader::Content || (rh->content_length >= 0 && !rh->internal.chunked)) {
-				throw InetClient::Error("Incomplete HTTP response", InetClient::Error::Protocol);
-			}
-			if (chunk_state != NO_CHUNK) {
-				throw InetClient::Error("Invalid chunked encoding: connection closed before end of chunks");
-			}
-			break;
-		}
-		append(buf, n, out, opt.handler);
-		pos += n;
-		if (rh->state == ResponseHeader::Header) {
-			for (int i = 0; i < n; i++) {
-				rh->put(buf[i]);
-				if (rh->state == ResponseHeader::Content) {
-					m->keep_alive = opt.keep_alive && rh->connection_keep_alive && !rh->connection_close;
-					if (m->response.code == 204 || m->response.code == 304) return;
-					if (rh->internal.chunked) {
-						chunk_state = CHUNK_HEADER;
-						chunked_offset = rh->pos;
-					}
-					break;
-				}
-			}
+	} while (response.code < 200);
+
+	std::optional<size_t> length;
+	bool chunked = false, keep = false, close = false;
+	for (size_t i = 1; i < response.header.size(); ++i) {
+		const std::string_view line = response.header[i];
+		const auto colon = line.find(':');
+		if (!colon || colon == line.npos || line.find_first_of(" \t") < colon) invalid_response();
+		const auto name = line.substr(0, colon);
+		const auto value = trimmed(line.substr(colon + 1));
+		auto is = [](std::string_view a, std::string_view b) {
+			return a.size() == b.size() && x_strnicmp(a.data(), b.data(), a.size()) == 0;
+		};
+		if (is(name, "Content-Length")) {
+			if (length) invalid_response();
+			length = parse_size(value, 10);
+		} else if (is(name, "Transfer-Encoding")) {
+			if (chunked || !is(value, "chunked")) invalid_response();
+			chunked = true;
+		} else if (is(name, "Connection")) {
+			keep |= is(value, "keep-alive");
+			close |= is(value, "close");
 		}
 	}
+	if (length && chunked) invalid_response();
+	m->keep_alive = opt.keep_alive && keep && !close;
+	if (opt.handler) opt.handler->checkHeader(this);
+	if (response.code != 204 && response.code != 304) {
+		if (chunked) {
+			reader.read_chunks();
+		} else {
+			if (!length) m->keep_alive = false;
+			reader.read_body(length);
+		}
+	}
+	reader.finish();
 }
 
 namespace {
 
-using Error = InetClient::Error;
 using Stage = Error::Stage;
 
 struct Address {
@@ -1187,11 +1008,10 @@ Socket inet_connect(std::string const &host, int port, WebRequestState &state)
 
 } // namespace
 
-bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Post const *postdata, WebRequestState &state, ResponseHeader *rh, std::vector<char> *out)
+bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Post const *postdata, WebRequestState &state)
 {
 	auto const &opt = state.options;
 	clear_error();
-	out->clear();
 
 	InetClient::Request server_req;
 
@@ -1228,12 +1048,12 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 	state.enter(Stage::Receive);
 	receive_(opt, [&](char *ptr, int len) {
 		return socket_io(state, connection.get(), POLLIN, [&] { return recv(connection.get(), ptr, len, 0); });
-	}, rh, out);
+	});
 	if (m->keep_alive) m->sock = std::move(connection);
 	return true;
 }
 
-bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient::Post const *postdata, WebRequestState &state, ResponseHeader *rh, std::vector<char> *out)
+bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient::Post const *postdata, WebRequestState &state)
 {
 	auto const &opt = state.options;
 #if USE_OPENSSL
@@ -1309,7 +1129,7 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	state.enter(Stage::Receive);
 	receive_(opt, [&](char *ptr, int len) {
 		return tls_io(state, connection.get(), session.get(), [&] { return SSL_read(session.get(), ptr, len); });
-	}, rh, out);
+	});
 	if (m->keep_alive) {
 		m->sock = std::move(connection);
 		m->ssl = std::move(session);
@@ -1319,116 +1139,6 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	}
 	return true;
 #endif
-	return false;
-}
-
-bool decode_chunked(char const *begin, char const *end, std::vector<char> *out)
-{
-	if (!out) return false;
-	out->clear();
-	if (!begin || begin > end) return false;
-	if (begin == end) return true;
-
-	char const *ptr = begin;
-	size_t total_size = 0;
-
-	auto parse_hex_digit = [](int c)->size_t {
-		if (c >= '0' && c <= '9') return c - '0';
-		if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-		return c - 'A' + 10;
-	};
-
-	while (ptr < end) {
-		// chunk size 行の終わりを探す
-		char const *line_end = ptr;
-		while (line_end < end && *line_end != '\n') {
-			line_end++;
-		}
-		if (line_end >= end) {
-			fprintf(stderr, "decode_chunked: truncated chunk size line\n");
-			return false;
-		}
-
-		size_t line_len = static_cast<size_t>(line_end - ptr);
-		if (line_len > MAX_CHUNK_LINE_LENGTH) {
-			fprintf(stderr, "decode_chunked: chunk size line too long\n");
-			return false;
-		}
-
-		// chunk size をパース（';' または '\r' まで）
-		char const *p = ptr;
-		size_t chunk_size = 0;
-		while (p < line_end && *p != ';' && *p != '\r') {
-			int c = (unsigned char)*p;
-			if (!isxdigit(c)) {
-				fprintf(stderr, "decode_chunked: invalid character in chunk size\n");
-				return false;
-			}
-			size_t digit = parse_hex_digit(c);
-			if (chunk_size > (std::numeric_limits<size_t>::max() - digit) / 16) {
-				fprintf(stderr, "decode_chunked: chunk size overflow\n");
-				return false;
-			}
-			chunk_size = chunk_size * 16 + digit;
-			if (chunk_size > MAX_CHUNK_HEADER_VALUE) {
-				fprintf(stderr, "decode_chunked: chunk size exceeds limit\n");
-				return false;
-			}
-			p++;
-		}
-
-		// chunk-extension は line_end までスキップ（既に line_len で制限済み）
-		ptr = line_end + 1;
-
-		if (chunk_size == 0) {
-			// 終端チャンク。trailer ヘッダーを空行までスキップ
-			while (ptr < end) {
-				char const *trailer_end = ptr;
-				while (trailer_end < end && *trailer_end != '\n') {
-					trailer_end++;
-				}
-				if (trailer_end >= end) {
-					fprintf(stderr, "decode_chunked: truncated trailer\n");
-					return false;
-				}
-				size_t trailer_line_len = static_cast<size_t>(trailer_end - ptr);
-				if (trailer_line_len > MAX_CHUNK_LINE_LENGTH) {
-					fprintf(stderr, "decode_chunked: trailer line too long\n");
-					return false;
-				}
-				// 空行判定（"\r\n" または "\n"）
-				if (trailer_line_len == 0 || (trailer_line_len == 1 && *ptr == '\r')) {
-					return true;
-				}
-				ptr = trailer_end + 1;
-			}
-			fprintf(stderr, "decode_chunked: truncated trailer terminator\n");
-			return false;
-		}
-
-		// chunk データ + 終端 CRLF が収まるか
-		size_t remaining = static_cast<size_t>(end - ptr);
-		if (remaining < chunk_size + 2) {
-			fprintf(stderr, "decode_chunked: truncated chunk data\n");
-			return false;
-		}
-		if (ptr[chunk_size] != '\r' || ptr[chunk_size + 1] != '\n') {
-			fprintf(stderr, "decode_chunked: missing CRLF after chunk data\n");
-			return false;
-		}
-
-		// 総サイズ上限
-		if (total_size > MAX_CHUNK_TOTAL_SIZE - chunk_size) {
-			fprintf(stderr, "decode_chunked: total size exceeds limit\n");
-			return false;
-		}
-		total_size += chunk_size;
-
-		out->insert(out->end(), ptr, ptr + chunk_size);
-		ptr += chunk_size + 2;
-	}
-
-	fprintf(stderr, "decode_chunked: unexpected end of chunked data\n");
 	return false;
 }
 
@@ -1446,30 +1156,10 @@ bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *
 #ifdef __linux__
 		BlockSigPipe block_sigpipe;
 #endif
-		ResponseHeader rh;
-		std::vector<char> res;
 		bool received = req.url().is_ssl()
-			? https_getpost(req, postdata, state, &rh, &res)
-			: http_getpost(req, postdata, state, &rh, &res);
+			? https_getpost(req, postdata, state)
+			: http_getpost(req, postdata, state);
 		if (!received || m->webcx->m->broken_pipe) throw InetClient::Error("Transfer failed", InetClient::Error::Network);
-		if (out->code < 100 || out->code > 599) throw InetClient::Error("Invalid HTTP status", InetClient::Error::Protocol);
-		if (!res.empty()) {
-			char const *begin = &res[0];
-			char const *end = begin + res.size();
-			char const *ptr = begin + m->content_offset;
-			if (ptr < end) {
-				if (rh.internal.chunked) {
-					if (!decode_chunked(ptr, end, &out->content)) {
-						throw InetClient::Error("Invalid chunked response", InetClient::Error::Protocol);
-					}
-				} else {
-					out->content.assign(ptr, end);
-				}
-			}
-		}
-		if (opt.max_response_size && out->content.size() > opt.max_response_size) {
-			throw InetClient::Error("Response too large", InetClient::Error::ResponseTooLarge);
-		}
 		state.remaining_ms();
 		ok = true;
 	} catch (InetClient::Error const &e) {
@@ -1480,69 +1170,6 @@ bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *
 		*out = {};
 	}
 	return ok;
-}
-
-void WebClient::parse_header(std::vector<std::string> const *header, InetClient::Response *res)
-{
-	if (0) { // for debug
-		for (std::string const &s : *header) {
-			fprintf(stderr, "%s\n", s.c_str());
-		}
-	}
-	if (!header->empty()) {
-		std::string const &line = header->at(0);
-		char const *begin = line.c_str();
-		char const *end = begin + line.size();
-		if (line.size() > 5 && strncmp(line.c_str(), "HTTP/", 5) == 0) {
-			int state = 0;
-			res->version.hi = res->version.lo = res->code = 0;
-			char const *ptr = begin + 5;
-			while (1) {
-				int c = 0;
-				if (ptr < end) {
-					c = (unsigned char)*ptr;
-				}
-				switch (state) {
-				case 0:
-					if (isdigit(c)) {
-						res->version.hi = res->version.hi * 10 + (c - '0');
-					} else if (c == '.') {
-						state = 1;
-					} else {
-						state = -1;
-					}
-					break;
-				case 1:
-					if (isdigit(c)) {
-						res->version.lo = res->version.lo * 10 + (c - '0');
-					} else if (isspace(c)) {
-						state = 2;
-					} else {
-						state = -1;
-					}
-					break;
-				case 2:
-					if (isspace(c)) {
-						if (res->code != 0) {
-							state = -1;
-						}
-					} else if (isdigit(c)) {
-						res->code = res->code * 10 + (c - '0');
-					} else {
-						state = -1;
-					}
-					break;
-				default:
-					state = -1;
-					break;
-				}
-				if (c == 0 || state < 0) {
-					break;
-				}
-				ptr++;
-			}
-		}
-	}
 }
 
 int WebClient::get(const InetClient::Request &req, RequestOption const &opt)
@@ -1583,7 +1210,7 @@ std::string WebClient::header_value(std::vector<std::string> const *header, std:
 		char const *end = begin + line.size();
 		char const *colon = strchr(begin, ':');
 		if (colon) {
-			if (x_strnicmp(begin, name.c_str(), name.size()) == 0) {
+			if (size_t(colon - begin) == name.size() && x_strnicmp(begin, name.c_str(), name.size()) == 0) {
 				char const *ptr = colon + 1;
 				while (ptr < end && isspace(*ptr & 0xff)) ptr++;
 				return std::string(ptr, end);
@@ -1841,7 +1468,23 @@ std::string WebClient::checkip()
 
 void WebClient::self_test()
 {
-	auto test_decode = [](char const *input)->std::string {
+	auto decode_chunked = [](char const *begin, char const *end, std::vector<char> *out) {
+		RequestOption options;
+		ResponseReader reader([&](char *buffer, int size) {
+			int n = std::min<int>(end - begin, size);
+			std::memcpy(buffer, begin, n);
+			begin += n;
+			return n;
+		}, *out, options);
+		try {
+			reader.read_chunks();
+			reader.finish();
+			return true;
+		} catch (InetClient::Error const &) {
+			return false;
+		}
+	};
+	auto test_decode = [&](char const *input)->std::string {
 		std::vector<char> out;
 		ASSERT_TRUE(decode_chunked(input, input + strlen(input), &out));
 		return std::string(out.begin(), out.end());

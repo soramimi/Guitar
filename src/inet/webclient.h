@@ -40,7 +40,6 @@ public:
 	}
 };
 
-class ResponseHeader;
 struct WebRequestState;
 
 class WebClient : public AbstractInetClient {
@@ -94,16 +93,11 @@ private:
 	static int get_port(InetClient::URL const *url);
 	void set_default_header(InetClient::Request const &url, InetClient::Post const *postdata, const RequestOption &opt);
 	std::string make_http_request(InetClient::Request const &url, InetClient::Post const *postdata, const WebProxy *proxy, bool https);
-	void parse_http_header(char const *begin, char const *end, std::vector<std::string> *header);
-	void parse_http_header(char const *begin, char const *end, InetClient::Response *out);
-	bool http_getpost(InetClient::Request const &request_req, InetClient::Post const *postdata, WebRequestState &state, ResponseHeader *rh, std::vector<char> *out);
-	bool https_getpost(InetClient::Request const &request_url, InetClient::Post const *postdata, WebRequestState &state, ResponseHeader *rh, std::vector<char> *out);
+	bool http_getpost(InetClient::Request const &request_req, InetClient::Post const *postdata, WebRequestState &state);
+	bool https_getpost(InetClient::Request const &request_url, InetClient::Post const *postdata, WebRequestState &state);
 	bool getpost(InetClient::Request const &req, InetClient::Post const *post, InetClient::Response *out, RequestOption const &opt);
-	static void parse_header(std::vector<std::string> const *header, InetClient::Response *res);
 	static std::string header_value(std::vector<std::string> const *header, std::string const &name);
-	void append(char const *ptr, size_t len, std::vector<char> *out, WebClientHandler *handler);
-	void on_end_header(const std::vector<char> *vec, WebClientHandler *handler);
-	void receive_(const RequestOption &opt, std::function<int (char *, int)> const &, ResponseHeader *rh, std::vector<char> *out);
+	void receive_(const RequestOption &opt, std::function<int(char *, int)> receive);
 	void output_debug_string(char const *str);
 	void output_debug_strings(const std::vector<std::string> &vec);
 

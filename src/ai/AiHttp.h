@@ -97,9 +97,25 @@ private:
 			network_error_ = QNetworkReply::ProxyAuthenticationRequiredError;
 			return fail(Error::Network);
 		}
-		if (status == 0 || (reply->error() != QNetworkReply::NoError && status < 400)) {
+		const auto error = reply->error();
+		// Qt also reports a complete HTTP 400 as ProtocolInvalidOperationError.
+		const bool http_error = status >= 400 &&
+		        ((error >= QNetworkReply::ContentAccessDenied && error <= QNetworkReply::UnknownContentError) ||
+		         (error >= QNetworkReply::InternalServerError && error <= QNetworkReply::UnknownServerError) ||
+		         error == QNetworkReply::ProtocolInvalidOperationError);
+		if (!reply->isFinished() || status == 0 || (error != QNetworkReply::NoError && !http_error)) {
 			network_error_ = reply->error();
 			return fail(Error::Network);
+		}
+		// Qt removes Content-Length when it automatically decompresses the body.
+		if (reply->hasRawHeader("Content-Length") && status != 204 && status != 304) {
+			const auto length = reply->rawHeader("Content-Length").trimmed();
+			bool ok = false;
+			const auto expected = length.toLongLong(&ok);
+			if (!ok || length.isEmpty() || length[0] < '0' || length[0] > '9' || reply->hasRawHeader("Transfer-Encoding") || expected != body_.size()) {
+				network_error_ = QNetworkReply::ProtocolFailure;
+				return fail(Error::Network);
+			}
 		}
 		// A plain HTTP proxy can generate its own error page containing the request URL.
 		if (status / 100 != 2 && proxy->type() == QNetworkProxy::HttpProxy && url.scheme() == "http") body_.clear();

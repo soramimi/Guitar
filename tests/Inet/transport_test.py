@@ -11,6 +11,30 @@ import time
 import unittest
 
 
+CHUNKED = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+BAD_RESPONSES = {
+    "short-error": b"HTTP/1.1 400 Bad\r\nContent-Length: 12\r\n\r\nshort",
+    "truncated": CHUNKED + b"5\r\nhi",
+    "no-zero": CHUNKED + b"2\r\nhi\r\n",
+    "overflow": b"HTTP/1.1 200 OK\r\nContent-Length: 18446744073709551616\r\n\r\nx",
+    "duplicate": b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nContent-Length: 1\r\n\r\nx",
+    "invalid-length": b"HTTP/1.1 200 OK\r\nContent-Length: 1x\r\n\r\nx",
+    "ambiguous": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n0\r\n\r\n",
+}
+
+
+# QNetworkReply exposes the decoded body only. These wire-format errors
+# are not reported by Qt and can only be checked by the socket-level parser.
+BAD_FRAMING = {
+    "no-terminator": CHUNKED + b"2\r\nhi\r\n0\r\n",
+    "invalid-size": CHUNKED + b"zz\r\nhi\r\n0\r\n\r\n",
+    "invalid-crlf": CHUNKED + b"2\r\nhiXX0\r\n\r\n",
+    "excessive-header": b"HTTP/1.1 200 OK\r\nX: " + b"x" * 65536 + b"\r\n\r\n",
+    "excessive-trailers": CHUNKED + b"0\r\n" + b"X: value\r\n" * 7000 + b"\r\n",
+    "bad-status": b"HTTP/1.1 2000 OK\r\nContent-Length: 0\r\n\r\n",
+}
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -88,6 +112,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhe")
             time.sleep(0.05)
             self.wfile.write(b"llo\r\n0\r\n\r\n")
+            return
+        if self.path.startswith("/size/"):
+            _, _, framing, size = self.path.split("/")
+            size = int(size)
+            data = b"x" * size
+            try:
+                self.send_response(200)
+                if framing == "length":
+                    self.send_header("Content-Length", str(size))
+                if framing == "chunked":
+                    self.send_header("Transfer-Encoding", "chunked")
+                    data = b"%x\r\n" % size + data + b"\r\n0\r\n\r\n"
+                self.end_headers()
+                self.wfile.write(data)
+            except OSError:
+                pass  # The receiver may reject the declared size immediately.
+            return
+        if self.path.startswith("/framing/"):
+            self.wfile.write(BAD_FRAMING[self.path[9:]])
+            return
+        if self.path.startswith("/bad/"):
+            self.wfile.write(BAD_RESPONSES[self.path[5:]])
             return
         if self.path == "/short":
             self.wfile.write(b"HTTP/1.0 200 OK\r\nContent-Length: 10\r\n\r\nshort")
@@ -205,12 +251,30 @@ class TransportTest(unittest.TestCase):
             self.probe("web", scenario, self.http + "/200")
 
     def test_incomplete_response(self):
-        self.assertEqual(self.probe("web", "get", self.http + "/short"), b"-1 ")
+        for backend in ("web", "qt"):
+            self.assertEqual(self.probe(backend, "bounded", self.http + "/short"), b"-1 0 0")
+            for name in BAD_RESPONSES:
+                with self.subTest(backend=backend, name=name):
+                    self.assertEqual(self.probe(backend, "bounded", self.http + "/bad/" + name), b"-1 0 0")
+
+    def test_web_framing(self):
+        self.probe("web", "self-test", self.http)
+        for name in BAD_FRAMING:
+            with self.subTest(name=name):
+                self.assertEqual(self.probe("web", "bounded", self.http + "/framing/" + name), b"-1 0 0")
+
+    def test_body_limit(self):
+        for backend in ("web", "qt"):
+            for framing in ("length", "chunked", "close"):
+                for size, expected in ((4194304, b"200 4194304 0"), (4194305, b"-1 0 1")):
+                    with self.subTest(backend=backend, framing=framing, size=size):
+                        url = f"{self.http}/size/{framing}/{size}"
+                        self.assertEqual(self.probe(backend, "bounded", url), expected)
 
     def test_responses(self):
         for backend in ("web", "qt"):
             with self.subTest(backend=backend):
-                for code in (200, 404, 503):
+                for code in (200, 400, 401, 404, 429, 500, 503):
                     self.assertEqual(self.probe(backend, "get", f"{self.http}/{code}"),
                                      f"{code} reply".encode())
                 self.assertEqual(self.probe(backend, "post", self.http + "/"), b"200 ping")

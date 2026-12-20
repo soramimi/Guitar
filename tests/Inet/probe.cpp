@@ -86,13 +86,30 @@ int main(int argc, char **argv)
 			token->store(false);
 			return client.get(InetClient::Request(std::getenv("PROBE_RETRY"))) == 200 ? 0 : 8;
 		}
-		AiHttp client;
+		AiHttp client({}, 2500);
+		if (scenario == "bounded") {
+			const auto status = client.get(request);
+			std::cout << status << ' ' << client.content_length() << ' ' << (client.error() == AiHttp::Error::ResponseTooLarge);
+			return 0;
+		}
 		run(client);
 	} else if (backend == "web") {
 		WebClient::initialize();
+		if (scenario == "self-test") {
+			WebClient::self_test();
+			return 0;
+		}
 		WebContext context;
 		if (scenario == "proxy" && !ai_proxy::configure(context, QUrl(argv[3]))) return 13;
 		WebClient client(&context);
+		if (scenario == "bounded") {
+			WebClient::RequestOption opt;
+			opt.max_response_size = GenerativeAI::max_response_bytes;
+			opt.timeout_ms = 2500;
+			const auto status = client.get(request, opt);
+			std::cout << status << ' ' << client.content_length() << ' ' << (client.error().code() == InetClient::Error::ResponseTooLarge);
+			return 0;
+		}
 		if (scenario == "dns-full") {
 			WebClient::RequestOption opt;
 			opt.connect_timeout_ms = 30;
