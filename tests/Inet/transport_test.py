@@ -152,6 +152,54 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+class KeepHandler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    count = 0
+    posts = []
+
+    def log_message(self, *args):
+        pass
+
+    def do_CONNECT(self):
+        self.wfile.write(b"HTTP/1.1 200 OK\r\n\r\n")
+        self.close_connection = True
+        with self.server.tls.wrap_socket(self.connection, server_side=True) as tunnel:
+            KeepHandler(tunnel, self.client_address, self.server)
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.posts.append(self.count)
+        self.close_connection = True  # Drop a fully received POST before replying.
+
+    def do_GET(self):
+        self.count += 1
+        action = self.path.rsplit("/", 1)[-1]
+        if action == "stall":
+            time.sleep(2)
+            self.close_connection = True
+            return
+        if action == "large":
+            self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nxx")
+            return
+        if action == "short":
+            self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nx")
+            self.close_connection = True
+            return
+        if action == "chunk":
+            self.wfile.write(CHUNKED + b"1\r\n2\r\n0\r\nTrailer: end\r\n\r\n")
+            return
+        self.send_response(200)
+        if action == "close":
+            self.send_header("Connection", "keep-alive, CLOSE")
+        elif action == "explicit":
+            self.send_header("Connection", "Keep-Alive")
+        self.send_header("Content-Length", "1")
+        self.end_headers()
+        self.wfile.write(str(self.count).encode())
+        if action == "stale":
+            self.close_connection = True
+
+
 class SocksHandler(socketserver.StreamRequestHandler):
     def handle(self):
         self.connection.settimeout(3)
@@ -211,11 +259,12 @@ class SocksHandler(socketserver.StreamRequestHandler):
         bound = {1: bytes(4), 4: bytes(16), 3: b"\x03abc"}[kind]
         if not reply("address", bound + b"\x00\x50"):
             return
+        handler = KeepHandler if mode == "keep" else Handler
         if port == 8443:
             with self.server.tls.wrap_socket(self.connection, server_side=True) as tls:
-                Handler(tls, self.client_address, self.server)
+                handler(tls, self.client_address, self.server)
         else:
-            Handler(self.connection, self.client_address, self.server)
+            handler(self.connection, self.client_address, self.server)
 
 
 class SilentHandler(http.server.BaseHTTPRequestHandler):
@@ -241,6 +290,8 @@ class TransportTest(unittest.TestCase):
         cls.http = cls.start_server()
         cls.silent = cls.start_server(handler=SilentHandler)
         cls.https = cls.start_server(tls)
+        cls.keep = cls.start_server(handler=KeepHandler)
+        cls.keep_tls = cls.start_server(tls, KeepHandler).replace("127.0.0.1", "localhost")
 
     @classmethod
     def start_server(cls, tls=None, handler=Handler):
@@ -306,6 +357,38 @@ class TransportTest(unittest.TestCase):
         self.addCleanup(server.shutdown)
         auth = "" if mode == "anonymous" else "dummy:p%40ss@"
         return server, f"socks5://{auth}127.0.0.1:{server.server_port}"
+
+    def test_keep_alive(self):
+        for url in (self.keep, self.keep_tls):
+            for action, expected in (("again", b"123"), ("explicit", b"123"), ("chunk", b"123"),
+                                     ("close", b"121"), ("stale", b"121"), ("short", b"1-1"),
+                                     ("auth", b"121121121"), ("stop", b"111111"), ("abort", b"1-1-1"),
+                                     ("legacy", b"121"), ("limit", b"1-1")):
+                with self.subTest(action=action, url=url):
+                    self.assertEqual(self.probe("web", "keep-" + action, url, trust=True), expected)
+        self.assertEqual(self.probe("web", "keep-route", self.keep), b"1211")
+        self.assertEqual(self.probe("web", "keep-trust", self.keep_tls, trust=True), b"12111")
+
+    def test_keep_alive_proxy(self):
+        proxy = self.keep.replace("127.", "dummy:pass@127.")
+        url = "http://target.invalid:8181"
+        self.assertEqual(self.probe("web", "keep-proxy", url, proxy=proxy), b"12111")
+        _, socks = self.socks("keep")
+        for route in (proxy, socks):
+            for target in (url, "https://target.invalid:8443"):
+                with self.subTest(route=route.split(":")[0], target=target):
+                    self.assertEqual(self.probe("web", "keep-again", target, trust=True, proxy=route), b"123")
+
+    def test_no_replay_after_post(self):
+        for url in (self.keep, self.keep_tls):
+            KeepHandler.posts.clear()
+            self.assertEqual(self.probe("web", "keep-drop", url, trust=True), b"1-1")
+            self.assertEqual(KeepHandler.posts, [1])
+            for backend in ("web", "qt"):
+                KeepHandler.posts.clear()
+                self.assertEqual(self.probe(backend, "post", url + "/drop", trust=True), b"-1 ")
+                self.assertEqual(KeepHandler.posts, [0])
+
 
     def test_socks5_routes(self):
         for mode in ("anonymous", "authenticated"):

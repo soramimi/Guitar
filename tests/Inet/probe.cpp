@@ -40,6 +40,120 @@ extern "C" int __wrap_getaddrinfo(const char *host, const char *port, const addr
 }
 #endif
 
+// A persistent test server returns the ordinal of each request on its socket.
+// A new connection therefore starts at 1 even when it uses the same address.
+static int sequence(std::string const &scenario, std::string const &base)
+{
+	WebContext context;
+	context.set_http_version(WebClient::HTTP_1_1);
+	const char *ca = std::getenv("PROBE_CA");
+	if (ca && !context.load_cacert(ca)) return 20;
+	if (!ai_proxy::configure(context, QUrl(QString::fromStdString(base)))) return 21;
+	WebClient client(&context);
+	WebClient::RequestOption options;
+	options.timeout_ms = 1500;
+	options.keep_alive = true;
+	InetClient::Post post{"text/plain", {}, {'p'}};
+	auto send = [&](InetClient::Request const &request, bool upload = false) {
+		const int status = upload ? client.post(request, &post, options) : client.get(request, options);
+		if (status == 200) {
+			std::cout.write(client.content_data(), client.content_length());
+		} else if (status < 0 && !client.content_length() && !client.response().code) {
+			std::cout << '-';
+		} else {
+			std::cout << '?';
+		}
+	};
+	auto get = [&](std::string const &path) { send(InetClient::Request(base + path)); };
+
+	if (scenario == "keep-route") {
+		get("/ok");
+		get("/again");
+		// Same TCP endpoint, but now the request must go through a forward proxy.
+		context.set_http_proxy(base);
+		get("/ok");
+		context.set_http_proxy({});
+		get("/ok");
+	} else if (scenario == "keep-legacy") {
+		client.set_http_version(WebClient::HTTP_1_0);
+		get("/explicit");
+		get("/again");
+		get("/again");
+	} else if (scenario == "keep-limit") {
+		get("/ok");
+		options.max_response_size = 1;
+		get("/large");
+		if (client.error().code() != InetClient::Error::ResponseTooLarge) return 26;
+		get("/ok");
+	} else if (scenario == "keep-auth") {
+		for (auto value : {"first", "first", "second"}) {
+			InetClient::Request request(base + "/ok");
+			request.set_basic_authorization("dummy", value);
+			send(request);
+		}
+		for (auto value : {"first", "first", "second"}) {
+			send(InetClient::Request(base + "/ok", {std::string("Authorization: Bearer ") + value}));
+		}
+		get("/ok?key=one");
+		get("/ok?key=one");
+		get("/ok?key=two");
+	} else if (scenario == "keep-proxy") {
+		get("/ok");
+		get("/again");
+		auto proxy = context.http_proxy();
+		if (!proxy) return 22;
+		WebProxy changed = *proxy;
+		changed.password = "new";
+		context.set_proxy(changed);
+		get("/ok");
+		send(InetClient::Request("http://other.invalid:8181/ok"));
+		send(InetClient::Request("http://other.invalid:8182/ok"));
+	} else if (scenario == "keep-trust") {
+		get("/ok");
+		get("/again");
+		context.set_strict_certificate_verification(false);
+		get("/ok");
+		context.set_strict_certificate_verification(true);
+		get("/ok");
+		if (!ca || !context.load_cacert(ca)) return 23;
+		get("/ok");
+	} else if (scenario == "keep-stop") {
+		get("/ok");
+		options.keep_alive = false;
+		get("/again");
+		options.keep_alive = true;
+		get("/ok");
+		client.close();
+		get("/ok");
+		send(InetClient::Request(base + "/ok", {"Connection: close"}));
+		get("/ok");
+	} else if (scenario == "keep-abort") {
+		get("/ok");
+		options.cancelled = std::make_shared<std::atomic_bool>(false);
+		std::jthread trigger([token = options.cancelled] {
+			std::this_thread::sleep_for(std::chrono::milliseconds(120));
+			token->store(true);
+		});
+		get("/stall");
+		trigger.join();
+		if (client.error().code() != InetClient::Error::Cancelled) return 24;
+		options.cancelled.reset();
+		get("/ok");
+		options.timeout_ms = 180;
+		get("/stall");
+		if (client.error().code() != InetClient::Error::Timeout) return 25;
+		options.timeout_ms = 1500;
+		get("/ok");
+	} else {
+		get("/ok");
+		const auto action = scenario.substr(5);
+		send(InetClient::Request(base + "/" + action), action == "drop");
+		if (action == "stale") std::this_thread::sleep_for(std::chrono::milliseconds(80));
+		get("/again");
+	}
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 4 && std::string_view(argv[2]) == "no-app") {
@@ -95,6 +209,7 @@ int main(int argc, char **argv)
 		run(client);
 	} else if (backend == "web") {
 		WebClient::initialize();
+		if (scenario.starts_with("keep-")) return sequence(scenario, argv[3]);
 		if (scenario == "self-test") {
 			WebClient::self_test();
 			return 0;

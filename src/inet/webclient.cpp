@@ -330,6 +330,7 @@ struct WebContext::Private {
 	bool allow_http_proxy_fallback = true;
 	static thread_local bool broken_pipe;
 	bool strict_certificate_verification = true;
+	size_t trust_revision = 0;
 };
 
 thread_local bool WebContext::Private::broken_pipe = false;
@@ -340,10 +341,21 @@ struct WebClient::Private {
 	InetClient::Response response;
 	WebContext *webcx;
 	WebClient::HttpVersion http_version = WebClient::HTTP_1_0;
-	std::string last_host_name;
-	int last_port = 0;
-	std::string last_tls_host;
-	int last_tls_port = 0;
+	// The same proxy socket can represent different origin or tunnel sessions.
+	// Include custom headers and the query because API credentials may be in either.
+	struct ConnectionKey {
+		std::string host;
+		int port;
+		bool tls;
+		HttpVersion version;
+		WebProxy proxy;
+		bool strict;
+		size_t trust_revision;
+		std::vector<std::string> headers;
+		std::string query;
+		bool operator==(ConnectionKey const &) const = default;
+	};
+	std::optional<ConnectionKey> idle;
 	bool keep_alive = false;
 	Socket sock;
 	TlsSession ssl{nullptr, SSL_free};
@@ -849,6 +861,17 @@ public:
 
 } // namespace
 
+static bool has_connection_token(std::string_view list, std::string_view token)
+{
+	for (;;) {
+		const auto comma = list.find(',');
+		const auto item = trimmed(list.substr(0, comma));
+		if (item.size() == token.size() && x_strnicmp(item.data(), token.data(), token.size()) == 0) return true;
+		if (comma == list.npos) return false;
+		list.remove_prefix(comma + 1);
+	}
+}
+
 void WebClient::receive_(RequestOption const &opt, std::function<int(char *, int)> receive)
 {
 	auto &response = m->response;
@@ -893,12 +916,13 @@ void WebClient::receive_(RequestOption const &opt, std::function<int(char *, int
 			if (chunked || !is(value, "chunked")) invalid_response();
 			chunked = true;
 		} else if (is(name, "Connection")) {
-			keep |= is(value, "keep-alive");
-			close |= is(value, "close");
+			keep |= has_connection_token(value, "keep-alive");
+			close |= has_connection_token(value, "close");
 		}
 	}
 	if (length && chunked) invalid_response();
-	m->keep_alive = opt.keep_alive && keep && !close;
+	const bool persistent = m->http_version == HTTP_1_1 && response.version.lo == 1;
+	m->keep_alive = m->keep_alive && (persistent || keep) && !close;
 	if (opt.handler) opt.handler->checkHeader(this);
 	if (response.code != 204 && response.code != 304) {
 		if (chunked) {
@@ -1100,9 +1124,6 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 	std::string hostname = server_req.url().host();
 	int port = get_port(&server_req.url());
 
-	m->keep_alive = opt.keep_alive && !(proxy && proxy->socks5()) && !m->ssl && hostname == m->last_host_name && port == m->last_port;
-	if (!m->keep_alive) close();
-
 	Socket connection = std::move(m->sock);
 	if (connection.get() == INVALID_SOCKET) {
 		connection = inet_connect(hostname, port, state);
@@ -1110,11 +1131,6 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 			socks5_connect(state, connection.get(), *proxy, request.url().host(), get_port(&request.url()));
 		}
 	}
-	m->last_host_name = hostname;
-	m->last_port = port;
-
-	set_default_header(request, postdata, opt);
-
 	std::string req = make_http_request(request, postdata, proxy, false);
 
 	state.remaining_ms();
@@ -1127,7 +1143,7 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 	receive_(opt, [&](char *ptr, int len) {
 		return socket_io(state, connection.get(), POLLIN, [&] { return recv(connection.get(), ptr, len, 0); });
 	});
-	if (m->keep_alive && !(proxy && proxy->socks5())) m->sock = std::move(connection);
+	if (m->keep_alive) m->sock = std::move(connection);
 	return true;
 }
 
@@ -1154,11 +1170,6 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	if (tls_host.empty()) throw InetClient::Error("Missing TLS server hostname", InetClient::Error::Security);
 	int tls_port = get_port(&request_req.url());
 	bool strict = m->webcx->m->strict_certificate_verification;
-
-	m->keep_alive = opt.keep_alive && !(proxy && proxy->socks5()) && m->ssl && hostname == m->last_host_name && port == m->last_port
-			&& tls_host == m->last_tls_host && tls_port == m->last_tls_port
-			&& (!strict || (SSL_get_verify_mode(m->ssl.get()) & SSL_VERIFY_PEER));
-	if (!m->keep_alive) close();
 
 	Socket connection = std::move(m->sock);
 	auto session = std::move(m->ssl);
@@ -1191,14 +1202,6 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 		X509_free(peer);
 	}
 
-	// Update connection state
-	m->last_host_name = hostname;
-	m->last_port = port;
-	m->last_tls_host = tls_host;
-	m->last_tls_port = tls_port;
-
-	// Prepare request
-	set_default_header(request_req, postdata, opt);
 	std::string request = make_http_request(request_req, postdata, proxy, true);
 
 	state.remaining_ms();
@@ -1210,7 +1213,7 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	receive_(opt, [&](char *ptr, int len) {
 		return tls_io(state, connection.get(), session.get(), [&] { return SSL_read(session.get(), ptr, len); });
 	});
-	if (m->keep_alive && !(proxy && proxy->socks5())) {
+	if (m->keep_alive) {
 		m->sock = std::move(connection);
 		m->ssl = std::move(session);
 	} else {
@@ -1236,16 +1239,54 @@ bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *
 #ifdef __linux__
 		BlockSigPipe block_sigpipe;
 #endif
-		bool received = req.url().is_ssl()
+		const bool tls = req.url().is_ssl();
+		const auto *proxy = tls ? m->webcx->https_proxy() : m->webcx->http_proxy();
+		set_default_header(req, postdata, opt);
+		std::optional<Private::ConnectionKey> key;
+		if (opt.keep_alive) {
+			auto const &path = req.url().path();
+			const auto query = path.find('?');
+			key = Private::ConnectionKey{
+				req.url().host(), get_port(&req.url()), tls, m->http_version,
+				proxy ? *proxy : WebProxy{}, tls && m->webcx->is_strict_certificate_verification(),
+				tls ? m->webcx->m->trust_revision : 0, req.headers(),
+				query == path.npos ? std::string{} : path.substr(query)
+			};
+			const auto auth = req.auth();
+			if (auth.type == InetClient::Authorization::Basic) {
+				key->headers.push_back("Authorization: Basic " + base64_encode(auth.uid + ":" + auth.pwd));
+			}
+			for (auto const &header : m->request_header) {
+				if (x_strnicmp(header.c_str(), "Connection:", 11) == 0 &&
+				        has_connection_token(std::string_view(header).substr(11), "close")) {
+					key.reset();
+					break;
+				}
+			}
+		}
+
+		// A readable idle socket indicates EOF, unsolicited bytes or a TLS alert.
+		// Reconnect only before sending. Never replay a request after an I/O error.
+		if (key && key == m->idle && m->sock.get() != INVALID_SOCKET) {
+			PollFd fd{m->sock.get(), POLLIN, 0};
+			if ((m->ssl && SSL_pending(m->ssl.get())) || state.poll_once(&fd, 1, 0)) close();
+		} else {
+			close();
+		}
+		m->idle.reset();
+		m->keep_alive = key.has_value();
+		bool received = tls
 			? https_getpost(req, postdata, state)
 			: http_getpost(req, postdata, state);
 		if (!received || m->webcx->m->broken_pipe) throw InetClient::Error("Transfer failed", InetClient::Error::Network);
 		state.remaining_ms();
+		if (m->keep_alive) m->idle = std::move(key);
 		ok = true;
 	} catch (InetClient::Error const &e) {
 		m->error = InetClient::Error(e.what(), e.code(), state.stage);
 		close();
 	}
+	m->request_header.clear();
 	if (!ok) {
 		*out = {};
 	}
@@ -1336,11 +1377,7 @@ void WebClient::close()
 	m->ssl.reset();
 	m->sock = Socket();
 
-	// Reset connection state
-	m->last_host_name = "";
-	m->last_port = 0;
-	m->last_tls_host.clear();
-	m->last_tls_port = 0;
+	m->idle.reset();
 	m->keep_alive = false;
 }
 
@@ -1533,6 +1570,7 @@ const WebProxy *WebContext::https_proxy() const
 bool WebContext::load_cacert(char const *path)
 {
 #if USE_OPENSSL
+	++m->trust_revision;
 	return m->ctx && SSL_CTX_load_verify_locations(m->ctx, path, nullptr) == 1;
 #else
 	return false;
