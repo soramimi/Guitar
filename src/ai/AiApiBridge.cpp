@@ -1206,6 +1206,13 @@ AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string c
 			const int ret = chat ? http.post(web_req, &post) : http.get(web_req);
 #else
 			WebContext webcx;
+			const QUrl url(QString::fromStdString(web_req.url().full_request()), QUrl::StrictMode);
+			if (!ai_proxy::configure(webcx, url)) {
+				auto result = Error(QCoreApplication::translate("AiApiBridge", "AI transport error").toStdString(),
+				                    AiHttp::tr("Invalid proxy settings.").toStdString());
+				result.d.transport_error = GenerativeAI::TransportError::InvalidProxy;
+				return result;
+			}
 			WebClient http(&webcx);
 			WebClient::RequestOption options;
 			options.keep_alive = false;

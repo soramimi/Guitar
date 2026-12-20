@@ -32,6 +32,8 @@ public:
 class WebProxy {
 public:
 	std::string server;
+	std::string user;
+	std::string password;
 	bool empty() const
 	{
 		return server.empty();
@@ -90,7 +92,7 @@ private:
 	Private *m;
 	void clear_error();
 	static int get_port(InetClient::URL const *url);
-        void set_default_header(InetClient::Request const &url, bool is_standard_port, InetClient::Post const *postdata, const RequestOption &opt);
+	void set_default_header(InetClient::Request const &url, InetClient::Post const *postdata, const RequestOption &opt);
 	std::string make_http_request(InetClient::Request const &url, InetClient::Post const *postdata, const WebProxy *proxy, bool https);
 	void parse_http_header(char const *begin, char const *end, std::vector<std::string> *header);
 	void parse_http_header(char const *begin, char const *end, InetClient::Response *out);
@@ -155,6 +157,7 @@ public:
 	void set_http_version(WebClient::HttpVersion httpver);
 	void set_keep_alive_enabled(bool f);
 
+	void set_proxy(WebProxy const &proxy);
 	void set_http_proxy(std::string const &proxy);
 	void set_https_proxy(std::string const &proxy, bool allow_http_fallback = true);
 	WebProxy const *http_proxy() const;

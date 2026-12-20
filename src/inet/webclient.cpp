@@ -455,7 +455,12 @@ static inline std::string to_s(size_t n)
 	return tmp;
 }
 
-void WebClient::set_default_header(InetClient::Request const &url, bool is_standard_port, InetClient::Post const *postdata, RequestOption const &opt)
+static std::string http_host(std::string const &host)
+{
+	return host.find(':') == std::string::npos ? host : "[" + host + "]";
+}
+
+void WebClient::set_default_header(InetClient::Request const &url, InetClient::Post const *postdata, RequestOption const &opt)
 {
 	std::vector<std::string> header;
 	auto AddHeader = [&](std::string const &s){
@@ -471,12 +476,8 @@ void WebClient::set_default_header(InetClient::Request const &url, bool is_stand
 			header.push_back(s);
 		}
 	};
-	std::string host = url.url().host();
-	if (host.find(':') != std::string::npos) host = "[" + host + "]";
-	if (!is_standard_port) {
-		host += ':';
-		host += std::to_string(url.url().port());
-	}
+	std::string host = http_host(url.url().host());
+	if (url.url().port()) host += ":" + std::to_string(url.url().port());
 	AddHeader("Host: " + host);
 	AddHeader("User-Agent: " USER_AGENT);
 	AddHeader("Accept: */*");
@@ -1165,8 +1166,7 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 	m->last_host_name = hostname;
 	m->last_port = port;
 
-	constexpr int standard_port = 80;
-	set_default_header(request, port == standard_port, postdata, opt);
+	set_default_header(request, postdata, opt);
 
 	std::string req = make_http_request(request, postdata, proxy, false);
 
@@ -1220,7 +1220,7 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 		const auto sock = connection.get();
 		if (proxy) {
 			state.enter(Stage::Proxy);
-			const std::string tunnel = "CONNECT " + tls_host + ":" + std::to_string(tls_port) + " HTTP/1.0\r\n\r\n";
+			const std::string tunnel = "CONNECT " + http_host(tls_host) + ":" + std::to_string(tls_port) + " HTTP/1.0\r\n\r\n";
 			send_all(state, sock, nullptr, tunnel.data(), tunnel.size());
 			char tmp[1000];
 			int n = socket_io(state, sock, POLLIN, [&] { return recv(sock, tmp, sizeof(tmp), 0); });
@@ -1257,8 +1257,7 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	m->last_tls_port = tls_port;
 
 	// Prepare request
-	constexpr int standard_port = 443;
-	set_default_header(request_req, tls_port == standard_port, postdata, opt);
+	set_default_header(request_req, postdata, opt);
 	std::string request = make_http_request(request_req, postdata, proxy, true);
 
 	state.remaining_ms();
@@ -1706,6 +1705,12 @@ void WebContext::set_http_version(WebClient::HttpVersion httpver)
 void WebContext::set_keep_alive_enabled(bool f)
 {
 	m->use_keep_alive = f;
+}
+
+void WebContext::set_proxy(WebProxy const &proxy)
+{
+	m->http_proxy = m->https_proxy = proxy;
+	m->allow_http_proxy_fallback = false;
 }
 
 void WebContext::set_http_proxy(std::string const &proxy)

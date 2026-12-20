@@ -93,6 +93,7 @@ HEADERS +=  \
 ../../src/FileTypeDetector.h \
 ../../src/ai/AiApiBridge.h \
     ../../src/ai/AiTransport.h \
+    ../../src/ai/AiProxy.h \
     ../../src/ai/AiHttp.h \
 ../../src/ai/CommitMessageGenerator.h \
 ../../src/ai/GenerativeAI.h \

@@ -687,5 +687,5 @@ include($$PROCESS_PRI)
 LOCALVAULT_SRC = $$SRC/localvault/src
 include($$SRC/localvault/qmake/localvault.pri)
 
-HEADERS += $$SRC/ai/AiHttp.h $$SRC/ai/AiTransport.h
+HEADERS += $$SRC/ai/AiProxy.h $$SRC/ai/AiHttp.h $$SRC/ai/AiTransport.h
 HEADERS += $$SRC/inet/QtProxy.h

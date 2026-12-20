@@ -28,13 +28,14 @@ QString configuredProxy(const ProxySettings &settings, bool https)
 }
 } // namespace
 
-QString proxyServer(bool https)
+QString proxyServer(bool https, bool *manual)
 {
 	ProxySettings settings;
 	{
 		const std::lock_guard lock(proxy_settings_mutex);
 		settings = proxy_settings;
 	}
+	if (manual) *manual = settings.type == "manual";
 	return configuredProxy(settings, https);
 }
 

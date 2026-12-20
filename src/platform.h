@@ -29,7 +29,7 @@ namespace platform {
 
 void initNetworking();
 void updateAiProxySettings();
-QString proxyServer(bool https);
+QString proxyServer(bool https, bool *manual = nullptr);
 
 } // namespace platform
 

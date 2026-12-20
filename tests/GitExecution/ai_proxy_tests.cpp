@@ -1,3 +1,4 @@
+#include <ai/AiApiBridge.h>
 #include <ApplicationGlobal.h>
 #include <ai/AiHttp.h>
 #include <inet/QtProxy.h>
@@ -214,4 +215,56 @@ TEST_F(AiProxy, SendsHttpThroughSocks5)
     AiHttp http({}, 1500);
     EXPECT_EQ(http.get(InetClient::Request("http://0.0.0.0:1/probe")), 200);
     EXPECT_TRUE(sent.startsWith("GET /probe HTTP/"));
+}
+
+TEST_F(AiProxy, BridgeUsesSelectedRouteAndDestinationAuthority)
+{
+    QTcpServer proxy;
+    ASSERT_TRUE(proxy.listen(QHostAddress::LocalHost));
+    QByteArray input;
+    QObject::connect(&proxy, &QTcpServer::newConnection, &proxy, [&] {
+        auto *socket = proxy.nextPendingConnection();
+        QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+            input += socket->readAll();
+            if (!input.contains("\r\n\r\n")) return;
+            const QByteArray body = R"({"data":[{"id":"demo"}]})";
+            socket->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) +
+                          "\r\nConnection: close\r\n\r\n" + body);
+            socket->disconnectFromHost();
+        });
+    });
+    const auto server = "http://127.0.0.1:" + QString::number(proxy.serverPort());
+    qputenv("http_proxy", server.toUtf8());
+    for (const auto &host : {QByteArray("mock.invalid"), QByteArray("[2001:db8::1]")}) {
+        if (host.startsWith('[')) configure("manual", server);
+        const auto authority = host + ":8345";
+        input.clear();
+        GenerativeAI::Model model(GenerativeAI::ProviderID::Custom, "demo");
+        model.set_endpoint_url("http://" + authority.toStdString() + "/v1/chat/completions?tenant=a%2Fb#preview");
+        AiApiBridge bridge(model, {"DUMMY_TOKEN"});
+        bridge.set_timeout_seconds(2);
+        ASSERT_TRUE(bridge.queryModels());
+        EXPECT_TRUE(input.startsWith("GET http://" + authority + "/v1/models?tenant=a%2Fb HTTP/"));
+        EXPECT_TRUE(input.toLower().contains("\r\nhost: " + authority + "\r\n"));
+        EXPECT_FALSE(input.contains("#preview"));
+    }
+}
+
+TEST_F(AiProxy, RejectsInvalidManualProxyUnlessTheTargetIsExcluded)
+{
+    GenerativeAI::Model model(GenerativeAI::ProviderID::Custom, "demo");
+    model.set_endpoint_url("https://mock.invalid/v1/chat/completions");
+    AiApiBridge api(model, {"DUMMY_TOKEN"});
+    api.set_timeout_seconds(1);
+    for (const auto *server : {"", "http://user:DUMMY_PASSWORD@proxy.invalid:0", "http://proxy.invalid/path"}) {
+        configure("manual", server);
+        auto result = api.request("hello", {});
+        EXPECT_EQ(result.d.transport_error, GenerativeAI::TransportError::InvalidProxy);
+        EXPECT_EQ(result.error_message().find("DUMMY"), std::string::npos);
+    }
+    qputenv("no_proxy", "mock.invalid:443");
+    const auto route = ai_proxy::resolve(QUrl("https://mock.invalid/"));
+    ASSERT_TRUE(route);
+    EXPECT_EQ(route->type(), QNetworkProxy::NoProxy);
+    EXPECT_FALSE(ai_proxy::resolve(QUrl("https://mock.invalid:8443/")));
 }

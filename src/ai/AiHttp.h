@@ -7,14 +7,9 @@
 #include <QNetworkReply>
 #include <QTimer>
 #include <atomic>
-#include <inet/QtProxy.h>
+#include "AiProxy.h"
 #include <inet/inetclient.h>
 #include <memory>
-
-#ifdef APP_GUITAR
-#include "ApplicationGlobal.h"
-#include "platform.h"
-#endif
 
 // Each request owns its Qt objects in the calling worker thread. TLS errors are
 // fatal; redirects are not followed with credentials. Only metadata may be logged.
@@ -44,23 +39,9 @@ private:
 		QUrl url(QString::fromStdString(request.url().full_request()), QUrl::StrictMode);
 		if (!url.isValid() || url.host().isEmpty() || url.port(80) == 0 || (url.scheme() != "https" && url.scheme() != "http")) return fail(Error::InvalidUrl);
 		QNetworkAccessManager manager;
-		if (qt_proxy::bypass(url, qt_proxy::environment("NO_PROXY", "no_proxy"))) {
-			manager.setProxy(QNetworkProxy::NoProxy);
-		} else {
-			const bool https = url.scheme() == "https";
-#ifdef APP_GUITAR
-			const auto server = global ? platform::proxyServer(https) : qt_proxy::server_from_environment(https);
-#else
-			const auto server = qt_proxy::server_from_environment(https);
-#endif
-			if (server.isEmpty()) {
-				manager.setProxy(QNetworkProxy::NoProxy);
-			} else {
-				const auto proxy = qt_proxy::parse(server);
-				if (!proxy) return fail(Error::InvalidProxy);
-				manager.setProxy(*proxy);
-			}
-		}
+		const auto proxy = ai_proxy::resolve(url);
+		if (!proxy) return fail(Error::InvalidProxy);
+		manager.setProxy(*proxy);
 		QNetworkRequest req(url);
 		req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
 		for (auto const &header : request.headers()) {

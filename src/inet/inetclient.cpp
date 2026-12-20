@@ -1,5 +1,7 @@
 #include <inet/inetclient.h>
 #include <cstring>
+#include <charconv>
+#include <algorithm>
 
 InetClient::URL::URL(const std::string &addr)
 {
@@ -35,54 +37,24 @@ InetClient::URL::URL(const std::string &addr)
 		right = left + strlen(left);
 	}
 
-	// Handle host:port format
-	if (left < right) {
-		// IPv6 literals include colons inside the brackets.
-		char const *p = strchr(left, ':');
-		if (*left == '[') {
-			auto close = strchr(left, ']');
-			if (!close || close >= right || close == left + 1) return;
-			++left;
-			p = close + 1;
-			if (p < right && *p != ':') return;
-			data_.host.assign(left, close - left);
-		}
-		if (p && left < p && p < right) {
-			// Extract hostname
-			if (data_.host.empty()) data_.host.assign(left, p - left);
-
-			// Parse port number
-			int n = 0;
-			char const *q = p + 1;
-			bool port_valid = true;
-			size_t digits = 0;
-
-			while (q < right) {
-				if (isdigit(*q & 0xff)) {
-					int old_n = n;
-					n = n * 10 + (*q - '0');
-
-					// Check for integer overflow
-					if (n < old_n || digits > 5) {
-						port_valid = false;
-						break;
-					}
-					digits++;
-				} else {
-					port_valid = false;
-					break;
-				}
-				q++;
-			}
-
-			if (port_valid && n > 0 && n < 65536) {
-				data_.port = n;
-			}
-		} else {
-			// No port specified, just hostname
-			if (data_.host.empty()) data_.host.assign(left, right - left);
-		}
+	// Split the authority first so query colons and bracketed IPv6 are unambiguous.
+	if (left == right) return;
+	auto host_end = std::find(left, right, ':');
+	auto separator = host_end;
+	if (*left == '[') {
+		host_end = std::find(++left, right, ']');
+		if (host_end == right) return;
+		separator = host_end + 1;
 	}
+	if (host_end == left) return;
+	if (separator != right) {
+		if (*separator != ':') return;
+		unsigned port = 0;
+		auto parsed = std::from_chars(separator + 1, right, port);
+		if (parsed.ec != std::errc{} || parsed.ptr != right || port == 0 || port > 65535) return;
+		data_.port = (int)port;
+	}
+	data_.host.assign(left, host_end);
 
 	// Extract path
 	if (*right == '?') {
