@@ -18,6 +18,7 @@ enum class TransportError {
 	Timeout,
 	ResponseTooLarge,
 	Network,
+	NotInitialized,
 };
 
 } // namespace GenerativeAI

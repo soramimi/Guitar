@@ -136,6 +136,9 @@ class TransportTest(unittest.TestCase):
         self.assertEqual(self.probe("web", "post", url + "/", trust=True), b"200 ping")
         self.assertEqual(self.probe("web", "get", url + "/chunk", trust=True), b"200 hello")
 
+    def test_without_application(self):
+        self.probe("qt", "no-app", self.http + "/200")
+
     def test_request_options(self):
         for scenario in ("pre-cancel", "limit"):
             self.probe("web", scenario, self.http + "/200")

@@ -41,6 +41,12 @@ extern "C" int __wrap_getaddrinfo(const char *host, const char *port, const addr
 
 int main(int argc, char **argv)
 {
+	if (argc == 4 && std::string_view(argv[2]) == "no-app") {
+		AiHttp client;
+		if (client.get(InetClient::Request(argv[3])) != -1 ||
+		        client.error() != AiHttp::Error::NotInitialized || client.error_message().isEmpty()) return 12;
+		return 0;
+	}
 	QCoreApplication app(argc, argv);
 	if (argc != 4) return 2;
 	const std::string backend = argv[1];

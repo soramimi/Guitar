@@ -40,6 +40,7 @@ private:
 		error_ = Error::None;
 		network_error_ = QNetworkReply::NoError;
 		if (cancelled_ && cancelled_->load()) return fail(Error::Cancelled);
+		if (!QCoreApplication::instance() || QCoreApplication::closingDown()) return fail(Error::NotInitialized);
 		QUrl url(QString::fromStdString(request.url().full_request()), QUrl::StrictMode);
 		if (!url.isValid() || url.host().isEmpty() || url.port(80) == 0 || (url.scheme() != "https" && url.scheme() != "http")) return fail(Error::InvalidUrl);
 		QNetworkAccessManager manager;
@@ -133,6 +134,7 @@ public:
 		case Error::Cancelled: return tr("The request was cancelled.");
 		case Error::Timeout: return tr("The request timed out after %1 s.").arg(timeout_ms_ / 1000.0);
 		case Error::ResponseTooLarge: return tr("The response exceeded the 4 MiB limit.");
+		case Error::NotInitialized: return tr("AI requests require a running QCoreApplication instance.");
 		case Error::Network: break;
 		}
 		switch (network_error_) {

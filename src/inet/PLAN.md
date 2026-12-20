@@ -11,7 +11,7 @@
 - [x] 03　リクエストごとの期限・キャンセルトークンと、ノンブロッキング I/O の共通待機処理を導入する。
 - [x] 04　DNS 名前解決と IPv4・IPv6 の接続競合で、遅い処理に待たされないようにする。
 - [x] 05　HTTP、既存の CONNECT、TLS、HTTPS の送受信と切断に期限とキャンセルを適用する。
-- [ ] 06　AiHttp は QCoreApplication 未生成時にエラーを返す。
+- [x] 06　AiHttp は QCoreApplication 未生成時にエラーを返す。
 - [ ] 07　AiApiBridge から両クライアントへ同じタイムアウトとキャンセルを渡し、失敗理由を AiResult に反映する。
 
 ### P1　Guitar と extra/chat で WebClient を代替利用できるようにする

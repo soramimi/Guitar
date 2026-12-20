@@ -301,6 +301,11 @@
         <source>Network request failed (Qt error %1).</source>
         <translation>பிணையக் கோரிக்கை தோல்வியடைந்தது (Qt பிழை %1).</translation>
     </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="137"/>
+        <source>AI requests require a running QCoreApplication instance.</source>
+        <translation>AI கோரிக்கைகளுக்கு இயங்கும் QCoreApplication தேவை.</translation>
+    </message>
 </context>
 <context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>

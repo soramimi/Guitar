@@ -301,6 +301,11 @@
         <source>Network request failed (Qt error %1).</source>
         <translation>ネットワークリクエストに失敗しました（Qt エラー %1）。</translation>
     </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="137"/>
+        <source>AI requests require a running QCoreApplication instance.</source>
+        <translation>AI リクエストには QCoreApplication の初期化が必要です。</translation>
+    </message>
 </context>
 <context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>

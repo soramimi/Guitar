@@ -301,6 +301,11 @@
         <source>Network request failed (Qt error %1).</source>
         <translation>Falló la solicitud de red (error de Qt %1).</translation>
     </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="137"/>
+        <source>AI requests require a running QCoreApplication instance.</source>
+        <translation>Las solicitudes de IA requieren una instancia activa de QCoreApplication.</translation>
+    </message>
 </context>
 <context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>
