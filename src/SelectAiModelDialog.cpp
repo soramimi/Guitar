@@ -10,6 +10,7 @@
 #include "common/uuid.h"
 #include "ui_SelectAiModelDialog.h"
 #include <QElapsedTimer>
+#include <QThread>
 #include <QListWidgetItem>
 #include <QMenu>
 #include <QMessageBox>
@@ -112,6 +113,9 @@ struct SelectAiModelDialog::Private {
 	SelectAiModelDelegate *item_delegate = nullptr;
 	std::string default_model_guid;
 	int timeout_seconds;
+	std::unique_ptr<QThread> worker;
+	std::shared_ptr<std::atomic_bool> cancelled;
+	QProgressDialog *progress = nullptr;
 	bool rendering = false;
 	bool load_ok = false;
 	bool keys_loaded = false;
@@ -144,7 +148,7 @@ SelectAiModelDialog::SelectAiModelDialog(QWidget *parent, int timeout_seconds)
 
 SelectAiModelDialog::~SelectAiModelDialog()
 {
-	// Private データと UI オブジェクトを解放
+	stopRequest();
 	delete m;
 	delete ui;
 }
@@ -397,45 +401,116 @@ void SelectAiModelDialog::on_lineEdit_cred_symbol_textChanged(const QString &arg
 	on_cred_key_method_changed();
 }
 
-// 「Hello! テスト」ボタン押下時: 現在の設定で AI に問い合わせ、結果をメッセージボックスに表示する
-void SelectAiModelDialog::on_pushButton_test_hello_clicked()
+void SelectAiModelDialog::stopRequest()
 {
-	AiResult result;
-	
-	QString prompt = "Hello!";
-	
-	ModelConf *conf = current_modelconf();
-	if (!conf) return;
-	
-	QElapsedTimer timer;
-	timer.start();
-	
-	{
-		struct WaitCursor {
-			WaitCursor()  { GlobalSetOverrideWaitCursor(); }
-			~WaitCursor() { GlobalRestoreOverrideCursor(); }
-		} defer_override_cursor;
-		
-		AiApiBridge api;
-		api.set_timeout_seconds(m->timeout_seconds);
-		GenerativeAI::Model model = conf->model;
-		model.api_compatibility_override = GenerativeAI::parse_api_type(conf->api_type);
-		if (GenerativeAI::is_endpoint_customizable(model.provider_id())) {
-			model.set_endpoint_url(conf->model.endpoint_url());
-		}
-		api.set_ai_model(model, credential());
-		result = api.request(prompt.toStdString(), {});
-	}
-	if (result.is_error()) {
-		QMessageBox::warning(this, tr("Test AI Model"), tr("Error: %1").arg(QString::fromStdString(result.d.error_message)));
-	} else {
-		auto ms = timer.elapsed();
-		QString model = QString::fromStdString(conf->model.model_name());
-		std::string text = result.content();
-		QMessageBox::information(this, tr("Test AI Model"), QString("--- You ---\n\n%1\n\n--- %2 ---\n\n%3\n\n--- success in %4 ms ---").arg(prompt).arg(model).arg(QString::fromStdString(text)).arg((int)ms));
-	}
+	if (!m->worker) return;
+	m->cancelled->store(true);
+	m->worker->wait();
+	m->worker.reset();
+	m->cancelled.reset();
+	delete m->progress;
+	m->progress = nullptr;
 }
 
+void SelectAiModelDialog::startRequest(bool queryModels)
+{
+	auto *conf = current_modelconf();
+	if (!conf || m->worker) return;
+
+	// Snapshot the draft on the GUI thread. The worker owns no widget pointers.
+	auto model = conf->model;
+	model.api_compatibility_override = GenerativeAI::parse_api_type(conf->api_type);
+	if (queryModels) model.set_endpoint_url(ui->lineEdit_endpoint_url->text().toStdString());
+	const auto guid = conf->guid;
+	const auto name = ui->comboBox_model->currentText();
+	const auto endpoint = ui->lineEdit_endpoint_url->text();
+	const auto title = queryModels ? tr("Query AI Models") : tr("Test AI Model");
+	auto cancelled = std::make_shared<std::atomic_bool>(false);
+	m->cancelled = cancelled;
+	m->progress = new QProgressDialog(queryModels ? tr("Querying AI models...") : title, tr("Cancel"), 0, 0, this);
+	m->progress->setWindowTitle(title);
+	m->progress->setWindowModality(Qt::WindowModal);
+	connect(m->progress, &QProgressDialog::canceled, this, [cancelled] { cancelled->store(true); });
+
+	struct Reply {
+		AiResult chat;
+		std::optional<AiResult::Models> models;
+		std::string error;
+		qint64 elapsed = 0;
+	};
+	auto reply = std::make_shared<Reply>();
+	m->worker.reset(QThread::create([model, auth = credential(), timeout = m->timeout_seconds, queryModels, cancelled, reply] {
+		QElapsedTimer timer;
+		timer.start();
+		try {
+			AiApiBridge api(model, auth);
+			api.set_timeout_seconds(timeout);
+			api.set_cancellation_token(cancelled);
+			if (queryModels) {
+				reply->models = api.queryModels(&reply->error);
+			} else {
+				reply->chat = api.request("Hello!", {});
+				reply->error = reply->chat.error_message();
+			}
+		} catch (...) {
+			reply->error = QCoreApplication::translate("AiApiBridge", "AI transport error").toStdString();
+		}
+		reply->elapsed = timer.elapsed();
+	}));
+	connect(m->worker.get(), &QThread::finished, this, [this, cancelled, reply, guid, name, endpoint, title, queryModels] {
+		if (m->cancelled != cancelled) return; // A previous session may already have closed.
+		const bool aborted = cancelled->load();
+		stopRequest();
+		auto *current = current_modelconf();
+		if (aborted || !isVisible() || !current || current->guid != guid ||
+		        ui->comboBox_model->currentText() != name || ui->lineEdit_endpoint_url->text() != endpoint) return;
+
+		if (queryModels && reply->models) {
+			auto &models = *reply->models;
+			std::sort(models.list.begin(), models.list.end(), [](auto const &a, auto const &b) { return a.id < b.id; });
+			auto *picker = new QueryAiModelDialog(this, models, name);
+			picker->setAttribute(Qt::WA_DeleteOnClose);
+			connect(picker, &QDialog::accepted, this, [this, picker, reply, guid] {
+				const QString selected = picker->selectedModel();
+				if (!isVisible() || !current_modelconf() || current_modelconf()->guid != guid || selected.isEmpty()) return;
+				QSignalBlocker blocker(ui->comboBox_model);
+				ui->comboBox_model->clear();
+				for (const auto &item : reply->models->list) ui->comboBox_model->addItem(QString::fromStdString(item.id));
+				ui->comboBox_model->setCurrentText(selected);
+				on_comboBox_model_currentTextChanged(selected);
+			});
+			picker->open();
+			return;
+		}
+
+		const bool success = !queryModels && reply->chat;
+		QString text = QString::fromStdString(reply->error);
+		if (success) {
+			text = QString("--- You ---\n\nHello!\n\n--- %1 ---\n\n%2\n\n--- success in %3 ms ---")
+				.arg(name, QString::fromStdString(reply->chat.content()), QString::number(reply->elapsed));
+		} else if (text.isEmpty()) {
+			text = queryModels ? tr("Failed to query AI models. Please check your network connection and API credentials.")
+			                   : QCoreApplication::translate("AiApiBridge", "AI transport error");
+		}
+		auto *message = new QMessageBox(success ? QMessageBox::Information : QMessageBox::Warning,
+		                                title, text, QMessageBox::Ok, this);
+		message->setTextFormat(Qt::PlainText);
+		message->setAttribute(Qt::WA_DeleteOnClose);
+		message->open();
+	}, Qt::QueuedConnection);
+	m->worker->start();
+	m->progress->show();
+}
+
+void SelectAiModelDialog::on_pushButton_test_hello_clicked()
+{
+	startRequest(false);
+}
+
+void SelectAiModelDialog::on_pushButton_query_models_clicked()
+{
+	startRequest(true);
+}
 
 void SelectAiModelDialog::on_comboBox_model_currentTextChanged(const QString &arg1)
 {
@@ -444,61 +519,6 @@ void SelectAiModelDialog::on_comboBox_model_currentTextChanged(const QString &ar
 	if (!conf) return;
 	
 	conf->model.model_name_ = arg1.toStdString();
-}
-
-// 「モデル問い合わせ」ボタン押下時: プロバイダー API から利用可能なモデル一覧を取得し、選択ダイアログを表示する
-void SelectAiModelDialog::on_pushButton_query_models_clicked()
-{
-	QString current_model_name = ui->comboBox_model->currentText();
-	// 現在のプロバイダー情報とエンドポイント上書きをモデルに反映
-	ModelConf *confp = current_modelconf();
-	if (!confp) return;
-	
-	ModelConf conf = *confp;
-	conf.model.provider_info_ = provider_info(conf.model.provider_id());
-	conf.model.set_endpoint_url(ui->lineEdit_endpoint_url->text().toStdString());
-	
-	auto cancelled = std::make_shared<std::atomic_bool>(false);
-	std::string configuration_error;
-	std::optional<AiResult::Models> models;
-	{
-		AiApiBridge api(conf.model, credential());
-		api.set_timeout_seconds(m->timeout_seconds);
-		api.set_cancellation_token(cancelled);
-		QProgressDialog progress(tr("Querying AI models..."), tr("Cancel"), 0, 0, this);
-		progress.setWindowTitle(tr("Query AI Models"));
-		progress.setWindowModality(Qt::WindowModal);
-		connect(&progress, &QProgressDialog::canceled, &progress, [cancelled] { cancelled->store(true); });
-		progress.show();
-		models = api.queryModels(&configuration_error);
-	}
-	if (cancelled->load()) return;
-	if (models == std::nullopt) {
-		const auto message = configuration_error.empty()
-				? tr("Failed to query AI models. Please check your network connection and API credentials.")
-				: QString::fromStdString(configuration_error);
-		QMessageBox::warning(this, tr("Query AI Models"), message);
-		return;
-	}
-	
-	// モデル ID でソート
-	std::sort(models->list.begin(), models->list.end(), [](AiResult::Model const &a, AiResult::Model const &b) {
-		return a.id < b.id;
-	});
-
-	// モデル選択ダイアログを表示
-	QueryAiModelDialog dlg(this, *models, current_model_name);
-	if (dlg.exec() == QDialog::Accepted) {
-		QString selected = dlg.selectedModel();
-		if (selected.isEmpty()) return;
-		{
-			QSignalBlocker blocker(ui->comboBox_model);
-			ui->comboBox_model->clear();
-			for (auto const &model : models->list) ui->comboBox_model->addItem(QString::fromStdString(model.id));
-			ui->comboBox_model->setCurrentText(selected);
-		}
-		on_comboBox_model_currentTextChanged(selected);
-	}
 }
 
 void SelectAiModelDialog::on_toolButton_clicked()
@@ -810,6 +830,7 @@ int SelectAiModelDialog::exec(QWidget *parent)
 
 void SelectAiModelDialog::done(int result)
 {
+	stopRequest();
 	if (result == QDialog::Accepted) {
 		if (!save(this)) {
 			QMessageBox::warning(this, tr("AI Model Settings"), tr("Could not save model settings or API keys. Please retry; the dialog remains open."));

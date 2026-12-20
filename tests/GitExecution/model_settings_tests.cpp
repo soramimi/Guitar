@@ -16,6 +16,8 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
+#include <QThread>
+#include <QElapsedTimer>
 #include "../../src/ApplicationGlobal.h"
 #include "../../src/SelectAiModelDialog.h"
 #include "../../src/SelectAiModelPresetDialog.h"
@@ -58,6 +60,17 @@ protected:
     QByteArray keys() { return file(directory.filePath("apikeys.bin")); }
     template<class T> T *widget(SelectAiModelDialog &dialog, char const *name) {
         auto object = dialog.findChild<T *>(name); EXPECT_NE(object, nullptr); return object;
+    }
+    bool request(SelectAiModelDialog &dialog, const char *slot) {
+        if (!QMetaObject::invokeMethod(&dialog, slot)) return false;
+        QElapsedTimer timer;
+        timer.start();
+        while (dialog.isVisible() && timer.elapsed() < 4000) {
+            QApplication::processEvents();
+            if (!dialog.findChild<QProgressDialog *>() && QApplication::activeModalWidget() == &dialog) return true;
+            QThread::msleep(1);
+        }
+        return false;
     }
     template<class F> int run(SelectAiModelDialog &dialog, F action) {
         QTimer::singleShot(5000, &dialog, [&dialog] { ADD_FAILURE() << "Model dialog timed out"; for (auto w : QApplication::topLevelWidgets()) if (auto d = qobject_cast<QDialog *>(w)) d->reject(); dialog.reject(); });
@@ -179,7 +192,7 @@ TEST_F(ModelSettings, FailedAndCancelledQueriesDoNotClearModel)
         auto model = widget<QComboBox>(d, "comboBox_model");
         { QSignalBlocker blocker(model); model->addItem(QString::fromStdString(custom.model.model_name())); }
         QTimer warnings; QObject::connect(&warnings, &QTimer::timeout, &d, [] { for (auto w : QApplication::topLevelWidgets()) if (auto message = qobject_cast<QMessageBox *>(w)) message->reject(); }); warnings.start(10);
-        QMetaObject::invokeMethod(&d, "on_pushButton_query_models_clicked"); warnings.stop(); EXPECT_EQ(model->currentText().toStdString(), custom.model.model_name());
+        EXPECT_TRUE(request(d, "on_pushButton_query_models_clicked")); warnings.stop(); EXPECT_EQ(model->currentText().toStdString(), custom.model.model_name());
         QTcpServer server; ASSERT_TRUE(server.listen(QHostAddress::LocalHost));
         QObject::connect(&server, &QTcpServer::newConnection, &server, [&] {
             auto socket = server.nextPendingConnection(); QObject::connect(socket, &QTcpSocket::readyRead, socket, [socket] {
@@ -189,7 +202,7 @@ TEST_F(ModelSettings, FailedAndCancelledQueriesDoNotClearModel)
         });
         widget<QLineEdit>(d, "lineEdit_endpoint_url")->setText("http://127.0.0.1:" + QString::number(server.serverPort()) + "/v1/chat/completions");
         QTimer cancel; QObject::connect(&cancel, &QTimer::timeout, &d, [] { for (auto w : QApplication::topLevelWidgets()) if (auto child = qobject_cast<QueryAiModelDialog *>(w)) child->reject(); }); cancel.start(10);
-        QMetaObject::invokeMethod(&d, "on_pushButton_query_models_clicked"); cancel.stop(); EXPECT_EQ(model->currentText().toStdString(), custom.model.model_name()); d.reject();
+        EXPECT_TRUE(request(d, "on_pushButton_query_models_clicked")); cancel.stop(); EXPECT_EQ(model->currentText().toStdString(), custom.model.model_name()); d.reject();
     }), QDialog::Rejected);
 }
 
@@ -213,7 +226,7 @@ TEST_F(ModelSettings, ShowsSafeInputErrorAndRetainsEndpointDraft)
                 }
             });
             dismiss.start(10);
-            EXPECT_TRUE(QMetaObject::invokeMethod(&d, slot));
+            EXPECT_TRUE(request(d, slot));
             EXPECT_TRUE(message.contains("1 to 65535")) << message.toStdString();
             EXPECT_FALSE(message.contains("DUMMY_SECRET"));
             EXPECT_EQ(model->currentText(), QString("edited-model"));
@@ -278,7 +291,7 @@ TEST_F(ModelSettings, CancelsGeminiModelQueryDuringPaginationAndKeepsDraft)
             }
         });
         warnings.start(10);
-        EXPECT_TRUE(QMetaObject::invokeMethod(&d, "on_pushButton_query_models_clicked"));
+        EXPECT_TRUE(request(d, "on_pushButton_query_models_clicked"));
         EXPECT_EQ(model->currentText(), QString("edited-model"));
         EXPECT_EQ(endpoint->text(), draft_url);
         d.reject();
@@ -380,4 +393,37 @@ TEST_F(ModelSettings, FailedMetadataStageDoesNotSaveCredentials)
     auto originalKeys = keys(); SelectAiModelDialog dialog(nullptr); ASSERT_TRUE(dialog.load(nullptr));
     ASSERT_TRUE(QFile::remove(global->aimodels_json_path())); ASSERT_TRUE(QDir().mkdir(global->aimodels_json_path()));
     EXPECT_FALSE(dialog.save(nullptr)); EXPECT_EQ(keys(), originalKeys);
+}
+
+TEST_F(ModelSettings, ClosingDialogCancelsOutstandingRequestsWithoutSaving)
+{
+    for (auto slot : {"on_pushButton_test_hello_clicked", "on_pushButton_query_models_clicked"}) {
+        const auto before = models();
+        QTcpServer server;
+        ASSERT_TRUE(server.listen(QHostAddress::LocalHost));
+        SelectAiModelDialog dialog(nullptr, 3);
+        bool returned = false, received = false;
+        QObject::connect(&server, &QTcpServer::newConnection, &dialog, [&] {
+            auto *socket = server.nextPendingConnection();
+            QObject::connect(socket, &QTcpSocket::readyRead, &dialog, [&, socket] {
+                socket->readAll();
+                received = true;
+                EXPECT_TRUE(returned);
+                dialog.reject();
+            });
+        });
+        QElapsedTimer timer;
+        timer.start();
+        ASSERT_EQ(run(dialog, [&](auto &d) {
+            widget<QLineEdit>(d, "lineEdit_endpoint_url")->setText("http://127.0.0.1:" + QString::number(server.serverPort()) + "/v1");
+            EXPECT_TRUE(QMetaObject::invokeMethod(&d, slot));
+            returned = true;
+        }), QDialog::Rejected);
+        EXPECT_TRUE(received);
+        EXPECT_LT(timer.elapsed(), 2000);
+        QApplication::processEvents();
+        EXPECT_FALSE(dialog.findChild<QMessageBox *>());
+        EXPECT_FALSE(dialog.findChild<QProgressDialog *>());
+        EXPECT_EQ(models(), before);
+    }
 }

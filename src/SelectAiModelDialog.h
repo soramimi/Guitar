@@ -27,6 +27,8 @@ private:
 
 	using ModelConf = GenerativeAI::ModelConf;
 	
+	void startRequest(bool queryModels);
+	void stopRequest();
 	void on_cred_key_method_changed();
 	void setLineEditEndpointUrl(const std::string &url);
 	void setLineEditApiKey(std::string apikey, const ModelConf *conf);
