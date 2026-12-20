@@ -34,6 +34,23 @@
        </widget>
       </item>
       <item>
+       <layout class="QHBoxLayout" name="timeoutLayout">
+        <item>
+         <widget class="QLabel" name="label_timeout">
+          <property name="text">
+           <string>Request timeout (seconds)</string>
+          </property>
+          <property name="buddy">
+           <cstring>spinBox_timeout</cstring>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QSpinBox" name="spinBox_timeout"/>
+        </item>
+       </layout>
+      </item>
+      <item>
        <widget class="Line" name="line">
         <property name="orientation">
          <enum>Qt::Orientation::Horizontal</enum>
@@ -196,6 +213,7 @@
  <tabstops>
   <tabstop>groupBox_generate_commit_message_by_ai</tabstop>
   <tabstop>pushButton_model_config</tabstop>
+  <tabstop>spinBox_timeout</tabstop>
   <tabstop>radioButton_kek_store_local_file</tabstop>
   <tabstop>radioButton_kek_store_system_secure_storage</tabstop>
   <tabstop>checkBox_allow_empty_pin</tabstop>

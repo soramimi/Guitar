@@ -22,7 +22,13 @@
 #include "ApplicationGlobal.h"
 #endif
 
+// Set to 0 to use WebClient for debugging.
+#ifndef USE_AI_HTTP
+#define USE_AI_HTTP 1
+#endif
+
 struct AiApiBridge::Private {
+	int timeout_seconds = GenerativeAI::default_timeout_seconds;
 	GenerativeAI::Model ai_model;
 	GenerativeAI::Credential ai_credential;
 	std::string system_role;
@@ -908,6 +914,11 @@ void AiApiBridge::set_ai_model(GenerativeAI::Model model, GenerativeAI::Credenti
 	m->ai_credential = cred;
 }
 
+void AiApiBridge::set_timeout_seconds(int seconds)
+{
+	m->timeout_seconds = GenerativeAI::valid_timeout_seconds(seconds) ? seconds : GenerativeAI::default_timeout_seconds;
+}
+
 void AiApiBridge::set_cancellation_token(std::shared_ptr<std::atomic_bool> token)
 {
 	m->cancelled = std::move(token);
@@ -1124,8 +1135,8 @@ AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string c
 		}
 		
 		{
-#if 1 // 本番用
-			AiHttp http(m->cancelled);
+#if USE_AI_HTTP
+			AiHttp http(m->cancelled, m->timeout_seconds * 1000);
 #else // デバッグ用
 			WebContext webcx;
 			WebClient http(&webcx);
@@ -1143,6 +1154,14 @@ AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string c
 				assert(0);
 			}
 
+#if USE_AI_HTTP
+			if (ret < 0) {
+				auto result = Error(QCoreApplication::translate("AiApiBridge", "AI transport error").toStdString(),
+				                    http.error_message().toStdString());
+				result.d.transport_error = http.error();
+				return result;
+			}
+#endif
 			{
 				char const *data = http.content_data();
 				size_t size = http.content_length();
@@ -1301,6 +1320,7 @@ std::optional<AiResult::Models> AiApiBridge::queryModels(std::string *configurat
 	AiApiBridge bridge;
 	bridge.set_ai_model(query_model, m->ai_credential);
 	bridge.set_cancellation_token(cancelled);
+	bridge.set_timeout_seconds(m->timeout_seconds);
 
 	const auto provider = query_model.provider_id();
 	const bool ollama = provider == ProviderID::Ollama;
@@ -1316,7 +1336,8 @@ std::optional<AiResult::Models> AiApiBridge::queryModels(std::string *configurat
 		if (cancelled && cancelled->load()) return std::nullopt;
 		const auto result = bridge.request(GenerativeAI::EndPoint::Type::Models, {}, req, {});
 		if (!result) {
-			if (configuration_error && result.d.endpoint_error != GenerativeAI::EndpointError::None) {
+			if (configuration_error && (result.d.endpoint_error != GenerativeAI::EndpointError::None ||
+			                            result.d.transport_error != GenerativeAI::TransportError::None)) {
 				*configuration_error = result.error_message();
 			}
 			return std::nullopt;

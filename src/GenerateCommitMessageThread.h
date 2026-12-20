@@ -15,6 +15,7 @@ class GenerateCommitMessageThread : public QObject {
 		GenerativeAI::Credential credential;
 		std::function<std::string(std::shared_ptr<std::atomic_bool>)> prepare;
 		std::string hint;
+		int timeout_seconds;
 		std::shared_ptr<std::atomic_bool> cancelled;
 	};
 	std::mutex mutex_;
@@ -29,7 +30,8 @@ public:
 	void start();
 	void stop();
 	void request(GenerativeAI::Model model, GenerativeAI::Credential credential,
-	             std::function<std::string(std::shared_ptr<std::atomic_bool>)> prepare, std::string hint);
+	             std::function<std::string(std::shared_ptr<std::atomic_bool>)> prepare, std::string hint,
+	             int timeout_seconds = GenerativeAI::default_timeout_seconds);
 signals:
 	void ready(GeneratedCommitMessage const &message);
 };

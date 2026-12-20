@@ -228,6 +228,79 @@
         <source>AI configuration error</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="1159"/>
+        <source>AI transport error</source>
+        <translation>AI தொடர்புப் பிழை</translation>
+    </message>
+</context>
+<context>
+    <name>AiHttp</name>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="131"/>
+        <source>Invalid AI endpoint URL.</source>
+        <translation>AI முனைய URL தவறானது.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="132"/>
+        <source>Invalid proxy settings.</source>
+        <translation>பதிலி சேவையக அமைப்புகள் தவறானவை.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="133"/>
+        <source>The request was cancelled.</source>
+        <translation>கோரிக்கை ரத்து செய்யப்பட்டது.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="134"/>
+        <source>The request timed out after %1 s.</source>
+        <translation>%1 வினாடிகளுக்குப் பிறகு கோரிக்கைக்கான நேரம் முடிந்தது.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="135"/>
+        <source>The response exceeded the 4 MiB limit.</source>
+        <translation>பதில் 4 MiB வரம்பை மீறியது.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="139"/>
+        <source>Could not resolve the server name.</source>
+        <translation>சேவையகப் பெயருக்கான முகவரியைக் கண்டறிய முடியவில்லை.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="140"/>
+        <source>The server refused the connection.</source>
+        <translation>சேவையகம் இணைப்பை மறுத்தது.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="141"/>
+        <source>The server closed the connection unexpectedly.</source>
+        <translation>சேவையகம் எதிர்பாராத விதமாக இணைப்பைத் துண்டித்தது.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="142"/>
+        <source>TLS handshake failed. Check the server certificate.</source>
+        <translation>TLS இணக்கப் பேச்சுவார்த்தை தோல்வியடைந்தது. சேவையகச் சான்றிதழைச் சரிபார்க்கவும்.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="143"/>
+        <source>The network connection timed out.</source>
+        <translation>பிணைய இணைப்புக்கான நேரம் முடிந்தது.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="144"/>
+        <source>Proxy authentication is required.</source>
+        <translation>பதிலி சேவையகத்திற்கு அங்கீகாரம் தேவை.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="149"/>
+        <source>Proxy connection failed (Qt error %1).</source>
+        <translation>பதிலி சேவையக இணைப்பு தோல்வியடைந்தது (Qt பிழை %1).</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="150"/>
+        <source>Network request failed (Qt error %1).</source>
+        <translation>பிணையக் கோரிக்கை தோல்வியடைந்தது (Qt பிழை %1).</translation>
+    </message>
 </context>
 <context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>
@@ -4201,6 +4274,11 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
         <location filename="../../SettingAiForm.cpp" line="139"/>
         <source>Failed to unlock the Vault.</source>
         <translation>பெட்டகத்தைத் திறக்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <location filename="../../SettingAiForm.ui" line="41"/>
+        <source>Request timeout (seconds)</source>
+        <translation>கோரிக்கைக்கான காத்திருப்பு நேரம் (வினாடிகள்)</translation>
     </message>
 </context>
 <context>

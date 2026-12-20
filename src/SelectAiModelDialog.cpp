@@ -111,6 +111,7 @@ struct SelectAiModelDialog::Private {
 	std::map<QString, QString> api_key_map;
 	SelectAiModelDelegate *item_delegate = nullptr;
 	std::string default_model_guid;
+	int timeout_seconds;
 	bool rendering = false;
 	bool load_ok = false;
 	bool keys_loaded = false;
@@ -118,11 +119,12 @@ struct SelectAiModelDialog::Private {
 	std::map<std::string, std::map<ProviderID, ModelConf>> provider_drafts;
 };
 
-SelectAiModelDialog::SelectAiModelDialog(QWidget *parent)
+SelectAiModelDialog::SelectAiModelDialog(QWidget *parent, int timeout_seconds)
 	: QDialog(parent)
 	, ui(new Ui::SelectAiModelDialog)
 	, m(new Private)
 {
+	m->timeout_seconds = timeout_seconds;
 	ui->setupUi(this);
 
 	m->item_delegate = new SelectAiModelDelegate(this);
@@ -415,6 +417,7 @@ void SelectAiModelDialog::on_pushButton_test_hello_clicked()
 		} defer_override_cursor;
 		
 		AiApiBridge api;
+		api.set_timeout_seconds(m->timeout_seconds);
 		GenerativeAI::Model model = conf->model;
 		model.api_compatibility_override = GenerativeAI::parse_api_type(conf->api_type);
 		if (GenerativeAI::is_endpoint_customizable(model.provider_id())) {
@@ -460,6 +463,7 @@ void SelectAiModelDialog::on_pushButton_query_models_clicked()
 	std::optional<AiResult::Models> models;
 	{
 		AiApiBridge api(conf.model, credential());
+		api.set_timeout_seconds(m->timeout_seconds);
 		api.set_cancellation_token(cancelled);
 		QProgressDialog progress(tr("Querying AI models..."), tr("Cancel"), 0, 0, this);
 		progress.setWindowTitle(tr("Query AI Models"));

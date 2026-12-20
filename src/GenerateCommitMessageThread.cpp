@@ -25,6 +25,7 @@ void GenerateCommitMessageThread::start()
 				if (!job.cancelled->load()) {
 					CommitMessageGenerator generator(job.model, { }, { diff, "", job.hint });
 					generator.set_ai_model(job.model, job.credential);
+					generator.set_timeout_seconds(job.timeout_seconds);
 					generator.set_cancellation_token(job.cancelled);
 					result = CommitMessageGenerator::parse_response(job.model, generator.request());
 				}
@@ -54,13 +55,13 @@ void GenerateCommitMessageThread::stop()
 	if (thread_.joinable()) thread_.join();
 }
 void GenerateCommitMessageThread::request(GenerativeAI::Model model, GenerativeAI::Credential credential,
-	std::function<std::string(std::shared_ptr<std::atomic_bool>)> prepare, std::string hint)
+	std::function<std::string(std::shared_ptr<std::atomic_bool>)> prepare, std::string hint, int timeout_seconds)
 {
 	{
 		std::lock_guard lock(mutex_);
 		if (interrupted_) return;
 		if (active_) active_->store(true);
-		pending_ = Job { std::move(model), std::move(credential), std::move(prepare), std::move(hint), std::make_shared<std::atomic_bool>(false) };
+		pending_ = Job { std::move(model), std::move(credential), std::move(prepare), std::move(hint), timeout_seconds, std::make_shared<std::atomic_bool>(false) };
 	}
 	cv_.notify_one();
 }

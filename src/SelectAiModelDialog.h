@@ -5,6 +5,7 @@
 #include <QStyledItemDelegate>
 
 #include <ai/GenerativeAI.h>
+#include <ai/AiTransport.h>
 
 class AiApiKeys;
 
@@ -57,7 +58,7 @@ private:
 	std::string default_model_guid() const;
 	const GenerativeAI::ProviderInfo *provider_info(GenerativeAI::ProviderID provider_id) const;
 public:
-	explicit SelectAiModelDialog(QWidget *parent);
+	explicit SelectAiModelDialog(QWidget *parent, int timeout_seconds = GenerativeAI::default_timeout_seconds);
 	~SelectAiModelDialog();
 	
 	bool load(QWidget *parent);

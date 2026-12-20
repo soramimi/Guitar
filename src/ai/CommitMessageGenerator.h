@@ -61,6 +61,7 @@ public:
 		api_.set_ai_model(model, cred);
 	}
 	
+	void set_timeout_seconds(int seconds) { api_.set_timeout_seconds(seconds); }
 	void set_cancellation_token(std::shared_ptr<std::atomic_bool> token) { api_.set_cancellation_token(std::move(token)); }
 	static Result parse_response(GenerativeAI::Model model, const AiResult &result);
 	std::pair<std::string, std::string> generatePrompt() const;

@@ -15,6 +15,9 @@
 #include "ApplicationSettings.h"
 #include "common/jstream.h"
 
+#include <QCoreApplication>
+#include <QSettings>
+
 #ifdef _WIN32
 #include "common/wstring.h"
 #include <ProcessWin.h>
@@ -23,8 +26,6 @@
 #include <windows.h>
 #else
 #include <BasicProcessPosix.h>
-#include <QCoreApplication>
-#include <QSettings>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -45,6 +46,7 @@ struct Option {
 	std::string secret_config_dir;
 	std::string config_file_path;
 	std::string prompt;
+	int timeout_seconds = GenerativeAI::default_timeout_seconds;
 };
 
 Option opt;
@@ -139,21 +141,15 @@ static std::vector<std::string_view> split_lines(std::string_view const &str)
 	return ret;
 }
 
-std::string request(Option const &opt)
+AiResult request(Option const &opt)
 {
 	AiApiBridge api;
 	GenerativeAI::Credential cred = get_ai_credential(ai_modelconf);
 	ai_modelconf.model.api_compatibility_override = GenerativeAI::parse_api_type(ai_modelconf.api_type);
 	api.set_ai_model(ai_modelconf.model, cred);
+	api.set_timeout_seconds(opt.timeout_seconds);
 	
-	AiResult msg = api.request(opt.prompt, {});
-	
-	if (!msg) {
-		fprintf(stderr, "Error generating message: %s - %s\n", msg.error_status().c_str(), msg.error_message().c_str());
-		return { };
-	}
-
-	return msg.content();
+	return api.request(opt.prompt, {});
 }
 
 #ifdef _WIN32
@@ -203,6 +199,13 @@ int main2(int argc, char **argv)
 					fprintf(stderr, "Option -f requires an argument\n");
 					return 1;
 				}
+			} else if (arg == "--timeout") {
+				const int seconds = argi < argc ? QString::fromLocal8Bit(argv[argi++]).toInt() : 0;
+				if (!GenerativeAI::valid_timeout_seconds(seconds)) {
+					fprintf(stderr, "--timeout requires 1 to %d seconds\n", GenerativeAI::max_timeout_seconds);
+					return 1;
+				}
+				opt.timeout_seconds = seconds;
 			} else if (arg == "--stdin") {
 				f_stdin = true;
 			} else {
@@ -244,22 +247,22 @@ int main2(int argc, char **argv)
 	}
 
 	if (opt.prompt.empty()) {
-		fprintf(stderr, "Usage: %s [options] <prompt>\n", argv[0]);
+		fprintf(stderr, "Usage: %s [--timeout seconds] [-f file | --stdin] <prompt>\n", argv[0]);
 		return 1;
 	}
 
 	{
 		std::string path = opt.secret_config_dir / "aimodels.json";
-		std::optional<std::vector<GenerativeAI::ModelConf>> opt = GenerativeAI::ModelConf::load(nullptr, path.c_str());
-		if (opt) {
+		auto models = GenerativeAI::ModelConf::load(nullptr, path.c_str());
+		if (models) {
 			QString guid;
 			{
-				QSettings s("/home/soramimi/.config/soramimi.jp/chat/chat.ini", QSettings::IniFormat);
+				QSettings s(QString::fromStdString(opt.config_file_path), QSettings::IniFormat);
 				s.beginGroup("AI");
 				guid = s.value("DefaultModelGUID").toString();
 				s.endGroup();
 			}
-			for (GenerativeAI::ModelConf const &mc : *opt) {
+			for (GenerativeAI::ModelConf const &mc : *models) {
 				if (mc.guid == guid) {
 					ai_modelconf = mc;
 					break;
@@ -270,10 +273,12 @@ int main2(int argc, char **argv)
 	
 	// ai_model.reasoning_effort_ = "low";
 
-	std::string msg = request(opt);
-	if (!msg.empty()) {
-		puts(msg.c_str());
+	const auto msg = request(opt);
+	if (!msg) {
+		fprintf(stderr, "Error generating message: %s - %s\n", msg.error_status().c_str(), msg.error_message().c_str());
+		return 1;
 	}
+	if (!msg.d.content.empty()) puts(msg.d.content.c_str());
 
 	return 0;
 }

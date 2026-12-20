@@ -228,6 +228,79 @@
         <source>AI configuration error</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="1159"/>
+        <source>AI transport error</source>
+        <translation>AI 通信エラー</translation>
+    </message>
+</context>
+<context>
+    <name>AiHttp</name>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="131"/>
+        <source>Invalid AI endpoint URL.</source>
+        <translation>AI のエンドポイント URL が無効です。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="132"/>
+        <source>Invalid proxy settings.</source>
+        <translation>プロキシ設定が無効です。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="133"/>
+        <source>The request was cancelled.</source>
+        <translation>リクエストをキャンセルしました。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="134"/>
+        <source>The request timed out after %1 s.</source>
+        <translation>リクエストが %1 秒でタイムアウトしました。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="135"/>
+        <source>The response exceeded the 4 MiB limit.</source>
+        <translation>応答が上限の 4 MiB を超えました。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="139"/>
+        <source>Could not resolve the server name.</source>
+        <translation>サーバー名を解決できませんでした。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="140"/>
+        <source>The server refused the connection.</source>
+        <translation>サーバーが接続を拒否しました。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="141"/>
+        <source>The server closed the connection unexpectedly.</source>
+        <translation>サーバーが予期せず接続を切断しました。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="142"/>
+        <source>TLS handshake failed. Check the server certificate.</source>
+        <translation>TLS ハンドシェイクに失敗しました。サーバー証明書を確認してください。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="143"/>
+        <source>The network connection timed out.</source>
+        <translation>ネットワーク接続がタイムアウトしました。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="144"/>
+        <source>Proxy authentication is required.</source>
+        <translation>プロキシ認証が必要です。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="149"/>
+        <source>Proxy connection failed (Qt error %1).</source>
+        <translation>プロキシへの接続に失敗しました（Qt エラー %1）。</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="150"/>
+        <source>Network request failed (Qt error %1).</source>
+        <translation>ネットワークリクエストに失敗しました（Qt エラー %1）。</translation>
+    </message>
 </context>
 <context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>
@@ -4201,6 +4274,11 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
         <location filename="../../SettingAiForm.cpp" line="139"/>
         <source>Failed to unlock the Vault.</source>
         <translation>保管庫のロックを解除できませんでした。</translation>
+    </message>
+    <message>
+        <location filename="../../SettingAiForm.ui" line="41"/>
+        <source>Request timeout (seconds)</source>
+        <translation>リクエストのタイムアウト（秒）</translation>
     </message>
 </context>
 <context>

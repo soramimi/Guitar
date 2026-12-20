@@ -13,6 +13,8 @@
 #include <QComboBox>
 #include <QPushButton>
 #include <QSettings>
+#include <QSpinBox>
+#include "../../src/SettingAiForm.h"
 #include "../../src/GenerateCommitMessageDialog.h"
 #include <QElapsedTimer>
 #include "../../src/ai/AiHttp.h"
@@ -245,7 +247,13 @@ TEST(AiTransport, CancellationAndDeadlineBoundSilentServer)
     QTimer::singleShot(100, &server, [token] { token->store(true); });
     QElapsedTimer timer; timer.start(); AiHttp http(token);
     EXPECT_EQ(http.get(request), -1); EXPECT_LT(timer.elapsed(), 1000);
+    EXPECT_EQ(http.error(), AiHttp::Error::Cancelled);
+    EXPECT_FALSE(http.error_message().isEmpty());
+    EXPECT_EQ(http.get(request), -1);
+    EXPECT_EQ(http.error(), AiHttp::Error::Cancelled);
     AiHttp deadline({}, 100); timer.restart(); EXPECT_EQ(deadline.get(request), -1); EXPECT_LT(timer.elapsed(), 1000);
+    EXPECT_EQ(deadline.error(), AiHttp::Error::Timeout);
+    EXPECT_NE(deadline.error_message(), http.error_message());
 }
 TEST(AiTransport, LimitsResponseAndDoesNotFollowRedirect)
 {
@@ -262,6 +270,52 @@ TEST(AiTransport, LimitsResponseAndDoesNotFollowRedirect)
     auto base = "http://127.0.0.1:" + std::to_string(server.serverPort()); AiHttp http;
     EXPECT_EQ(http.get(InetClient::Request(base + "/redirect")), 302); EXPECT_EQ(requests, 1);
     EXPECT_EQ(http.get(InetClient::Request(base + "/large")), -1); EXPECT_EQ(http.content_length(), 0u);
+    EXPECT_EQ(http.error(), AiHttp::Error::ResponseTooLarge);
+    EXPECT_EQ(http.get(InetClient::Request(base + "/redirect")), 302);
+    EXPECT_EQ(http.error(), AiHttp::Error::None);
+    EXPECT_TRUE(http.error_message().isEmpty());
+}
+TEST(AiTransport, ConnectionFailureDoesNotDiscloseRequest)
+{
+    QTcpServer server;
+    ASSERT_TRUE(server.listen(QHostAddress::LocalHost));
+    const auto url = "http://127.0.0.1:" + std::to_string(server.serverPort()) + "/?key=DUMMY_SECRET";
+    server.close();
+    AiHttp http({}, 2000);
+    EXPECT_EQ(http.get(InetClient::Request(url)), -1);
+    EXPECT_EQ(http.error(), AiHttp::Error::Network);
+    EXPECT_EQ(http.network_error(), QNetworkReply::ConnectionRefusedError);
+    EXPECT_FALSE(http.error_message().isEmpty());
+    EXPECT_FALSE(http.error_message().contains("DUMMY_SECRET"));
+    EXPECT_EQ(http.get(InetClient::Request("file:///invalid")), -1);
+    EXPECT_EQ(http.error(), AiHttp::Error::InvalidUrl);
+    EXPECT_EQ(http.network_error(), QNetworkReply::NoError);
+}
+TEST(AiTransport, TimeoutSettingRoundTrip)
+{
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const auto path = global->config_file_path;
+    const auto backend = global->vault_backend_kind;
+    auto restore = qScopeGuard([&] { global->config_file_path = path; global->vault_backend_kind = backend; });
+    global->config_file_path = dir.filePath("test.ini");
+    auto settings = ApplicationSettings::loadSettings();
+    EXPECT_EQ(settings.ai_timeout_seconds, 120);
+    SettingAiForm form;
+    form.reset(nullptr, &settings);
+    form.exchange(false);
+    auto *timeout = form.findChild<QSpinBox *>("spinBox_timeout");
+    ASSERT_NE(timeout, nullptr);
+    EXPECT_EQ(timeout->value(), 120);
+    timeout->setValue(600);
+    EXPECT_EQ(settings.ai_timeout_seconds, 120);
+    form.exchange(true);
+    settings.saveSettings();
+    EXPECT_EQ(ApplicationSettings::loadSettings().ai_timeout_seconds, 600);
+    for (auto invalid : {"0", "-1", "86401", "99999999999", "invalid"}) {
+        QSettings(global->config_file_path, QSettings::IniFormat).setValue("AI/RequestTimeoutSeconds", invalid);
+        EXPECT_EQ(ApplicationSettings::loadSettings().ai_timeout_seconds, 120);
+    }
 }
 TEST(AiDialog, MissingModelAndDeletedDefaultAreDeterministic)
 {

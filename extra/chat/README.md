@@ -16,7 +16,7 @@ Git GUI への組み込みと同じ API ブリッジ層 (`AiApiBridge` / `Genera
 
 ### 依存ライブラリ
 
-- Qt 6 (core のみ、GUI 不要)
+- Qt 6 (Core、Network、GUI 不要)
 - libcurl
 - zlib
 
@@ -38,6 +38,14 @@ make
 
 ```sh
 _bin/chat "こんにちは、自己紹介してください"
+```
+
+### タイムアウトを変更する
+
+`--timeout` で HTTP リクエスト全体の制限時間を秒単位で指定できます。既定は120秒で、1〜86400の整数を指定できます。
+
+```sh
+_bin/chat --timeout 600 "詳しく説明してください"
 ```
 
 ### 標準入力からプロンプトを渡す

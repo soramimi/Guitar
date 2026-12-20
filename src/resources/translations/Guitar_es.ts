@@ -228,6 +228,79 @@
         <source>AI configuration error</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="1159"/>
+        <source>AI transport error</source>
+        <translation>Error de comunicación con la IA</translation>
+    </message>
+</context>
+<context>
+    <name>AiHttp</name>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="131"/>
+        <source>Invalid AI endpoint URL.</source>
+        <translation>La URL del punto de conexión de la IA no es válida.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="132"/>
+        <source>Invalid proxy settings.</source>
+        <translation>La configuración del proxy no es válida.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="133"/>
+        <source>The request was cancelled.</source>
+        <translation>Se canceló la solicitud.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="134"/>
+        <source>The request timed out after %1 s.</source>
+        <translation>La solicitud agotó el tiempo de espera de %1 s.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="135"/>
+        <source>The response exceeded the 4 MiB limit.</source>
+        <translation>La respuesta superó el límite de 4 MiB.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="139"/>
+        <source>Could not resolve the server name.</source>
+        <translation>No se pudo resolver el nombre del servidor.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="140"/>
+        <source>The server refused the connection.</source>
+        <translation>El servidor rechazó la conexión.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="141"/>
+        <source>The server closed the connection unexpectedly.</source>
+        <translation>El servidor cerró la conexión de forma inesperada.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="142"/>
+        <source>TLS handshake failed. Check the server certificate.</source>
+        <translation>Falló la negociación TLS. Compruebe el certificado del servidor.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="143"/>
+        <source>The network connection timed out.</source>
+        <translation>Se agotó el tiempo de espera de la conexión de red.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="144"/>
+        <source>Proxy authentication is required.</source>
+        <translation>Se requiere autenticación en el proxy.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="149"/>
+        <source>Proxy connection failed (Qt error %1).</source>
+        <translation>Falló la conexión con el proxy (error de Qt %1).</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="150"/>
+        <source>Network request failed (Qt error %1).</source>
+        <translation>Falló la solicitud de red (error de Qt %1).</translation>
+    </message>
 </context>
 <context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>
@@ -4201,6 +4274,11 @@ Si usas un llavero del sistema, asegúrate de que esté activo y desbloqueado y 
         <location filename="../../SettingAiForm.cpp" line="139"/>
         <source>Failed to unlock the Vault.</source>
         <translation>No se pudo desbloquear la caja fuerte.</translation>
+    </message>
+    <message>
+        <location filename="../../SettingAiForm.ui" line="41"/>
+        <source>Request timeout (seconds)</source>
+        <translation>Tiempo de espera de la solicitud (segundos)</translation>
     </message>
 </context>
 <context>

@@ -215,3 +215,22 @@ TEST(AiModels, KeepsExistingCursorPaginationForOpenAiCompatibleProviders)
     ASSERT_EQ(server.targets.size(), 2u);
     EXPECT_EQ(request_query(server.targets[1]).queryItemValue("cursor", QUrl::FullyDecoded).toStdString(), "opaque+cursor");
 }
+
+TEST(AiModels, AppliesTimeoutToChatAndModelListWithoutDisclosingCredentials)
+{
+    ModelListServer server;
+    ASSERT_TRUE(server.server.listen(QHostAddress::LocalHost));
+    AiApiBridge api(gemini_model(server), {"DUMMY_SECRET"});
+    api.set_timeout_seconds(1);
+    auto cancelled = std::make_shared<std::atomic_bool>(false);
+    api.set_cancellation_token(cancelled);
+    QTimer::singleShot(4000, &server.server, [cancelled] { cancelled->store(true); });
+    const auto response = api.request("Hello", {});
+    EXPECT_EQ(response.d.transport_error, TransportError::Timeout);
+    EXPECT_FALSE(response.error_message().empty());
+    EXPECT_EQ(response.error_message().find("DUMMY_SECRET"), std::string::npos);
+    std::string error;
+    EXPECT_FALSE(api.queryModels(&error));
+    EXPECT_EQ(error, response.error_message());
+    EXPECT_FALSE(cancelled->load());
+}

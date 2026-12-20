@@ -155,7 +155,7 @@ bool GenerateCommitMessageDialog::generate()
 	if (!m->busy) { GlobalSetOverrideWaitCursor(); m->busy = true; }
 	m->generator.request(model, cred, [command, dir, commits](auto cancelled) {
 		return CommitMessageGenerator::make_diff(command, dir, commits, cancelled);
-	}, hint);
+	}, hint, global->appsettings.ai_timeout_seconds);
 	return true;
 }
 

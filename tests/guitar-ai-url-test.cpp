@@ -323,7 +323,7 @@ TEST(AiUrl, ReportsInvalidEndpointsBeforeOpeningAConnection)
 
     Model commitModel(ProviderID::Custom, "dummy");
     commitModel.set_endpoint_url("http://127.0.0.1:");
-    CommitMessageGenerator generator(commitModel, {"synthetic diff", "", ""});
+    CommitMessageGenerator generator(commitModel, {}, {"synthetic diff", "", ""});
     generator.set_ai_model(commitModel, {});
     const auto result = CommitMessageGenerator::parse_response(commitModel, generator.request());
     EXPECT_TRUE(result.error);

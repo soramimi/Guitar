@@ -228,6 +228,79 @@
         <source>AI configuration error</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../../ai/AiApiBridge.cpp" line="1159"/>
+        <source>AI transport error</source>
+        <translation>Ошибка связи с ИИ</translation>
+    </message>
+</context>
+<context>
+    <name>AiHttp</name>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="131"/>
+        <source>Invalid AI endpoint URL.</source>
+        <translation>Недопустимый URL конечной точки ИИ.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="132"/>
+        <source>Invalid proxy settings.</source>
+        <translation>Недопустимые настройки прокси-сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="133"/>
+        <source>The request was cancelled.</source>
+        <translation>Запрос отменён.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="134"/>
+        <source>The request timed out after %1 s.</source>
+        <translation>Время ожидания запроса истекло через %1 с.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="135"/>
+        <source>The response exceeded the 4 MiB limit.</source>
+        <translation>Размер ответа превысил лимит в 4 МиБ.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="139"/>
+        <source>Could not resolve the server name.</source>
+        <translation>Не удалось разрешить имя сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="140"/>
+        <source>The server refused the connection.</source>
+        <translation>Сервер отклонил подключение.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="141"/>
+        <source>The server closed the connection unexpectedly.</source>
+        <translation>Сервер неожиданно закрыл соединение.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="142"/>
+        <source>TLS handshake failed. Check the server certificate.</source>
+        <translation>Ошибка согласования TLS. Проверьте сертификат сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="143"/>
+        <source>The network connection timed out.</source>
+        <translation>Истекло время ожидания сетевого подключения.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="144"/>
+        <source>Proxy authentication is required.</source>
+        <translation>Требуется аутентификация на прокси-сервере.</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="149"/>
+        <source>Proxy connection failed (Qt error %1).</source>
+        <translation>Не удалось подключиться к прокси-серверу (ошибка Qt %1).</translation>
+    </message>
+    <message>
+        <location filename="../../ai/AiHttp.h" line="150"/>
+        <source>Network request failed (Qt error %1).</source>
+        <translation>Ошибка сетевого запроса (ошибка Qt %1).</translation>
+    </message>
 </context>
 <context>
     <name>AreYouSureYouWantToContinueConnectingDialog</name>
@@ -4201,6 +4274,11 @@ If you use a system keyring, make sure it is running and unlocked, then retry.</
         <location filename="../../SettingAiForm.cpp" line="139"/>
         <source>Failed to unlock the Vault.</source>
         <translation>Не удалось разблокировать хранилище.</translation>
+    </message>
+    <message>
+        <location filename="../../SettingAiForm.ui" line="41"/>
+        <source>Request timeout (seconds)</source>
+        <translation>Время ожидания запроса (секунды)</translation>
     </message>
 </context>
 <context>

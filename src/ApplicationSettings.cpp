@@ -129,6 +129,8 @@ ApplicationSettings ApplicationSettings::loadSettings()
 
 	s.beginGroup("AI");
 	GetValue<bool>(s, "GenerateCommitMessageWithAI")         >> as.generate_commit_message_with_ai;
+	const int seconds = s.value("RequestTimeoutSeconds").toString().toInt();
+	if (GenerativeAI::valid_timeout_seconds(seconds)) as.ai_timeout_seconds = seconds;
 	{
 		QString vault_backend = s.value("VaultBackend").toString().trimmed();
 		if (vault_backend == "system") {
@@ -216,6 +218,7 @@ void ApplicationSettings::saveSettings() const
 		}
 	}
 	SetValue<bool>(s, "GenerateCommitMessageWithAI")         << this->generate_commit_message_with_ai;
+	SetValue<int>(s, "RequestTimeoutSeconds")                << this->ai_timeout_seconds;
 	{
 		QString vault_backend = "file";
 		if (global->vault_backend_kind == localvault::BackendKind::System) {

@@ -1,6 +1,7 @@
 #ifndef APPLICATIONSETTINGS_H
 #define APPLICATIONSETTINGS_H
 
+#include <ai/AiTransport.h>
 #include <QColor>
 #include <QString>
 #include <map>
@@ -100,6 +101,7 @@ public:
 	QString proxy_server;
 
 	bool generate_commit_message_with_ai = false;
+	int ai_timeout_seconds = GenerativeAI::default_timeout_seconds;
 	
 	AiApiKeys ai_api_keys;
 	bool ai_api_keys_changed = false;

@@ -18,6 +18,7 @@ SettingAiForm::SettingAiForm(QWidget *parent)
 	, ui(new Ui::SettingAiForm)
 {
 	ui->setupUi(this);
+	ui->spinBox_timeout->setRange(1, GenerativeAI::max_timeout_seconds);
 
 }
 
@@ -40,6 +41,7 @@ void SettingAiForm::exchange(bool save)
 
 	if (save) { // UI -> 設定ファイル
 		
+		s->ai_timeout_seconds = ui->spinBox_timeout->value();
 		s->generate_commit_message_with_ai = ui->groupBox_generate_commit_message_by_ai->isChecked();
 		
 		if (ui->radioButton_kek_store_local_file->isChecked()) {
@@ -52,6 +54,7 @@ void SettingAiForm::exchange(bool save)
 		
 	} else { // 設定ファイル -> UI
 
+		ui->spinBox_timeout->setValue(s->ai_timeout_seconds);
 		ui->groupBox_generate_commit_message_by_ai->setChecked(s->generate_commit_message_with_ai);
 		
 		if (global->vault_backend_kind == localvault::BackendKind::File) {
@@ -88,7 +91,7 @@ void SettingAiForm::on_groupBox_generate_commit_message_by_ai_clicked(bool check
 
 void SettingAiForm::on_pushButton_model_config_clicked()
 {
-	SelectAiModelDialog dlg(this);
+	SelectAiModelDialog dlg(this, ui->spinBox_timeout->value());
 	dlg.exec(this);
 }
 
