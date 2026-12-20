@@ -9,6 +9,7 @@
 #include <limits>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -63,6 +64,24 @@ typedef void SSL_CTX;
 #endif
 
 namespace {
+
+class Socket {
+	socket_t fd_ = INVALID_SOCKET;
+public:
+	explicit Socket(socket_t fd = INVALID_SOCKET) : fd_(fd) {}
+	~Socket() { if (fd_ != INVALID_SOCKET) closesocket(fd_); }
+	Socket(Socket const &) = delete;
+	Socket &operator=(Socket const &) = delete;
+	Socket(Socket &&other) noexcept : fd_(std::exchange(other.fd_, INVALID_SOCKET)) {}
+	Socket &operator=(Socket &&other) noexcept
+	{
+		std::swap(fd_, other.fd_);
+		return *this;
+	}
+	socket_t get() const { return fd_; }
+};
+
+using TlsSession = std::unique_ptr<SSL, decltype(&SSL_free)>;
 
 constexpr size_t MAX_CHUNK_HEADER_VALUE = 10 * 1024 * 1024; // 10 MB
 constexpr size_t MAX_CHUNK_TOTAL_SIZE   = 100 * 1024 * 1024; // 100 MB
@@ -223,9 +242,11 @@ struct WebContext::Private {
 	WebProxy http_proxy;
 	WebProxy https_proxy;
 	bool allow_http_proxy_fallback = true;
-	bool broken_pipe = false;
+	static thread_local bool broken_pipe;
 	bool strict_certificate_verification = true;
 };
+
+thread_local bool WebContext::Private::broken_pipe = false;
 
 struct WebClient::Private {
 	std::vector<std::string> request_header;
@@ -240,8 +261,8 @@ struct WebClient::Private {
 	std::string last_tls_host;
 	int last_tls_port = 0;
 	bool keep_alive = false;
-	socket_t sock = INVALID_SOCKET;
-	SSL *ssl = nullptr;
+	Socket sock;
+	TlsSession ssl{nullptr, SSL_free};
 };
 
 WebClient::WebClient(WebContext *webcx)
@@ -779,7 +800,12 @@ void WebClient::receive_(RequestOption const &opt, std::function<int(char *, int
 			n = (int)sizeof(buf);
 		}
 		n = rcv(buf, n);
-		if (n < 1) {
+		if (n < 0) throw InetClient::Error("Receive failed", InetClient::Error::Network);
+		if (n == 0) {
+			m->keep_alive = false;
+			if (rh->state != ResponseHeader::Content || (rh->content_length >= 0 && !rh->internal.chunked)) {
+				throw InetClient::Error("Incomplete HTTP response", InetClient::Error::Protocol);
+			}
 			if (chunk_state != NO_CHUNK) {
 				throw InetClient::Error("Invalid chunked encoding: connection closed before end of chunks");
 			}
@@ -791,7 +817,8 @@ void WebClient::receive_(RequestOption const &opt, std::function<int(char *, int
 			for (int i = 0; i < n; i++) {
 				rh->put(buf[i]);
 				if (rh->state == ResponseHeader::Content) {
-					m->keep_alive = rh->connection_keep_alive && !rh->connection_close;
+					m->keep_alive = opt.keep_alive && rh->connection_keep_alive && !rh->connection_close;
+					if (m->response.code == 204 || m->response.code == 304) return;
 					if (rh->internal.chunked) {
 						chunk_state = CHUNK_HEADER;
 						chunked_offset = rh->pos;
@@ -928,11 +955,10 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 	m->keep_alive = opt.keep_alive && !m->ssl && hostname == m->last_host_name && port == m->last_port;
 	if (!m->keep_alive) close();
 
-	if (m->sock == INVALID_SOCKET) {
-		m->sock = inet_connect(hostname, port);
-		if (m->sock == INVALID_SOCKET) {
-			throw InetClient::Error("connect failed.");
-		}
+	Socket connection = std::move(m->sock);
+	if (connection.get() == INVALID_SOCKET) {
+		connection = Socket(inet_connect(hostname, port));
+		if (connection.get() == INVALID_SOCKET) throw InetClient::Error("Connect failed", InetClient::Error::Network);
 	}
 	m->last_host_name = hostname;
 	m->last_port = port;
@@ -942,36 +968,15 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 
 	std::string req = make_http_request(request, postdata, proxy, false);
 
-	bool ok = false;
-	try {
-		std::vector<char> sending;
-		sending.reserve(req.size() + (postdata ? postdata->data.size() : 0));
-		sending.insert(sending.end(), req.begin(), req.end());
-		if (postdata && !postdata->data.empty()) {
-			sending.insert(sending.end(), postdata->data.begin(), postdata->data.end());
-		}
-		// send_(m->sock, req.c_str(), (int)req.size());
-		// if (postdata && !postdata->data.empty()) {
-		// 	send_(m->sock, (char const *)&postdata->data[0], (int)postdata->data.size());
-		// }
-		send_(m->sock, sending.data(), (int)sending.size());
-		ok = true;
-	} catch (InetClient::Error const &e) {
-		fprintf(stderr, "Send failed: %s\n", e.what().c_str());
+	send_(connection.get(), req.data(), (int)req.size());
+	if (postdata && !postdata->data.empty()) {
+		send_(connection.get(), postdata->data.data(), (int)postdata->data.size());
 	}
-
-	m->crlf_state = 0;
-	m->content_offset = 0;
-
-	if (ok) {
-		receive_(opt, [&](char *ptr, int len){
-			return recv(m->sock, ptr, len, 0);
-		}, rh, out);
-
-		if (!m->keep_alive) close();
-	}
-
-	return ok;
+	receive_(opt, [&](char *ptr, int len) {
+		return recv(connection.get(), ptr, len, 0);
+	}, rh, out);
+	if (m->keep_alive) m->sock = std::move(connection);
+	return true;
 }
 
 bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient::Post const *postdata, RequestOption const &opt, ResponseHeader *rh, std::vector<char> *out)
@@ -979,20 +984,7 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 #if USE_OPENSSL
 
 	auto *sslctx = m->webcx->m->ctx;
-	if (!m->webcx || !sslctx) {
-		output_debug_string("SSL context is null.\n");
-		return false;
-	}
-
-	clear_error();
-	out->clear();
-
-	auto get_ssl_error = []()->std::string{
-			char tmp[1000];
-			unsigned long e = ERR_get_error();
-			ERR_error_string_n(e, tmp, sizeof(tmp));
-			return tmp;
-			};
+	if (!sslctx) throw InetClient::Error("TLS context unavailable", InetClient::Error::SSL);
 
 	InetClient::Request server_req;
 
@@ -1012,141 +1004,47 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 
 	m->keep_alive = opt.keep_alive && m->ssl && hostname == m->last_host_name && port == m->last_port
 			&& tls_host == m->last_tls_host && tls_port == m->last_tls_port
-			&& (!strict || (SSL_get_verify_mode(m->ssl) & SSL_VERIFY_PEER));
+			&& (!strict || (SSL_get_verify_mode(m->ssl.get()) & SSL_VERIFY_PEER));
 	if (!m->keep_alive) close();
 
-	socket_t sock = m->sock;
-	SSL *ssl = m->ssl;
-	bool new_connection = false;
-	
-	if (sock == INVALID_SOCKET || !ssl) {
-		new_connection = true;
-		sock = inet_connect(hostname, port);
-		if (sock == INVALID_SOCKET) {
-			throw InetClient::Error("connect failed.");
+	Socket connection = std::move(m->sock);
+	auto session = std::move(m->ssl);
+	if (!session) {
+		connection = Socket(inet_connect(hostname, port));
+		const auto sock = connection.get();
+		if (sock == INVALID_SOCKET) throw InetClient::Error("Connect failed", InetClient::Error::Network);
+		if (proxy) {
+			const std::string tunnel = "CONNECT " + tls_host + ":" + std::to_string(tls_port) + " HTTP/1.0\r\n\r\n";
+			send_(sock, tunnel.data(), (int)tunnel.size());
+			char tmp[1000];
+			int n = recv(sock, tmp, sizeof(tmp), 0);
+			if (n <= 0) throw InetClient::Error("Proxy connection failed", InetClient::Error::Network);
+			std::string_view response(tmp, n);
+			if (!response.starts_with("HTTP/1.0 200 ") && !response.starts_with("HTTP/1.1 200 ")) {
+				throw InetClient::Error("Proxy CONNECT failed", InetClient::Error::HTTP);
+			}
 		}
-		ssl = nullptr; // Ensure ssl is nullptr before we try to create it
-		
-		try {
-			if (proxy) { // Connect through proxy
-				char port_str[16];
-			snprintf(port_str, sizeof(port_str), ":%d", tls_port);
 
-				std::string str = "CONNECT ";
-			str += tls_host;
-				str += port_str;
-				str += " HTTP/1.0\r\n\r\n";
-				send_(sock, str.c_str(), (int)str.size());
-				
-				// Read proxy response
-				char tmp[1000];
-				int n = recv(sock, tmp, sizeof(tmp), 0);
-				if (n <= 0) {
-					throw InetClient::Error("Proxy connection failed");
-				}
-				
-				// Parse response to check if connection succeeded
-				bool found_ok = false;
-				int i;
-				for (i = 0; i < n - 8; i++) {
-					if (strncmp(tmp + i, "200 OK", 6) == 0 ||
-							strncmp(tmp + i, "200 Connection established", 26) == 0) {
-						found_ok = true;
-						break;
-					}
-				}
-				
-				if (!found_ok) {
-					// Format response for error message
-					int end = 0;
-					for (i = 0; i < n && i < 100; i++) {
-						if (tmp[i] == '\r' || tmp[i] == '\n') {
-							end = i;
-							break;
-						}
-					}
-					throw InetClient::Error(std::string("Proxy error: ") + std::string(tmp, end));
-				}
-			}
-
-			// Set up SSL
-			ssl = SSL_new(sslctx);
-			if (!ssl) {
-				throw InetClient::Error(get_ssl_error());
-			}
-
-			// Disable insecure protocols
-			SSL_set_options(ssl, SSL_OP_NO_SSLv2);
-			SSL_set_options(ssl, SSL_OP_NO_SSLv3);
-			
-			// Set hostname for SNI and certificate verification
-			SSL_set_verify(ssl, strict ? SSL_VERIFY_PEER : SSL_VERIFY_NONE, nullptr);
-			SSL_set_hostflags(ssl, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
-			if (!SSL_set1_host(ssl, tls_host.c_str())
-					|| !SSL_set_tlsext_host_name(ssl, tls_host.c_str())) {
-				throw InetClient::Error(get_ssl_error());
-			}
-
-			int ret = SSL_set_fd(ssl, (int)sock);
-			if (ret != 1) {
-				throw InetClient::Error(get_ssl_error());
-			}
-
-			// Ensure PRNG is properly seeded
-			RAND_poll();
-			if (RAND_status() == 0) {
-				// If RAND_poll didn't work, use a more secure method than rand()
-				unsigned char rand_buf[32];
-				for (int i = 0; i < 32; i++) {
-					rand_buf[i] = (unsigned char)(time(NULL) ^ (i * 41) ^ (size_t)&ret);
-				}
-				RAND_add(rand_buf, sizeof(rand_buf), sizeof(rand_buf) / 4.0);
-			}
-
-			// Connect SSL
-			ERR_clear_error();
-			ret = SSL_connect(ssl);
-			int ssl_error = ret == 1 ? SSL_ERROR_NONE : SSL_get_error(ssl, ret);
-			long verify_result = SSL_get_verify_result(ssl);
-			if (verify_result != X509_V_OK) {
-				std::string message = "Certificate verification failed: ";
-				message += X509_verify_cert_error_string(verify_result);
-				output_debug_string((message + "\n").c_str());
-				if (strict) throw InetClient::Error(message, InetClient::Error::Security);
-			}
-			if (ret != 1) {
-				std::string error_msg = get_ssl_error();
-				throw InetClient::Error("SSL connection failed: " + error_msg + " (code: " + std::to_string(ssl_error) + ")");
-			}
-
-			X509 *x509 = SSL_get_peer_certificate(ssl);
-			if (!x509) {
-				throw InetClient::Error("Server did not present a certificate");
-			}
-			X509_free(x509);
-
-			// Log certificate info in debug mode if needed
-			if (0) {
-				std::string cipher = SSL_get_cipher(ssl);
-				output_debug_string((cipher + "\n").c_str());
-
-				std::string version = SSL_get_cipher_version(ssl);
-				output_debug_string((version + "\n").c_str());
-			}
-		} catch (...) {
-			// Clean up resources on error
-			if (ssl) {
-				SSL_free(ssl);
-				ssl = nullptr;
-			}
-			if (sock != INVALID_SOCKET) {
-				closesocket(sock);
-				sock = INVALID_SOCKET;
-			}
-			throw;
+		session.reset(SSL_new(sslctx));
+		auto *ssl = session.get();
+		if (!ssl) throw InetClient::Error("TLS allocation failed", InetClient::Error::SSL);
+		SSL_set_verify(ssl, strict ? SSL_VERIFY_PEER : SSL_VERIFY_NONE, nullptr);
+		SSL_set_hostflags(ssl, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+		if (!SSL_set1_host(ssl, tls_host.c_str()) || !SSL_set_tlsext_host_name(ssl, tls_host.c_str())
+		        || SSL_set_fd(ssl, (int)sock) != 1) {
+			throw InetClient::Error("TLS setup failed", InetClient::Error::SSL);
 		}
+		ERR_clear_error();
+		int ret = SSL_connect(ssl);
+		if (strict && SSL_get_verify_result(ssl) != X509_V_OK) {
+			throw InetClient::Error("Certificate verification failed", InetClient::Error::Security);
+		}
+		if (ret != 1) throw InetClient::Error("TLS handshake failed", InetClient::Error::SSL);
+		X509 *peer = SSL_get_peer_certificate(ssl);
+		if (!peer) throw InetClient::Error("Missing server certificate", InetClient::Error::Security);
+		X509_free(peer);
 	}
-	
+
 	// Update connection state
 	m->last_host_name = hostname;
 	m->last_port = port;
@@ -1158,85 +1056,29 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	set_default_header(request_req, tls_port == standard_port, postdata, opt);
 	std::string request = make_http_request(request_req, postdata, proxy, true);
 
-	// Send request
-	auto SEND = [&](char const *ptr, int len){
-		while (len > 0) {
-			int n = SSL_write(ssl, ptr, len);
-			if (n < 1 || n > len) {
-				// Store error before potentially losing SSL context
-				std::string error_msg = get_ssl_error();
-				// We must clean up if this is a connection error
-				if (new_connection) {
-					if (ssl) {
-						SSL_free(ssl);
-						ssl = nullptr;
-					}
-					if (sock != INVALID_SOCKET) {
-						closesocket(sock);
-						sock = INVALID_SOCKET;
-					}
-				}
-				throw InetClient::Error(error_msg);
-			}
+	auto send_tls = [&](char const *ptr, size_t len) {
+		while (len) {
+			int n = SSL_write(session.get(), ptr, (int)std::min<size_t>(len, 16384));
+			if (n <= 0) throw InetClient::Error("TLS send failed", InetClient::Error::SSL);
 			ptr += n;
 			len -= n;
 		}
 	};
+	send_tls(request.data(), request.size());
+	if (postdata) send_tls(postdata->data.data(), postdata->data.size());
 
-	try {
-		SEND(request.c_str(), (int)request.size());
-		if (postdata && !postdata->data.empty()) {
-			SEND((char const *)&postdata->data[0], (int)postdata->data.size());
-		}
-
-		m->crlf_state = 0;
-		m->content_offset = 0;
-
-		// Receive response
-		receive_(opt, [&](char *ptr, int len){
-			int n = SSL_read(ssl, ptr, len);
-			if (n < 0) {
-				// Store error info before cleanup
-				std::string error_msg = get_ssl_error();
-				if (new_connection) {
-					// Clean up connection on error since it's not fully established
-					if (ssl) {
-						SSL_free(ssl);
-						ssl = nullptr;
-					}
-					if (sock != INVALID_SOCKET) {
-						closesocket(sock);
-						sock = INVALID_SOCKET;
-					}
-				}
-				throw InetClient::Error(error_msg);
-			}
-			return n;
-		}, rh, out);
-
-		// Save connection for reuse if keep-alive
-		m->sock = sock;
-		m->ssl = ssl;
-		
-		if (!m->keep_alive) {
-			close();
-		}
-		return true;
-	} catch (...) {
-		// If there's an error during send/receive and this is a new connection,
-		// we need to clean up to prevent resource leaks
-		if (new_connection) {
-			if (ssl) {
-				SSL_free(ssl);
-				m->ssl = nullptr;
-			}
-			if (sock != INVALID_SOCKET) {
-				closesocket(sock);
-				m->sock = INVALID_SOCKET;
-			}
-		}
-		throw;
+	receive_(opt, [&](char *ptr, int len) {
+		ERR_clear_error();
+		int n = SSL_read(session.get(), ptr, len);
+		if (n > 0) return n;
+		if (SSL_get_error(session.get(), n) == SSL_ERROR_ZERO_RETURN) return 0;
+		throw InetClient::Error("TLS receive failed", InetClient::Error::SSL);
+	}, rh, out);
+	if (m->keep_alive) {
+		m->sock = std::move(connection);
+		m->ssl = std::move(session);
 	}
+	return true;
 #endif
 	return false;
 }
@@ -1365,13 +1207,11 @@ bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *
 		opt.handler = handler;
 		ResponseHeader rh;
 		std::vector<char> res;
-		if (req.url().is_ssl()) {
-#if USE_OPENSSL
-			https_getpost(req, postdata, opt, &rh, &res);
-#endif
-		} else {
-			http_getpost(req, postdata, opt, &rh, &res);
-		}
+		bool received = req.url().is_ssl()
+			? https_getpost(req, postdata, opt, &rh, &res)
+			: http_getpost(req, postdata, opt, &rh, &res);
+		if (!received || m->webcx->m->broken_pipe) throw InetClient::Error("Transfer failed", InetClient::Error::Network);
+		if (out->code < 100 || out->code > 599) throw InetClient::Error("Invalid HTTP status", InetClient::Error::Protocol);
 		if (!res.empty()) {
 			char const *begin = &res[0];
 			char const *end = begin + res.size();
@@ -1379,8 +1219,7 @@ bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *
 			if (ptr < end) {
 				if (rh.internal.chunked) {
 					if (!decode_chunked(ptr, end, &out->content)) {
-						out->content.clear();
-						return false;
+						throw InetClient::Error("Invalid chunked response", InetClient::Error::Protocol);
 					}
 				} else {
 					out->content.assign(ptr, end);
@@ -1391,10 +1230,6 @@ bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *
 	} catch (InetClient::Error const &e) {
 		m->error = e;
 		close();
-	}
-	if (m->webcx->m->broken_pipe) {
-		m->webcx->m->broken_pipe = false;
-		ok = false;
 	}
 	if (!ok) {
 		*out = {};
@@ -1542,22 +1377,9 @@ char const *WebClient::content_data() const
 
 void WebClient::close()
 {
-#if USE_OPENSSL
-	if (m->ssl) {
-		SSL_shutdown(m->ssl);
-		SSL_free(m->ssl);
-		m->ssl = nullptr;
-	}
-#endif
-	if (m->sock != INVALID_SOCKET) {
-		// Try graceful shutdown first
-		int shutdown_result = shutdown(m->sock, 2); // SD_BOTH or SHUT_RDWR
-		(void)shutdown_result; // Ignore shutdown errors as socket might already be disconnected
-		
-		closesocket(m->sock);
-		m->sock = INVALID_SOCKET;
-	}
-	
+	m->ssl.reset();
+	m->sock = Socket();
+
 	// Reset connection state
 	m->last_host_name = "";
 	m->last_port = 0;

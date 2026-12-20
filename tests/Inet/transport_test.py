@@ -19,6 +19,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.reply(200, body)
 
     def do_GET(self):
+        if self.path == "/short":
+            self.wfile.write(b"HTTP/1.0 200 OK\r\nContent-Length: 10\r\n\r\nshort")
+            return
         self.reply(int(self.path[1:]), b"reply")
 
     def reply(self, status, data):
@@ -61,6 +64,9 @@ class TransportTest(unittest.TestCase):
                                 timeout=5, env={**os.environ, "NO_PROXY": "*"})
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
+
+    def test_incomplete_response(self):
+        self.assertEqual(self.probe("web", "get", self.http + "/short"), b"-1 ")
 
     def test_responses(self):
         for backend in ("web", "qt"):
