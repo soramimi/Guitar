@@ -1,6 +1,7 @@
 #include <ai/AiHttp.h>
 #include <inet/webclient.h>
 #include <QCoreApplication>
+#include <QSslConfiguration>
 #include <iostream>
 #include <cstdlib>
 #include <thread>
@@ -52,6 +53,10 @@ int main(int argc, char **argv)
 	const std::string backend = argv[1];
 	const std::string scenario = argv[2];
 	InetClient::Request request(argv[3]);
+	if (scenario == "proxy") {
+		request.add_header("Authorization: Bearer DUMMY_ORIGIN");
+		request.add_header("proxy-Authorization: DUMMY_INJECTED");
+	}
 	InetClient::Post post{"text/plain", {}, {'p', 'i', 'n', 'g'}};
 	auto run = [&](auto &client) {
 		int status = scenario == "post" ? client.post(request, &post) : client.get(request);
@@ -69,6 +74,11 @@ int main(int argc, char **argv)
 		});
 	}
 	if (backend == "qt") {
+		if (auto ca = std::getenv("PROBE_CA")) {
+			auto config = QSslConfiguration::defaultConfiguration();
+			config.setCaCertificates(QSslCertificate::fromPath(ca));
+			QSslConfiguration::setDefaultConfiguration(config);
+		}
 		if (timed) {
 			AiHttp client(token, cancel ? 3000 : 250);
 			auto expected = cancel ? AiHttp::Error::Cancelled : AiHttp::Error::Timeout;
@@ -81,6 +91,7 @@ int main(int argc, char **argv)
 	} else if (backend == "web") {
 		WebClient::initialize();
 		WebContext context;
+		if (scenario == "proxy" && !ai_proxy::configure(context, QUrl(argv[3]))) return 13;
 		WebClient client(&context);
 		if (scenario == "dns-full") {
 			WebClient::RequestOption opt;

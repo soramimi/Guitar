@@ -15,8 +15,38 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def authenticate(self):
+        if self.headers.get_all("Proxy-Authorization") == ["Basic ZHVtbXk6cEBzcw=="]:
+            return True
+        self.wfile.write(b'HTTP/1.1 407 Auth\r\nProxy-Authenticate: Basic realm="test"\r\n'
+                         b'Connection: close\r\nContent-Length: 0\r\n\r\n')
+        return False
+
     def do_CONNECT(self):
-        time.sleep(2)
+        if self.path == "target.invalid:443":
+            time.sleep(2)
+            return
+        if "Authorization" in self.headers or "DUMMY" in str(self.headers):
+            self.reply(400, b"")
+            return
+        if not self.authenticate():
+            return
+        if self.path == "target.invalid:8443":
+            self.wfile.write(b"HTTP/1.1 20")
+            time.sleep(0.03)
+            self.wfile.write(b"0 OK\r\nX-Long: " + b"a" * 2048 + b"\r\n\r")
+            time.sleep(0.03)
+            self.wfile.write(b"\n")
+            with self.server.tls.wrap_socket(self.connection, server_side=True) as tunnel:
+                Handler(tunnel, self.client_address, self.server)
+            return
+        responses = {
+            "target.invalid:8444": b"HTTP/1.1 407 Auth\r\nContent-Length: 6\r\n\r\nSECRET",
+            "target.invalid:8445": b"HTTP/1.1 502 Failed\r\nX: HTTP/1.1 200 OK\r\n\r\n",
+            "target.invalid:8446": b"HTTP/1.1 200 OK\r\nX: " + b"a" * 65536 + b"\r\n\r\n",
+            "target.invalid:8447": b"HTTP/1.1 200 OK\r\n",
+        }
+        self.wfile.write(responses[self.path])
 
     def do_POST(self):
         if self.path == "/upload":
@@ -26,6 +56,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.reply(200, body)
 
     def do_GET(self):
+        if self.path.startswith("http://target.invalid:8345/"):
+            if not self.authenticate():
+                return
+            if self.path.endswith("/407"):
+                self.reply(407, b"SECRET")
+                return
+        if self.path.endswith("/auth"):
+            direct = self.path == "/auth"
+            ok = (self.headers.get("Authorization") == "Bearer DUMMY_ORIGIN"
+                  and (not direct or "Proxy-Authorization" not in self.headers))
+            self.reply(200 if ok else 400, b"ok")
+            return
         if self.path == "/silent":
             time.sleep(2)
             return
@@ -73,11 +115,12 @@ class TransportTest(unittest.TestCase):
         key, cert = root / "key.pem", root / "cert.pem"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
                         "-keyout", key, "-out", cert, "-days", "1", "-subj", "/CN=localhost",
-                        "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost"],
+                        "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost,DNS:target.invalid"],
                        check=True, stderr=subprocess.DEVNULL, timeout=15)
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(cert, key)
         cls.cert = str(cert)
+        cls.tls = tls
         cls.http = cls.start_server()
         cls.silent = cls.start_server(handler=SilentHandler)
         cls.https = cls.start_server(tls)
@@ -87,6 +130,7 @@ class TransportTest(unittest.TestCase):
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         if tls:
             server.socket = tls.wrap_socket(server.socket, server_side=True)
+        server.tls = cls.tls
         thread = threading.Thread(target=server.serve_forever, args=(0.05,))
         thread.start()
         cls.addClassCleanup(thread.join)
@@ -97,6 +141,9 @@ class TransportTest(unittest.TestCase):
     def probe(self, backend, scenario, url, trust=False):
         env = {**os.environ, "NO_PROXY": "*", "PROBE_RETRY": self.http + "/200"}
         env.pop("PROBE_CA", None)
+        if scenario == "proxy":
+            proxy = self.http.replace("127.", "dummy:p%40ss@127.")
+            env.update(HTTP_PROXY=proxy, HTTPS_PROXY=proxy, NO_PROXY="", no_proxy="")
         if trust:
             env["PROBE_CA"] = self.cert
         start = time.monotonic()
@@ -130,6 +177,20 @@ class TransportTest(unittest.TestCase):
                                ("read", self.https + "/drip")):
                 with self.subTest(stage=stage, reason=reason, url=url):
                     self.probe("web", stage + "-" + reason, url.replace("127.0.0.1", "localhost"), trust=True)
+
+    def test_proxy_authentication(self):
+        for backend in ("web", "qt"):
+            for url in (self.http + "/auth", "http://target.invalid:8345/auth",
+                        "https://target.invalid:8443/auth"):
+                with self.subTest(backend=backend, url=url):
+                    self.assertEqual(self.probe(backend, "proxy", url, trust=True), b"200 ok")
+            for url in ("http://target.invalid:8345/407", "https://target.invalid:8444/auth"):
+                with self.subTest(backend=backend, url=url):
+                    self.assertEqual(self.probe(backend, "proxy", url), b"-1 ")
+
+    def test_invalid_connect(self):
+        for port in (8445, 8446, 8447):
+            self.assertEqual(self.probe("web", "proxy", f"https://target.invalid:{port}/auth"), b"-1 ")
 
     def test_tls_and_fragmented_chunks(self):
         url = self.https.replace("127.0.0.1", "localhost")

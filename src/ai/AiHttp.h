@@ -47,7 +47,9 @@ private:
 		for (auto const &header : request.headers()) {
 			auto pos = header.find(':');
 			if (pos != std::string::npos) {
-				req.setRawHeader(QByteArray::fromStdString(header.substr(0, pos)).trimmed(), QByteArray::fromStdString(header.substr(pos + 1)).trimmed());
+				const auto name = QByteArray::fromStdString(header.substr(0, pos)).trimmed();
+				if (name.compare("Proxy-Authorization", Qt::CaseInsensitive) == 0) continue;
+				req.setRawHeader(name, QByteArray::fromStdString(header.substr(pos + 1)).trimmed());
 			}
 		}
 		QNetworkReply *reply;
@@ -91,10 +93,16 @@ private:
 		if (error_ == Error::None) read();
 		if (error_ != Error::None) return fail(error_);
 		int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		if (status == 407 || reply->error() == QNetworkReply::ProxyAuthenticationRequiredError) {
+			network_error_ = QNetworkReply::ProxyAuthenticationRequiredError;
+			return fail(Error::Network);
+		}
 		if (status == 0 || (reply->error() != QNetworkReply::NoError && status < 400)) {
 			network_error_ = reply->error();
 			return fail(Error::Network);
 		}
+		// A plain HTTP proxy can generate its own error page containing the request URL.
+		if (status / 100 != 2 && proxy->type() == QNetworkProxy::HttpProxy && url.scheme() == "http") body_.clear();
 		return status;
 	}
 public:

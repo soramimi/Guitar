@@ -22,6 +22,7 @@ public:
 			ResolveFailed,
 			ConnectionRefused,
 			ResponseTooLarge,
+			ProxyAuthenticationRequired,
 		};
 		enum class Stage {
 			None, Resolve, Connect, Proxy, Handshake, Send, Receive,

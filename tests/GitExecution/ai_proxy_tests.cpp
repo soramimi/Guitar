@@ -70,7 +70,9 @@ struct HttpProxyStub {
                 } else {
                     response = "200 OK";
                 }
-                socket->write("HTTP/1.1 " + response + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                const QByteArray body = R"({"data":[{"id":"demo"}]})";
+                socket->write("HTTP/1.1 " + response + "\r\nContent-Length: " + QByteArray::number(body.size()) +
+                              "\r\nConnection: close\r\n\r\n" + body);
                 socket->disconnectFromHost();
             });
         });
@@ -267,4 +269,23 @@ TEST_F(AiProxy, RejectsInvalidManualProxyUnlessTheTargetIsExcluded)
     ASSERT_TRUE(route);
     EXPECT_EQ(route->type(), QNetworkProxy::NoProxy);
     EXPECT_FALSE(ai_proxy::resolve(QUrl("https://mock.invalid:8443/")));
+}
+
+TEST_F(AiProxy, BridgeAuthenticatesAndReportsProxyFailureWithoutSecrets)
+{
+    HttpProxyStub proxy;
+    ASSERT_TRUE(proxy.listen());
+    const auto host = "@127.0.0.1:" + QString::number(proxy.server.serverPort());
+    GenerativeAI::Model model(GenerativeAI::ProviderID::Custom, "demo");
+    model.set_endpoint_url("http://target.invalid:8345/v1/chat/completions?tenant=DUMMY_QUERY");
+    AiApiBridge bridge(model, {"DUMMY_TOKEN"});
+    bridge.set_timeout_seconds(2);
+    configure("manual", "http://dummy:pass" + host);
+    EXPECT_TRUE(bridge.queryModels());
+    EXPECT_TRUE(proxy.request.contains("Basic ZHVtbXk6cGFzcw=="));
+    configure("manual", "http://dummy:DUMMY_PASSWORD" + host);
+    auto result = bridge.request("DUMMY_PROMPT", {});
+    EXPECT_EQ(result.d.transport_error, GenerativeAI::TransportError::Network);
+    EXPECT_EQ(result.error_message().find("DUMMY"), std::string::npos);
+    EXPECT_TRUE(result.d.content.empty());
 }

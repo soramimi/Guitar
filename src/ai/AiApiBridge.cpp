@@ -67,6 +67,8 @@ std::pair<GenerativeAI::TransportError, QString> web_error(InetClient::Error con
 		return {Kind::Timeout, AiHttp::tr("The request timed out after %1 s.").arg(timeout_ms / 1000.0)};
 	case Code::ResponseTooLarge:
 		return {Kind::ResponseTooLarge, AiHttp::tr("The response exceeded the 4 MiB limit.")};
+	case Code::ProxyAuthenticationRequired:
+		return {Kind::Network, AiHttp::tr("Proxy authentication is required.")};
 	case Code::ResolveFailed:
 		return {Kind::Network, AiHttp::tr("Could not resolve the server name.")};
 	case Code::ConnectionRefused:
@@ -1233,7 +1235,13 @@ AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string c
 				result.d.transport_error = kind;
 				return result;
 			}
-			response_json.assign(http.content_data(), http.content_length());
+#if !USE_AI_HTTP
+			// Do not expose a plain HTTP proxy's error page in diagnostics.
+			if (ret / 100 == 2 || url.scheme() == "https" || !webcx.http_proxy())
+#endif
+			{
+				response_json.assign(http.content_data(), http.content_length());
+			}
 
 			std::string_view httpstat = http_status_text(ret);
 

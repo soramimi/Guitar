@@ -5,6 +5,7 @@
 #include <inet/webclient.h>
 #include <algorithm>
 #include <chrono>
+#include <charconv>
 #include <cerrno>
 #include <condition_variable>
 #include <cstdlib>
@@ -466,7 +467,8 @@ void WebClient::set_default_header(InetClient::Request const &url, InetClient::P
 	auto AddHeader = [&](std::string const &s){
 		size_t i = s.find(':');
 		if (i != std::string::npos) {
-			std::string name = s.substr(0, i);
+			std::string name(trimmed(std::string_view(s).substr(0, i)));
+			if (x_stricmp(name.c_str(), "Proxy-Authorization") == 0) return;
 			auto it = std::find_if(header.begin(), header.end(), [&](std::string const &h){
 					return h.size() > i && x_strnicmp(h.c_str(), name.c_str(), i) == 0 && h[i] == ':';
 					});
@@ -512,6 +514,12 @@ void WebClient::set_default_header(InetClient::Request const &url, InetClient::P
 	m->request_header = std::move(header);
 }
 
+static std::string proxy_authorization(WebProxy const &proxy)
+{
+	if (proxy.user.empty()) return {};
+	return "Proxy-Authorization: Basic " + base64_encode(proxy.user + ":" + proxy.password) + "\r\n";
+}
+
 std::string WebClient::make_http_request(InetClient::Request const &url, InetClient::Post const *postdata, WebProxy const *proxy, bool https)
 {
 	std::string str;
@@ -523,6 +531,7 @@ std::string WebClient::make_http_request(InetClient::Request const &url, InetCli
 	str.append(target, 0, target.find('#'));
 	str += m->http_version == HTTP_1_1 ? " HTTP/1.1\r\n" : " HTTP/1.0\r\n";
 
+	if (proxy && !https) str += proxy_authorization(*proxy);
 	for (std::string const &s: m->request_header) {
 		str += s;
 		str += "\r\n";
@@ -663,6 +672,45 @@ void send_all(WebRequestState const &state, socket_t fd, SSL *ssl, char const *p
 	}
 }
 
+constexpr size_t max_header_size = 64 * 1024;
+
+int http_status(std::string_view line)
+{
+	int status = 0;
+	if ((!line.starts_with("HTTP/1.0 ") && !line.starts_with("HTTP/1.1 ")) ||
+	        line.size() < 12 || (line.size() > 12 && line[12] != ' ') ||
+	        std::from_chars(line.data() + 9, line.data() + 12, status).ptr != line.data() + 12 ||
+	        status < 100 || status > 599) {
+		throw InetClient::Error("Invalid HTTP status", InetClient::Error::Protocol);
+	}
+	return status;
+}
+
+void connect_tunnel(WebRequestState const &state, socket_t sock, WebProxy const &proxy, std::string const &target)
+{
+	const auto request = "CONNECT " + target + " HTTP/1.1\r\nHost: " + target + "\r\n"
+	        + proxy_authorization(proxy) + "\r\n";
+	send_all(state, sock, nullptr, request.data(), request.size());
+
+	std::string response;
+	for (;;) {
+		char buffer[4096];
+		const auto previous = response.size();
+		const int n = socket_io(state, sock, POLLIN, [&] { return recv(sock, buffer, sizeof(buffer), 0); });
+		if (n <= 0) throw InetClient::Error("Incomplete CONNECT response", InetClient::Error::Network);
+		response.append(buffer, n);
+		const auto end = response.find("\r\n\r\n", previous > 3 ? previous - 3 : 0);
+		if (end != std::string::npos && end + 4 <= max_header_size) {
+			const int status = http_status(std::string_view(response).substr(0, response.find("\r\n")));
+			if (status == 407) throw InetClient::Error("Proxy authentication required", InetClient::Error::ProxyAuthenticationRequired);
+			if (status / 100 != 2) throw InetClient::Error("Proxy CONNECT failed", InetClient::Error::HTTP);
+			if (end + 4 != response.size()) throw InetClient::Error("Unexpected CONNECT payload", InetClient::Error::Protocol);
+			return;
+		}
+		if (response.size() >= max_header_size) throw InetClient::Error("CONNECT headers too large", InetClient::Error::Protocol);
+	}
+}
+
 } // namespace
 
 void WebClient::on_end_header(std::vector<char> const *vec, WebClientHandler *handler)
@@ -671,6 +719,7 @@ void WebClient::on_end_header(std::vector<char> const *vec, WebClientHandler *ha
 	char const *begin = &vec->at(0);
 	char const *end = begin + vec->size();
 	parse_http_header(begin, end, &m->response);
+	if (m->response.code == 407) throw InetClient::Error("Proxy authentication required", InetClient::Error::ProxyAuthenticationRequired);
 	if (handler) {
 		handler->checkHeader(this);
 	}
@@ -1220,15 +1269,7 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 		const auto sock = connection.get();
 		if (proxy) {
 			state.enter(Stage::Proxy);
-			const std::string tunnel = "CONNECT " + http_host(tls_host) + ":" + std::to_string(tls_port) + " HTTP/1.0\r\n\r\n";
-			send_all(state, sock, nullptr, tunnel.data(), tunnel.size());
-			char tmp[1000];
-			int n = socket_io(state, sock, POLLIN, [&] { return recv(sock, tmp, sizeof(tmp), 0); });
-			if (n <= 0) throw InetClient::Error("Proxy connection failed", InetClient::Error::Network);
-			std::string_view response(tmp, n);
-			if (!response.starts_with("HTTP/1.0 200 ") && !response.starts_with("HTTP/1.1 200 ")) {
-				throw InetClient::Error("Proxy CONNECT failed", InetClient::Error::HTTP);
-			}
+			connect_tunnel(state, sock, *proxy, http_host(tls_host) + ":" + std::to_string(tls_port));
 		}
 
 		state.enter(Stage::Handshake);
