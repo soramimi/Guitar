@@ -15,4 +15,4 @@ win32 {
     LIBS += -lssl -lcrypto
 }
 
-linux:QMAKE_LFLAGS += -Wl,--wrap=getaddrinfo
+linux:QMAKE_LFLAGS += -Wl,--wrap=getaddrinfo,--wrap=connect,--wrap=poll

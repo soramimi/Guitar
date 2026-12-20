@@ -26,6 +26,8 @@ typedef SOCKET socket_t;
 #pragma warning(disable:4996)
 #else
 #include <unistd.h>
+#include <signal.h>
+#include <pthread.h>
 #include <poll.h>
 #include <fcntl.h>
 #include <sys/types.h>
@@ -45,7 +47,6 @@ using socket_t = int;
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
-#include <openssl/rand.h>
 #include <openssl/x509v3.h>
 // #if (OPENSSL_VERSION_NUMBER >= 0x30000000L && !defined SSL_get_peer_certificate)
 // #if OPENSSL_VERSION_NUMBER >= 0x30000000L
@@ -85,14 +86,14 @@ public:
 		return *this;
 	}
 	socket_t get() const { return fd_; }
-	void set_nonblocking(bool enabled)
+	void set_nonblocking()
 	{
 #ifdef _WIN32
-		u_long mode = enabled ? 1 : 0;
+		u_long mode = 1;
 		bool ok = ioctlsocket(fd_, FIONBIO, &mode) == 0;
 #else
 		int flags = fcntl(fd_, F_GETFL, 0);
-		bool ok = flags >= 0 && fcntl(fd_, F_SETFL, enabled ? flags | O_NONBLOCK : flags & ~O_NONBLOCK) == 0;
+		bool ok = flags >= 0 && fcntl(fd_, F_SETFL, flags | O_NONBLOCK) == 0;
 #endif
 		if (!ok) throw InetClient::Error("Socket mode change failed", InetClient::Error::Network);
 	}
@@ -582,18 +583,99 @@ void WebClient::parse_http_header(char const *begin, char const *end, InetClient
 	parse_header(&out->header, out);
 }
 
-static void send_(socket_t s, char const *ptr, int len)
-{
-	while (len > 0) {
-		int n = std::min(len, 4096);
-		n = send(s, ptr, n, 0);
-		if (n < 1) {
-			throw InetClient::Error("send request failed.", InetClient::Error::Network);
+namespace {
+
+// OpenSSL can write even during SSL_read. Keep SIGPIPE local to this transfer
+// and consume only a newly pending signal before restoring the caller's mask.
+#ifdef __linux__
+class BlockSigPipe {
+	sigset_t set_, old_;
+	bool consume_ = false;
+public:
+	BlockSigPipe()
+	{
+		sigemptyset(&set_);
+		sigaddset(&set_, SIGPIPE);
+		if (pthread_sigmask(SIG_BLOCK, &set_, &old_) != 0) {
+			throw InetClient::Error("Cannot block SIGPIPE", InetClient::Error::Network);
 		}
+		sigset_t pending;
+		consume_ = !sigismember(&old_, SIGPIPE) && sigpending(&pending) == 0 && !sigismember(&pending, SIGPIPE);
+	}
+	~BlockSigPipe()
+	{
+		if (consume_) {
+			timespec zero{};
+			while (sigtimedwait(&set_, nullptr, &zero) < 0 && errno == EINTR) {}
+		}
+		pthread_sigmask(SIG_SETMASK, &old_, nullptr);
+	}
+};
+#endif
+
+template<class Operation>
+int socket_io(WebRequestState const &state, socket_t fd, short events, Operation operation)
+{
+	for (;;) {
+		state.remaining_ms();
+		int n = operation();
+		if (n >= 0) return n;
+		int error = socket_error();
+		if (interrupted(error)) continue;
+#ifdef _WIN32
+		bool blocked = error == WSAEWOULDBLOCK;
+#else
+		bool blocked = error == EAGAIN || error == EWOULDBLOCK;
+#endif
+		if (!blocked) throw InetClient::Error("Socket I/O failed", InetClient::Error::Network);
+		state.wait(fd, events);
+	}
+}
+
+template<class Operation>
+int tls_io(WebRequestState const &state, socket_t fd, SSL *ssl, Operation operation)
+{
+	for (;;) {
+		state.remaining_ms();
+		ERR_clear_error();
+		int n = operation();
+		if (n > 0) return n;
+		switch (SSL_get_error(ssl, n)) {
+		case SSL_ERROR_WANT_READ:
+			state.wait(fd, POLLIN);
+			break;
+		case SSL_ERROR_WANT_WRITE:
+			state.wait(fd, POLLOUT);
+			break;
+		case SSL_ERROR_ZERO_RETURN:
+			if (state.stage == InetClient::Error::Stage::Receive) return 0;
+			throw InetClient::Error("TLS connection closed", InetClient::Error::SSL);
+		case SSL_ERROR_SYSCALL:
+			if (n < 0 && interrupted(socket_error())) break;
+			throw InetClient::Error("TLS I/O failed", InetClient::Error::SSL);
+		default:
+			if (SSL_get_verify_result(ssl) != X509_V_OK) {
+				throw InetClient::Error("Certificate verification failed", InetClient::Error::Security);
+			}
+			throw InetClient::Error("TLS protocol error", InetClient::Error::SSL);
+		}
+	}
+}
+
+void send_all(WebRequestState const &state, socket_t fd, SSL *ssl, char const *ptr, size_t len)
+{
+	while (len) {
+		const int count = (int)std::min<size_t>(len, 16384);
+		int n = ssl
+			? tls_io(state, fd, ssl, [&] { return SSL_write(ssl, ptr, count); })
+			: socket_io(state, fd, POLLOUT, [&] { return send(fd, ptr, count, 0); });
+		if (n <= 0) throw InetClient::Error("Send failed", InetClient::Error::Network);
 		ptr += n;
 		len -= n;
 	}
 }
+
+} // namespace
 
 void WebClient::on_end_header(std::vector<char> const *vec, WebClientHandler *handler)
 {
@@ -765,108 +847,105 @@ void WebClient::receive_(RequestOption const &opt, std::function<int(char *, int
 	int chunk_state = NO_CHUNK;
 	size_t chunked_offset = 0;
 	size_t chunked_length = 0;
+	size_t decoded_size = 0;
 	size_t line_length = 0; // chunk size/extension 行の長さ
 	size_t trailer_line_length = 0; // trailer 行の長さ
 	while (1) {
 		int n;
 		if (rh->state == ResponseHeader::Content && chunk_state != NO_CHUNK) {
-			if (chunked_length == 0) {
-				std::string_view view(out->data() + chunked_offset, out->size() - chunked_offset);
-				size_t i = 0;
-				while (i < view.size()) {
-					int c = (unsigned char)view[i++];
-					if (chunk_state == CHUNK_HEADER) {
-						if (c == '\n') {
-							line_length = 0;
-							if (chunked_length == 0) {
-								chunk_state = CHUNK_TRAILER;
-								continue;
-							}
-							chunk_state = CHUNK_DATA;
+			while (chunked_offset < out->size()) {
+				int c = (unsigned char)(*out)[chunked_offset++];
+				if (chunk_state == CHUNK_HEADER) {
+					if (c == '\n') {
+						line_length = 0;
+						if (chunked_length == 0) {
+							chunk_state = CHUNK_TRAILER;
 							continue;
 						}
-						if (c == '\r') continue;
-						if (c == ';') {
-							chunk_state = CHUNK_EXTENSION;
+						chunk_state = CHUNK_DATA;
+						continue;
+					}
+					if (c == '\r') continue;
+					if (c == ';') {
+						chunk_state = CHUNK_EXTENSION;
+						continue;
+					}
+					if (!isxdigit(c)) {
+						throw InetClient::Error("Invalid chunked encoding: unexpected character in chunk size");
+					}
+					if (++line_length > MAX_CHUNK_LINE_LENGTH) {
+						throw InetClient::Error("Invalid chunked encoding: chunk size line too long");
+					}
+					// 16進変換（ロケール非依存）
+					size_t digit;
+					if (c >= '0' && c <= '9') {
+						digit = c - '0';
+					} else if (c >= 'a' && c <= 'f') {
+						digit = c - 'a' + 10;
+					} else {
+						digit = c - 'A' + 10;
+					}
+					// オーバーフロー防止
+					if (chunked_length > (std::numeric_limits<size_t>::max() - digit) / 16) {
+						throw InetClient::Error("Invalid chunked encoding: chunk size overflow");
+					}
+					chunked_length = chunked_length * 16 + digit;
+					if (chunked_length > MAX_CHUNK_HEADER_VALUE) {
+						throw InetClient::Error("Invalid chunked encoding: chunk size exceeds limit");
+					}
+				} else if (chunk_state == CHUNK_EXTENSION) {
+					if (c == '\n') {
+						line_length = 0;
+						if (chunked_length == 0) {
+							chunk_state = CHUNK_TRAILER;
 							continue;
 						}
-						if (!isxdigit(c)) {
-							throw InetClient::Error("Invalid chunked encoding: unexpected character in chunk size");
-						}
-						if (++line_length > MAX_CHUNK_LINE_LENGTH) {
-							throw InetClient::Error("Invalid chunked encoding: chunk size line too long");
-						}
-						// 16進変換（ロケール非依存）
-						size_t digit;
-						if (c >= '0' && c <= '9') {
-							digit = c - '0';
-						} else if (c >= 'a' && c <= 'f') {
-							digit = c - 'a' + 10;
-						} else {
-							digit = c - 'A' + 10;
-						}
-						// オーバーフロー防止
-						if (chunked_length > (std::numeric_limits<size_t>::max() - digit) / 16) {
-							throw InetClient::Error("Invalid chunked encoding: chunk size overflow");
-						}
-						chunked_length = chunked_length * 16 + digit;
-						if (chunked_length > MAX_CHUNK_HEADER_VALUE) {
-							throw InetClient::Error("Invalid chunked encoding: chunk size exceeds limit");
-						}
-					} else if (chunk_state == CHUNK_EXTENSION) {
-						if (c == '\n') {
-							line_length = 0;
-							if (chunked_length == 0) {
-								chunk_state = CHUNK_TRAILER;
-								continue;
-							}
-							chunk_state = CHUNK_DATA;
-							continue;
-						}
-						if (c == '\r') continue;
-						if (++line_length > MAX_CHUNK_LINE_LENGTH) {
-							throw InetClient::Error("Invalid chunked encoding: chunk extension line too long");
-						}
-					} else if (chunk_state == CHUNK_DATA) {
-						if (chunked_length > 0) {
-							chunked_offset++;
-							chunked_length--;
-							if (chunked_length == 0) {
-								chunk_state = CHUNK_END;
-							}
-						}
-					} else if (chunk_state == CHUNK_END) {
-						if (c == '\n') {
-							chunk_state = CHUNK_HEADER;
-							chunked_offset++;
-							chunked_length = 0;
-							continue;
-						}
-						if (c == '\r') {
-							chunked_offset++;
-							continue;
-						}
-						throw InetClient::Error("Invalid chunked encoding: expected CRLF after chunk data");
-					} else if (chunk_state == CHUNK_TRAILER) {
-						if (c == '\n') {
-							if (trailer_line_length == 0) return;
-							trailer_line_length = 0;
-							continue;
-						}
-						if (c == '\r') continue;
-						if (++trailer_line_length > MAX_CHUNK_LINE_LENGTH) {
-							throw InetClient::Error("Invalid chunked encoding: trailer line too long");
-						}
+						chunk_state = CHUNK_DATA;
+						continue;
+					}
+					if (c == '\r') continue;
+					if (++line_length > MAX_CHUNK_LINE_LENGTH) {
+						throw InetClient::Error("Invalid chunked encoding: chunk extension line too long");
+					}
+				} else if (chunk_state == CHUNK_DATA) {
+					if (opt.max_response_size && decoded_size >= opt.max_response_size) {
+						throw InetClient::Error("Response too large", InetClient::Error::ResponseTooLarge);
+					}
+					++decoded_size;
+					if (--chunked_length == 0) chunk_state = CHUNK_END;
+				} else if (chunk_state == CHUNK_END) {
+					if (c == '\n') {
+						chunk_state = CHUNK_HEADER;
+						chunked_length = 0;
+						continue;
+					}
+					if (c == '\r') {
+						continue;
+					}
+					throw InetClient::Error("Invalid chunked encoding: expected CRLF after chunk data");
+				} else if (chunk_state == CHUNK_TRAILER) {
+					if (c == '\n') {
+						if (trailer_line_length == 0) return;
+						trailer_line_length = 0;
+						continue;
+					}
+					if (c == '\r') continue;
+					if (++trailer_line_length > MAX_CHUNK_LINE_LENGTH) {
+						throw InetClient::Error("Invalid chunked encoding: trailer line too long");
 					}
 				}
 			}
 			n = (int)sizeof(buf);
 		} else if (rh->state == ResponseHeader::Content && rh->content_length >= 0) {
-			n = int(rh->pos + rh->content_length - pos);
-			n = std::min(n, (int)sizeof(buf));
-			if (n < 1) break;
+			size_t received = pos - rh->pos;
+			if (received >= (size_t)rh->content_length) break;
+			n = (int)std::min(sizeof(buf), (size_t)rh->content_length - received);
 		} else {
 			n = (int)sizeof(buf);
+		}
+		if (opt.max_response_size && rh->state == ResponseHeader::Content && !rh->internal.chunked &&
+		        (pos - rh->pos > opt.max_response_size || (rh->content_length >= 0 && (size_t)rh->content_length > opt.max_response_size))) {
+			throw InetClient::Error("Response too large", InetClient::Error::ResponseTooLarge);
 		}
 		n = rcv(buf, n);
 		if (n < 0) throw InetClient::Error("Receive failed", InetClient::Error::Network);
@@ -1030,9 +1109,8 @@ Socket inet_connect(std::string const &host, int port, WebRequestState &state)
 			state.remaining_ms();
 			Socket candidate(socket(address.bytes.ss_family, SOCK_STREAM, IPPROTO_TCP));
 			if (candidate.get() == INVALID_SOCKET) continue;
-			candidate.set_nonblocking(true);
+			candidate.set_nonblocking();
 			if (connect(candidate.get(), reinterpret_cast<sockaddr const *>(&address.bytes), address.length) == 0) {
-				candidate.set_nonblocking(false);
 				return candidate;
 			}
 			last_error = socket_error();
@@ -1055,7 +1133,6 @@ Socket inet_connect(std::string const &host, int port, WebRequestState &state)
 			socklen_t size = sizeof(error);
 #endif
 			if (getsockopt(fds[i].fd, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&error), &size) == 0 && !error) {
-				candidates[i].set_nonblocking(false);
 				return std::move(candidates[i]);
 			}
 			last_error = error;
@@ -1106,12 +1183,15 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 
 	std::string req = make_http_request(request, postdata, proxy, false);
 
-	send_(connection.get(), req.data(), (int)req.size());
+	state.remaining_ms();
+	state.enter(Stage::Send);
+	send_all(state, connection.get(), nullptr, req.data(), req.size());
 	if (postdata && !postdata->data.empty()) {
-		send_(connection.get(), postdata->data.data(), (int)postdata->data.size());
+		send_all(state, connection.get(), nullptr, postdata->data.data(), postdata->data.size());
 	}
+	state.enter(Stage::Receive);
 	receive_(opt, [&](char *ptr, int len) {
-		return recv(connection.get(), ptr, len, 0);
+		return socket_io(state, connection.get(), POLLIN, [&] { return recv(connection.get(), ptr, len, 0); });
 	}, rh, out);
 	if (m->keep_alive) m->sock = std::move(connection);
 	return true;
@@ -1152,10 +1232,11 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 		connection = inet_connect(hostname, port, state);
 		const auto sock = connection.get();
 		if (proxy) {
+			state.enter(Stage::Proxy);
 			const std::string tunnel = "CONNECT " + tls_host + ":" + std::to_string(tls_port) + " HTTP/1.0\r\n\r\n";
-			send_(sock, tunnel.data(), (int)tunnel.size());
+			send_all(state, sock, nullptr, tunnel.data(), tunnel.size());
 			char tmp[1000];
-			int n = recv(sock, tmp, sizeof(tmp), 0);
+			int n = socket_io(state, sock, POLLIN, [&] { return recv(sock, tmp, sizeof(tmp), 0); });
 			if (n <= 0) throw InetClient::Error("Proxy connection failed", InetClient::Error::Network);
 			std::string_view response(tmp, n);
 			if (!response.starts_with("HTTP/1.0 200 ") && !response.starts_with("HTTP/1.1 200 ")) {
@@ -1163,6 +1244,7 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 			}
 		}
 
+		state.enter(Stage::Handshake);
 		session.reset(SSL_new(sslctx));
 		auto *ssl = session.get();
 		if (!ssl) throw InetClient::Error("TLS allocation failed", InetClient::Error::SSL);
@@ -1172,12 +1254,10 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 		        || SSL_set_fd(ssl, (int)sock) != 1) {
 			throw InetClient::Error("TLS setup failed", InetClient::Error::SSL);
 		}
-		ERR_clear_error();
-		int ret = SSL_connect(ssl);
+		tls_io(state, sock, ssl, [&] { return SSL_connect(ssl); });
 		if (strict && SSL_get_verify_result(ssl) != X509_V_OK) {
 			throw InetClient::Error("Certificate verification failed", InetClient::Error::Security);
 		}
-		if (ret != 1) throw InetClient::Error("TLS handshake failed", InetClient::Error::SSL);
 		X509 *peer = SSL_get_peer_certificate(ssl);
 		if (!peer) throw InetClient::Error("Missing server certificate", InetClient::Error::Security);
 		X509_free(peer);
@@ -1194,27 +1274,21 @@ bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient
 	set_default_header(request_req, tls_port == standard_port, postdata, opt);
 	std::string request = make_http_request(request_req, postdata, proxy, true);
 
-	auto send_tls = [&](char const *ptr, size_t len) {
-		while (len) {
-			int n = SSL_write(session.get(), ptr, (int)std::min<size_t>(len, 16384));
-			if (n <= 0) throw InetClient::Error("TLS send failed", InetClient::Error::SSL);
-			ptr += n;
-			len -= n;
-		}
-	};
-	send_tls(request.data(), request.size());
-	if (postdata) send_tls(postdata->data.data(), postdata->data.size());
+	state.remaining_ms();
+	state.enter(Stage::Send);
+	send_all(state, connection.get(), session.get(), request.data(), request.size());
+	if (postdata) send_all(state, connection.get(), session.get(), postdata->data.data(), postdata->data.size());
 
+	state.enter(Stage::Receive);
 	receive_(opt, [&](char *ptr, int len) {
-		ERR_clear_error();
-		int n = SSL_read(session.get(), ptr, len);
-		if (n > 0) return n;
-		if (SSL_get_error(session.get(), n) == SSL_ERROR_ZERO_RETURN) return 0;
-		throw InetClient::Error("TLS receive failed", InetClient::Error::SSL);
+		return tls_io(state, connection.get(), session.get(), [&] { return SSL_read(session.get(), ptr, len); });
 	}, rh, out);
 	if (m->keep_alive) {
 		m->sock = std::move(connection);
 		m->ssl = std::move(session);
+	} else {
+		// One nonblocking close_notify attempt. Never wait for the peer to reply.
+		SSL_shutdown(session.get());
 	}
 	return true;
 #endif
@@ -1342,6 +1416,9 @@ bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *
 		}
 		m->webcx->m->broken_pipe = false;
 		state.remaining_ms();
+#ifdef __linux__
+		BlockSigPipe block_sigpipe;
+#endif
 		ResponseHeader rh;
 		std::vector<char> res;
 		bool received = req.url().is_ssl()
@@ -1366,6 +1443,7 @@ bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *
 		if (opt.max_response_size && out->content.size() > opt.max_response_size) {
 			throw InetClient::Error("Response too large", InetClient::Error::ResponseTooLarge);
 		}
+		state.remaining_ms();
 		ok = true;
 	} catch (InetClient::Error const &e) {
 		m->error = InetClient::Error(e.what(), e.code(), state.stage);

@@ -2,11 +2,29 @@
 #include <inet/webclient.h>
 #include <QCoreApplication>
 #include <iostream>
+#include <cstdlib>
 #include <thread>
 #include <chrono>
 
 #ifdef __linux__
 #include <netdb.h>
+#include <poll.h>
+
+// A deterministic pending TCP connection without relying on an external address.
+static bool stall_connect;
+extern "C" int __real_connect(int, const sockaddr *, socklen_t);
+extern "C" int __wrap_connect(int fd, const sockaddr *addr, socklen_t len)
+{
+	if (!stall_connect) return __real_connect(fd, addr, len);
+	errno = EINPROGRESS;
+	return -1;
+}
+extern "C" int __real_poll(pollfd *, nfds_t, int);
+extern "C" int __wrap_poll(pollfd *fds, nfds_t count, int timeout)
+{
+	if (!stall_connect) return __real_poll(fds, count, timeout);
+	return __real_poll(nullptr, 0, timeout);
+}
 
 extern "C" int __real_getaddrinfo(const char *, const char *, const addrinfo *, addrinfo **);
 extern "C" int __wrap_getaddrinfo(const char *host, const char *port, const addrinfo *hints, addrinfo **out)
@@ -34,7 +52,24 @@ int main(int argc, char **argv)
 		std::cout << status << ' ';
 		std::cout.write(client.content_data(), client.content_length());
 	};
+	const bool cancel = scenario.ends_with("-cancel");
+	const bool timed = cancel || scenario.ends_with("-timeout");
+	auto token = std::make_shared<std::atomic_bool>(false);
+	std::jthread trigger;
+	if (cancel && scenario != "pre-cancel" && scenario != "dns-cancel") {
+		trigger = std::jthread([token] {
+			std::this_thread::sleep_for(std::chrono::milliseconds(150));
+			token->store(true);
+		});
+	}
 	if (backend == "qt") {
+		if (timed) {
+			AiHttp client(token, cancel ? 3000 : 250);
+			auto expected = cancel ? AiHttp::Error::Cancelled : AiHttp::Error::Timeout;
+			if (client.get(request) != -1 || client.error() != expected || client.content_length()) return 7;
+			token->store(false);
+			return client.get(InetClient::Request(std::getenv("PROBE_RETRY"))) == 200 ? 0 : 8;
+		}
 		AiHttp client;
 		run(client);
 	} else if (backend == "web") {
@@ -72,6 +107,47 @@ int main(int argc, char **argv)
 			const auto expected = scenario == "pre-cancel" ? InetClient::Error::Cancelled : InetClient::Error::ResponseTooLarge;
 			if (client.get(request, opt) != -1 || client.error().code() != expected || client.content_length()) return 3;
 			return 0;
+		}
+		if (auto ca = std::getenv("PROBE_CA"); ca && !context.load_cacert(ca)) return 9;
+		if (timed) {
+			using Error = InetClient::Error;
+			using Stage = Error::Stage;
+			WebClient::RequestOption opt;
+			opt.cancelled = token;
+			opt.timeout_ms = cancel ? 3000 : 250;
+			Stage stage = Stage::Receive;
+#ifdef __linux__
+			if (scenario.starts_with("connect-")) {
+				stage = Stage::Connect;
+				stall_connect = true;
+			}
+#endif
+			if (scenario.starts_with("proxy-")) {
+				context.set_https_proxy(argv[3]);
+				request = InetClient::Request("https://target.invalid/");
+				stage = Stage::Proxy;
+			} else if (scenario.starts_with("handshake-")) {
+				stage = Stage::Handshake;
+			} else if (scenario.starts_with("upload-")) {
+				post.data.resize(16 * 1024 * 1024, 'x');
+				stage = Stage::Send;
+			}
+			if (!cancel && (stage == Stage::Connect || stage == Stage::Proxy || stage == Stage::Handshake)) {
+				opt.timeout_ms = 3000;
+				opt.connect_timeout_ms = 250;
+			}
+			int status = stage == Stage::Send ? client.post(request, &post, opt) : client.get(request, opt);
+#ifdef __linux__
+			stall_connect = false;
+#endif
+			auto expected = cancel ? Error::Cancelled : Error::Timeout;
+			if (status != -1 || client.error().code() != expected || client.error().stage() != stage ||
+			        client.content_length() || client.response().code) {
+				std::cerr << status << " stage=" << (int)client.error().stage() << " " << client.error().what();
+				return 10;
+			}
+			token->store(false);
+			return client.get(InetClient::Request(std::getenv("PROBE_RETRY"))) == 200 ? 0 : 11;
 		}
 		run(client);
 	} else {
