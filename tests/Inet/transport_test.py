@@ -65,6 +65,10 @@ class TransportTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
+    def test_request_options(self):
+        for scenario in ("pre-cancel", "limit"):
+            self.probe("web", scenario, self.http + "/200")
+
     def test_incomplete_response(self):
         self.assertEqual(self.probe("web", "get", self.http + "/short"), b"-1 ")
 

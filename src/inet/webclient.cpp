@@ -2,6 +2,8 @@
 #include "inetresolver.h"
 #include <inet/webclient.h>
 #include <algorithm>
+#include <chrono>
+#include <cerrno>
 #include <condition_variable>
 #include <cstdlib>
 #include <cstring>
@@ -22,6 +24,8 @@ typedef SOCKET socket_t;
 #pragma warning(disable:4996)
 #else
 #include <unistd.h>
+#include <poll.h>
+#include <fcntl.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
@@ -79,7 +83,28 @@ public:
 		return *this;
 	}
 	socket_t get() const { return fd_; }
+	void set_nonblocking(bool enabled)
+	{
+#ifdef _WIN32
+		u_long mode = enabled ? 1 : 0;
+		bool ok = ioctlsocket(fd_, FIONBIO, &mode) == 0;
+#else
+		int flags = fcntl(fd_, F_GETFL, 0);
+		bool ok = flags >= 0 && fcntl(fd_, F_SETFL, enabled ? flags | O_NONBLOCK : flags & ~O_NONBLOCK) == 0;
+#endif
+		if (!ok) throw InetClient::Error("Socket mode change failed", InetClient::Error::Network);
+	}
 };
+
+#ifdef _WIN32
+using PollFd = WSAPOLLFD;
+int socket_error() { return WSAGetLastError(); }
+bool interrupted(int e) { return e == WSAEINTR; }
+#else
+using PollFd = pollfd;
+int socket_error() { return errno; }
+bool interrupted(int e) { return e == EINTR; }
+#endif
 
 using TlsSession = std::unique_ptr<SSL, decltype(&SSL_free)>;
 
@@ -234,6 +259,63 @@ int verify_server_certificate(X509_STORE_CTX *context, void *)
 #endif
 
 } // namespace
+
+// One absolute deadline per transfer, including all retries and address candidates.
+struct WebRequestState {
+	using Clock = std::chrono::steady_clock;
+	using Error = InetClient::Error;
+	using Stage = Error::Stage;
+	WebClient::RequestOption const &options;
+	Clock::time_point deadline;
+	Clock::time_point connect_deadline;
+	Stage stage = Stage::Resolve;
+
+	explicit WebRequestState(WebClient::RequestOption const &opt) : options(opt)
+	{
+		const auto start = Clock::now();
+		auto limit = [start](int ms) {
+			return ms == 0 ? Clock::time_point::max() : start + std::chrono::milliseconds(ms);
+		};
+		deadline = limit(opt.timeout_ms);
+		connect_deadline = std::min(deadline, limit(opt.connect_timeout_ms));
+	}
+
+	int remaining_ms() const
+	{
+		if (options.cancelled && options.cancelled->load()) throw Error("Request cancelled", Error::Cancelled);
+		const auto end = stage == Stage::Send || stage == Stage::Receive ? deadline : connect_deadline;
+		const auto now = Clock::now();
+		if (now >= end) throw Error("Request timed out", Error::Timeout);
+		const int cap = options.cancelled ? 25 : std::numeric_limits<int>::max();
+		if (end == Clock::time_point::max()) return cap;
+		return (int)std::min<int64_t>(cap, std::chrono::ceil<std::chrono::milliseconds>(end - now).count());
+	}
+
+	void enter(Stage next)
+	{
+		stage = next;
+		remaining_ms();
+	}
+
+	bool poll_once(PollFd *fds, int count, int max_ms) const
+	{
+		int ms = std::min(max_ms, remaining_ms());
+#ifdef _WIN32
+		int n = WSAPoll(fds, count, ms);
+#else
+		int n = poll(fds, count, ms);
+#endif
+		if (n < 0 && !interrupted(socket_error())) throw Error("Socket wait failed", Error::Network);
+		remaining_ms();
+		return n > 0;
+	}
+
+	void wait(socket_t fd, short events) const
+	{
+		PollFd poll_fd{fd, events, 0};
+		while (!poll_once(&poll_fd, 1, std::numeric_limits<int>::max())) {}
+	}
+};
 
 struct WebContext::Private {
 	WebClient::HttpVersion http_version = WebClient::HTTP_1_0;
@@ -935,8 +1017,9 @@ static socket_t inet_connect(std::string const &hostname, int port)
 	return sock;
 }
 
-bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Post const *postdata, RequestOption const &opt, ResponseHeader *rh, std::vector<char> *out)
+bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Post const *postdata, WebRequestState &state, ResponseHeader *rh, std::vector<char> *out)
 {
+	auto const &opt = state.options;
 	clear_error();
 	out->clear();
 
@@ -979,8 +1062,9 @@ bool WebClient::http_getpost(InetClient::Request const &request, InetClient::Pos
 	return true;
 }
 
-bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient::Post const *postdata, RequestOption const &opt, ResponseHeader *rh, std::vector<char> *out)
+bool WebClient::https_getpost(InetClient::Request const &request_req, InetClient::Post const *postdata, WebRequestState &state, ResponseHeader *rh, std::vector<char> *out)
 {
+	auto const &opt = state.options;
 #if USE_OPENSSL
 
 	auto *sslctx = m->webcx->m->ctx;
@@ -1193,23 +1277,22 @@ bool decode_chunked(char const *begin, char const *end, std::vector<char> *out)
 	return false;
 }
 
-bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *postdata, InetClient::Response *out, WebClientHandler *handler)
+bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *postdata, InetClient::Response *out, RequestOption const &opt)
 {
 	reset();
+	WebRequestState state(opt);
 	bool ok = false;
 	try {
 		if (!m->webcx->m) {
 			throw InetClient::Error("WebContext is null.");
 		}
 		m->webcx->m->broken_pipe = false;
-		RequestOption opt;
-		opt.keep_alive = m->webcx->m->use_keep_alive;
-		opt.handler = handler;
+		state.remaining_ms();
 		ResponseHeader rh;
 		std::vector<char> res;
 		bool received = req.url().is_ssl()
-			? https_getpost(req, postdata, opt, &rh, &res)
-			: http_getpost(req, postdata, opt, &rh, &res);
+			? https_getpost(req, postdata, state, &rh, &res)
+			: http_getpost(req, postdata, state, &rh, &res);
 		if (!received || m->webcx->m->broken_pipe) throw InetClient::Error("Transfer failed", InetClient::Error::Network);
 		if (out->code < 100 || out->code > 599) throw InetClient::Error("Invalid HTTP status", InetClient::Error::Protocol);
 		if (!res.empty()) {
@@ -1226,9 +1309,12 @@ bool WebClient::getpost(InetClient::Request const &req, InetClient::Post const *
 				}
 			}
 		}
+		if (opt.max_response_size && out->content.size() > opt.max_response_size) {
+			throw InetClient::Error("Response too large", InetClient::Error::ResponseTooLarge);
+		}
 		ok = true;
 	} catch (InetClient::Error const &e) {
-		m->error = e;
+		m->error = InetClient::Error(e.what(), e.code(), state.stage);
 		close();
 	}
 	if (!ok) {
@@ -1300,17 +1386,17 @@ void WebClient::parse_header(std::vector<std::string> const *header, InetClient:
 	}
 }
 
-int WebClient::get(const InetClient::Request &req, WebClientHandler *handler)
+int WebClient::get(const InetClient::Request &req, RequestOption const &opt)
 {
-	if (getpost(req, nullptr, &m->response, handler)) {
+	if (getpost(req, nullptr, &m->response, opt)) {
 		return m->response.code;
 	}
 	return -1;
 }
 
-int WebClient::post(const InetClient::Request &req, const InetClient::Post *postdata, WebClientHandler *handler)
+int WebClient::post(const InetClient::Request &req, const InetClient::Post *postdata, RequestOption const &opt)
 {
-	if (getpost(req, postdata, &m->response, handler)) {
+	if (getpost(req, postdata, &m->response, opt)) {
 		return m->response.code;
 	}
 	return -1;
@@ -1318,12 +1404,16 @@ int WebClient::post(const InetClient::Request &req, const InetClient::Post *post
 
 int WebClient::get(const InetClient::Request &req)
 {
-	return get(req, nullptr);
+	RequestOption opt;
+	opt.keep_alive = m->webcx->m->use_keep_alive;
+	return get(req, opt);
 }
 
 int WebClient::post(const InetClient::Request &req, const InetClient::Post *postdata)
 {
-	return post(req, postdata, nullptr);
+	RequestOption opt;
+	opt.keep_alive = m->webcx->m->use_keep_alive;
+	return post(req, postdata, opt);
 }
 
 std::string WebClient::header_value(std::vector<std::string> const *header, std::string const &name)

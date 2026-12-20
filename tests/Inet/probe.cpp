@@ -23,6 +23,14 @@ int main(int argc, char **argv)
 		WebClient::initialize();
 		WebContext context;
 		WebClient client(&context);
+		if (scenario == "pre-cancel" || scenario == "limit") {
+			WebClient::RequestOption opt;
+			opt.cancelled = std::make_shared<std::atomic_bool>(scenario == "pre-cancel");
+			opt.max_response_size = 4;
+			const auto expected = scenario == "pre-cancel" ? InetClient::Error::Cancelled : InetClient::Error::ResponseTooLarge;
+			if (client.get(request, opt) != -1 || client.error().code() != expected || client.content_length()) return 3;
+			return 0;
+		}
 		run(client);
 	} else {
 		return 2;

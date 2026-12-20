@@ -17,21 +17,32 @@ public:
 			HTTP,
 			Protocol,
 			Security,
+			Cancelled,
+			Timeout,
+			ResolveFailed,
+			ConnectionRefused,
+			ResponseTooLarge,
+		};
+		enum class Stage {
+			None, Resolve, Connect, Proxy, Handshake, Send, Receive,
 		};
 	private:
 		std::string msg_;
 		Code code_ = Unknown;
+		Stage stage_ = Stage::None;
 	public:
 		Error() = default;
-		Error(std::string const &message, Code code = Unknown)
+		Error(std::string const &message, Code code = Unknown, Stage stage = Stage::None)
 			: msg_(message)
 			, code_(code)
+			, stage_(stage)
 		{
 		}
 		std::string what() const
 		{
 			return msg_;
 		}
+		Stage stage() const { return stage_; }
 		Code code() const
 		{
 			return code_;

@@ -4,6 +4,7 @@
 
 #include <inet/inetclient.h>
 
+#include <atomic>
 #include <vector>
 #include <string>
 #include <functional>
@@ -38,6 +39,7 @@ public:
 };
 
 class ResponseHeader;
+struct WebRequestState;
 
 class WebClient : public AbstractInetClient {
 public:
@@ -77,6 +79,11 @@ public:
 	struct RequestOption {
 		WebClientHandler *handler = nullptr;
 		bool keep_alive = true;
+		// Zero leaves the corresponding limit unset for general HTTP callers.
+		int timeout_ms = 0;
+		int connect_timeout_ms = 0;
+		std::shared_ptr<std::atomic_bool> cancelled;
+		size_t max_response_size = 0;
 	};
 private:
 	struct Private;
@@ -87,9 +94,9 @@ private:
 	std::string make_http_request(InetClient::Request const &url, InetClient::Post const *postdata, const WebProxy *proxy, bool https);
 	void parse_http_header(char const *begin, char const *end, std::vector<std::string> *header);
 	void parse_http_header(char const *begin, char const *end, InetClient::Response *out);
-	bool http_getpost(InetClient::Request const &request_req, InetClient::Post const *postdata, RequestOption const &opt, ResponseHeader *rh, std::vector<char> *out);
-	bool https_getpost(InetClient::Request const &request_url, InetClient::Post const *postdata, RequestOption const &opt, ResponseHeader *rh, std::vector<char> *out);
-	bool getpost(InetClient::Request const &req, InetClient::Post const *post, InetClient::Response *out, WebClientHandler *handler);
+	bool http_getpost(InetClient::Request const &request_req, InetClient::Post const *postdata, WebRequestState &state, ResponseHeader *rh, std::vector<char> *out);
+	bool https_getpost(InetClient::Request const &request_url, InetClient::Post const *postdata, WebRequestState &state, ResponseHeader *rh, std::vector<char> *out);
+	bool getpost(InetClient::Request const &req, InetClient::Post const *post, InetClient::Response *out, RequestOption const &opt);
 	static void parse_header(std::vector<std::string> const *header, InetClient::Response *res);
 	static std::string header_value(std::vector<std::string> const *header, std::string const &name);
 	void append(char const *ptr, size_t len, std::vector<char> *out, WebClientHandler *handler);
@@ -98,8 +105,6 @@ private:
 	void output_debug_string(char const *str);
 	void output_debug_strings(const std::vector<std::string> &vec);
 
-	int get(InetClient::Request const &req, WebClientHandler *handler);
-	int post(InetClient::Request const &req, InetClient::Post const *postdata, WebClientHandler *handler);
 protected:
 	void reset() override;
 public:
@@ -116,6 +121,8 @@ public:
 	InetClient::Error const &error() const override;
 	int get(InetClient::Request const &req) override;
 	int post(InetClient::Request const &req, InetClient::Post const *postdata) override;
+	int get(InetClient::Request const &req, RequestOption const &opt);
+	int post(InetClient::Request const &req, InetClient::Post const *postdata, RequestOption const &opt);
 	void close() override;
 	void add_header(std::string const &text);
 	InetClient::Response const &response() const override;
