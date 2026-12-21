@@ -31,24 +31,11 @@ File.umask(0o022)
 FileUtils.mkpath($dstdir + "/DEBIAN")
 FileUtils.mkpath($dstdir + "/usr/bin")
 FileUtils.mkpath($dstdir + "/usr/lib/soramimi.jp")
-FileUtils.mkpath($dstdir + "/usr/share/applications")
-FileUtils.mkpath($dstdir + "/usr/share/icons/guitar")
 FileUtils.install("#{$project_root}/_bin/Guitar", $dstdir + "/usr/bin/", mode: 0o755)
 FileUtils.install("#{$project_root}/lib/soramimi.jp/libfiletypeplugin.so", $dstdir + "/usr/lib/soramimi.jp/", mode: 0o644)
 FileUtils.install("#{$project_root}/lib/soramimi.jp/libincrementalsearchplugin.so", $dstdir + "/usr/lib/soramimi.jp/", mode: 0o644)
 system "strip #{$dstdir}/usr/bin/Guitar"
-FileUtils.install("#{$project_root}/LinuxDesktop/Guitar.svg", $dstdir + "/usr/share/icons/guitar/", mode: 0o644)
-File.open($dstdir + "/usr/share/applications/Guitar.desktop", "w") {|f|
-	f.puts <<___
-[Desktop Entry]
-Type=Application
-Name=Guitar
-Categories=Development;RevisionControl;
-Exec=/usr/bin/Guitar
-Icon=/usr/share/icons/guitar/Guitar.svg
-Terminal=false
-___
-}
+abort "Could not install desktop files" unless system("sh", "../install-desktop.sh", $dstdir, "--deb")
 
 # dpkg-shlibdeps expects a source control file and a debian/<package> staging tree.
 shlibs = Dir.chdir($workdir) do

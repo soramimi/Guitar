@@ -17,10 +17,7 @@ for plugin in libfiletypeplugin.so libincrementalsearchplugin.so; do
 done
 strip AppDir/usr/bin/Guitar AppDir/usr/lib/soramimi.jp/*.so
 
-install -Dm644 "$here/Guitar.desktop" AppDir/usr/share/applications/guitar.desktop
-install -Dm644 "$root/LinuxDesktop/guitar.appdata.xml" AppDir/usr/share/metainfo/jp.soramimi.Guitar.metainfo.xml
-install -Dm644 "$root/LinuxDesktop/Guitar.svg" AppDir/usr/share/icons/hicolor/scalable/apps/guitar.svg
-install -Dm644 "$root/src/resources/image/guitar.png" AppDir/usr/share/icons/hicolor/256x256/apps/guitar.png
+sh "$root/packaging/install-desktop.sh" AppDir
 # appimagetool generates .DirIcon from the root PNG matching Icon=guitar.
 install -m644 "$root/src/resources/image/guitar.png" AppDir/guitar.png
 
