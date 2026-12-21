@@ -101,3 +101,14 @@ NO_DEBUG=1 bash scripts/gcc_make_guitar_app.sh
 ```
 
 The build is done in `_build/` and the executable is written to `_bin/`.
+
+## Build a Debian package
+
+After building Guitar and both plugins, run the following from the repository root in the same build environment.
+
+```bash
+ruby packaging/deb/mk-deb.rb
+dpkg-deb -f "packaging/deb/$(ruby packaging/deb/debname.rb)" Depends
+```
+
+The packaging script runs `dpkg-shlibdeps` from `dpkg-dev` (installed by `build-essential`) on Guitar and both plugins. It uses the build system's package metadata to determine shared library dependencies and adds `qt6-qpa-plugins`, `git` and `desktop-file-utils` explicitly.

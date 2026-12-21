@@ -20,7 +20,8 @@ $package = "guitar"
 $maintainer = "S.Fuchita <fi7s-fct@asahi-net.or.jp>"
 $version = "#{$version_a}.#{$version_b}.#{$version_c}" + $suffix
 $workdir = "build"
-$dstdir = $workdir + "/#{$package}"
+staging = "debian/#{$package}"
+$dstdir = File.join($workdir, staging)
 
 $arch = IO.popen([RbConfig.ruby, File.join($script_dir, "arch.rb")], &:read).strip
 abort "Could not determine package architecture" unless $?.success? && !$arch.empty?
@@ -49,6 +50,19 @@ Terminal=false
 ___
 }
 
+# dpkg-shlibdeps expects a source control file and a debian/<package> staging tree.
+shlibs = Dir.chdir($workdir) do
+	File.write("debian/control", "Source: #{$package}\n")
+	binaries = ["#{staging}/usr/bin/Guitar", *Dir.glob("#{staging}/usr/lib/soramimi.jp/*.so")]
+	output = IO.popen(["dpkg-shlibdeps", "-O", *binaries], &:read)
+	abort "dpkg-shlibdeps failed" unless $?.success?
+	output[/^shlibs:Depends=(.+)$/, 1].to_s.strip
+end
+abort "dpkg-shlibdeps returned no dependencies" if shlibs.empty?
+
+# Qt loads its platform plugin at runtime. Guitar and postinst also run external commands.
+depends = [shlibs, "qt6-qpa-plugins (>= 6.2.4)", "git", "desktop-file-utils"]
+
 File.open($dstdir + "/DEBIAN/control", "w") {|f|
 	f.puts <<___
 Package: #{$package}
@@ -56,7 +70,7 @@ Section: vcs
 Maintainer: #{$maintainer}
 Architecture: #{$arch}
 Version: #{$version}
-Depends: libqt6widgets6 (>= 6.2.4), libqt6xml6 (>= 6.2.4), libqt6svg6 (>= 6.2.4), qt6-qpa-plugins (>= 6.2.4), libsecret-1-0, libsodium23, libssl3t64 | libssl3, zlib1g, zstd, git, desktop-file-utils
+Depends: #{depends.join(", ")}
 Description: Git GUI Client
 ___
 }
