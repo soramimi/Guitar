@@ -10,7 +10,7 @@ on:
 
 jobs:
   build-appimage:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     permissions:
       contents: write
     
@@ -38,7 +38,7 @@ jobs:
           libcurl4-openssl-dev \
           libsecret-1-dev \
           qt6-base-dev \
-          qt6-svg-dev \
+          libqt6svg6-dev \
           wget \
           desktop-file-utils \
           appstream
