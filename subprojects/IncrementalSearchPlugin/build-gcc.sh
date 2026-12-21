@@ -11,15 +11,13 @@ pushd $BASEDIR
 # 同梱している MeCab と辞書生成ツールをソースからビルドする。
 pushd mecab/mecab
 ./configure --enable-utf8-only
-# AppImage builds must not reuse objects compiled against another host's libc.
-if [[ ${CLEAN_MECAB:-0} == 1 ]]; then
-	make clean
-fi
+# ホストと Docker で異なる libc や libstdc++ 向けのオブジェクトを再利用しない。
+make clean
 make -j8
 popd
 MECAB_DICT_INDEX="$BASEDIR/mecab/mecab/src/mecab-dict-index"
 
-export LD_LIBRARY_PATH="$BASEDIR/mecab/mecab/src/.libs"
+export LD_LIBRARY_PATH="$BASEDIR/mecab/mecab/src/.libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 # UTF-8 の MeCab 辞書を組み立てる作業用ディレクトリ。
 
