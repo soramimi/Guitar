@@ -63,7 +63,6 @@ public:
 	{
 		switch (provider) {
 		case ProviderID::Custom:                  return case_Custom();
-		// case ProviderID::OpenAI:                  return case_OpenAI();
 		case ProviderID::OpenAI_responses:        return case_OpenAI_responses();
 		case ProviderID::OpenAI_chat_completions: return case_OpenAI_chat_completions();
 		case ProviderID::Anthropic:               return case_Anthropic();
@@ -116,7 +115,7 @@ struct ProviderInfo {
 	ProviderID id; // 識別ID (整数)
 	std::string tag; // 識別用タグ (小文字、ハイフン区切り)
 	std::string description; // UI表示用説明文
-	std::string env_name; // 環境変数名 (UPPER_SNAKE_CASE_API_KEY)
+	std::string_view default_env_name; // 環境変数名 (UPPER_SNAKE_CASE_API_KEY)
 };
 
 ProviderID api_compatibility(ProviderID pid);
@@ -219,11 +218,6 @@ struct Model {
 	int port() const
 	{
 		return hostport_.port;
-	}
-
-	std::string env_name() const
-	{
-		return provider_info_ ? provider_info_->env_name : "";
 	}
 
 	ProviderID api_compatibility() const

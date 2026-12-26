@@ -3,10 +3,11 @@
 //
 // experimental code for generating commit messages using AI
 
-#include "ai/CommitMessageGenerator.h"
 #include "../common/ConfigParser.h"
+#include "../common/chatutil.h"
 #include "../common/selectitem.h"
 #include "FileTypeDetector.h"
+#include "ai/CommitMessageGenerator.h"
 #include "common/fmt.h"
 #include "common/joinpath.h"
 #include "common/q/FileInfo.h"
@@ -47,20 +48,20 @@ struct Option {
 
 Option opt;
 
-GenerativeAI::Credential get_ai_credential(GenerativeAI::ModelConf const &model)
-{
-	GenerativeAI::Credential cred;
-	std::string env_name = model.api_key_symbol;
-	if (!env_name.empty()) {
-		char const *env = std::getenv(env_name.c_str());
-		if (env) {
-			cred.api_key = env;
-		} else {
-			// fprintf(stderr, "Warning: Environment variable %s is not set. API key for %s will be empty.\n", env_name.c_str(), model.model_name().c_str());
-		}
-	}
-	return cred;
-}
+// GenerativeAI::Credential get_ai_credential(GenerativeAI::ModelConf const &model)
+// {
+// 	GenerativeAI::Credential cred;
+// 	std::string env_name = model.api_key_symbol;
+// 	if (!env_name.empty()) {
+// 		char const *env = std::getenv(env_name.c_str());
+// 		if (env) {
+// 			cred.api_key = env;
+// 		} else {
+// 			// fprintf(stderr, "Warning: Environment variable %s is not set. API key for %s will be empty.\n", env_name.c_str(), model.model_name().c_str());
+// 		}
+// 	}
+// 	return cred;
+// }
 
 std::shared_ptr<AbstractInetClient> global_inet_client()
 {

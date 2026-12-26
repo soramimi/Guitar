@@ -59,6 +59,7 @@ SOURCES += \
 	../../../src/process/src/ProcessHelper.cpp \
 	../../common/ConfigParser.cpp \
 	../../common/LineReader.cpp \
+	../../common/chatutil.cpp \
 	../../common/rwfile.cpp \
 	../src/main.cpp
 
@@ -88,6 +89,7 @@ HEADERS +=  \
 	../../../src/process/src/ProcessHelper.h \
 	../../common/ConfigParser.h \
 	../../common/LineReader.h \
+	../../common/chatutil.h \
 	../../common/rwfile.h
 
 msvc {

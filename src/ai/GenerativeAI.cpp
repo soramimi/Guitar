@@ -42,7 +42,6 @@ const std::vector<ProviderInfo> &complete_provider_table()
 		// id                                      tag                                description                       env_name
 		{ProviderID::Invalid,                      "invalid",                         "Invalid",                          ""},
 		{ProviderID::Custom,                       "custom",                          "Custom",                           ""},
-		// {ProviderID::OpenAI,                       "openai",                          "OpenAI",                           "OPENAI_API_KEY"},
 		{ProviderID::OpenAI_responses,             "openai-responses",                "OpenAI / GPT (responses)",         "OPENAI_API_KEY"},
 		{ProviderID::OpenAI_chat_completions,      "openai-chat-completions",         "OpenAI / GPT (chat completions)",  "OPENAI_API_KEY"},
 		{ProviderID::Anthropic,                    "anthropic",                       "Anthropic / Claude",               "ANTHROPIC_API_KEY"},
@@ -78,7 +77,6 @@ ProviderID provider_id(std::string_view name)
 ProviderID api_compatibility(ProviderID pid)
 {
 	switch (pid) {
-	// case ProviderID::OpenAI:
 	case ProviderID::OpenAI_responses:
 	case ProviderID::Anthropic:
 	case ProviderID::Google:
@@ -546,7 +544,6 @@ struct _MakeRequest : public AbstractVisitor<Request> {
 	std::string _standard_api_suffix()
 	{
 		switch (model_.api_compatibility()) {
-		// case ProviderID::OpenAI: // fallthru
 		case ProviderID::OpenAI_responses:
 			return "responses";
 		case ProviderID::OpenAI_chat_completions:
@@ -924,7 +921,6 @@ RequestUrl Request::request_url(EndPoint::Type type, const Model &model, const C
 std::string api_type_name(ProviderID id)
 {
 	switch (id) {
-	// case ProviderID::OpenAI:
 	case ProviderID::OpenAI_responses:
 		return std::string(api_openai_responses_v1);
 	case ProviderID::OpenAI_chat_completions:

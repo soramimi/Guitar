@@ -11,6 +11,7 @@
 #include <common/selectitem.h>
 #include <common/str.h>
 #include <inet/curlclient.h>
+#include <common/chatutil.h>
 // #include <inet/webclient.h>
 
 #ifdef _WIN32
@@ -46,22 +47,7 @@ struct Option {
 
 Option opt;
 
-// AiApiBridgeからコールバックされる関数
 
-GenerativeAI::Credential get_ai_credential(GenerativeAI::ModelConf const &model)
-{
-	GenerativeAI::Credential cred;
-	std::string env_name = model.api_key_symbol;
-	if (!env_name.empty()) {
-		char const *env = std::getenv(env_name.c_str());
-		if (env) {
-			cred.api_key = env;
-		} else {
-			// fprintf(stderr, "Warning: Environment variable %s is not set. API key for %s will be empty.\n", env_name.c_str(), model.model_name().c_str());
-		}
-	}
-	return cred;
-}
 
 std::shared_ptr<AbstractInetClient> global_inet_client()
 {
@@ -85,52 +71,6 @@ struct GitReturn {
 		return out_text;
 	}
 };
-
-static std::string quoted_text(std::string const &str)
-{
-	std::string out = "\"";
-	for (char c : str) {
-		if (c == '\"') { // triple quotes
-			out += "\"\"\"";
-		} else {
-			out += c;
-		}
-	}
-	out += "\"";
-	return out;
-}
-
-static std::vector<std::string_view> split_lines(std::string_view const &str)
-{
-	std::vector<std::string_view> ret;
-	char const *begin = str.data();
-	char const *end = begin + str.size();
-	char const *ptr = begin;
-	char const *left = ptr;
-	while (1) {
-		int c = 0;
-		if (ptr < end) {
-			c = (unsigned char)*ptr;
-		}
-		if (c == '\n' || c == '\r' || c == 0) {
-			char const *right = ptr;
-			if (c == '\n') {
-				ptr++;
-			} else if (c == '\r') {
-				ptr++;
-				if (ptr < end && *ptr == '\n') {
-					ptr++;
-				}
-			}
-			ret.emplace_back(left, right - left);
-			if (c == 0) break;
-			left = ptr;
-		} else {
-			ptr++;
-		}
-	}
-	return ret;
-}
 
 struct Tool {
 	// constexpr static std::string_view use_prompt = "You say a quote of the day.";
@@ -776,27 +716,11 @@ int main(int argc, char **argv)
 	std::string app_org_config_dir = generic_config_dir / organization_name;
 	std::string app_config_dir = generic_config_dir / organization_name / application_name;
 	opt.secret_config_dir = app_org_config_dir / ".secret";
-	opt.config_file_path = app_config_dir / application_name + ".ini";
-	opt.config_file_path = misc::realpath(opt.config_file_path);
+	opt.config_file_path = misc::realpath(app_config_dir / application_name + ".ini");
 
-	{
-		std::string path = opt.secret_config_dir / "aimodels.json";
-		std::optional<std::vector<GenerativeAI::ModelConf>> opt = GenerativeAI::ModelConf::load(nullptr, path.c_str());
-		if (opt) {
-			QString guid;
-			{
-				QSettings s("/home/soramimi/.config/soramimi.jp/chat/chat.ini", QSettings::IniFormat);
-				s.beginGroup("AI");
-				guid = s.value("DefaultModelGUID").toString();
-				s.endGroup();
-			}
-			for (GenerativeAI::ModelConf const &mc : *opt) {
-				if (mc.guid == guid) {
-					ai_modelconf = mc;
-					break;
-				}
-			}
-		}
+	if (!get_model_conf(opt.config_file_path, opt.secret_config_dir, &ai_modelconf)) {
+		fprintf(stderr, "Error: Failed to load AI model configuration from %s\n", (opt.secret_config_dir / "aimodels.json").c_str());
+		return 1;
 	}
 
 	return main2(argc, argv);

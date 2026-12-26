@@ -4,20 +4,20 @@
 // experimental code for generating commit messages using AI
 
 #include "../common/ConfigParser.h"
+#include "../common/chatutil.h"
 #include "../common/selectitem.h"
-#include "ai/AiApiBridge.h"
+#include "ApplicationSettings.h"
 #include "FileTypeDetector.h"
+#include "ai/AiApiBridge.h"
 #include "common/fmt.h"
 #include "common/joinpath.h"
+#include "common/jstream.h"
 #include "common/q/FileInfo.h"
 #include "common/str.h"
-#include <inet/curlclient.h>
-#include <inet/webclient.h>
-#include "ApplicationSettings.h"
-#include "common/jstream.h"
-
 #include <QCoreApplication>
 #include <QSettings>
+#include <inet/curlclient.h>
+#include <inet/webclient.h>
 
 #ifdef _WIN32
 #include "common/wstring.h"
@@ -52,21 +52,6 @@ struct Option {
 
 Option opt;
 
-GenerativeAI::Credential get_ai_credential(GenerativeAI::ModelConf const &model)
-{
-	GenerativeAI::Credential cred;
-	std::string env_name = model.api_key_symbol;
-	if (!env_name.empty()) {
-		char const *env = std::getenv(env_name.c_str());
-		if (env) {
-			cred.api_key = env;
-		} else {
-			// fprintf(stderr, "Warning: Environment variable %s is not set. API key for %s will be empty.\n", env_name.c_str(), model.model_name().c_str());
-		}
-	}
-	return cred;
-}
-
 std::shared_ptr<AbstractInetClient> global_inet_client()
 {
 	std::shared_ptr<AbstractInetClient> http;
@@ -95,52 +80,6 @@ struct GitReturn {
 		return out_text;
 	}
 };
-
-static std::string quoted_text(std::string const &str)
-{
-	std::string out = "\"";
-	for (char c : str) {
-		if (c == '\"') { // triple quotes
-			out += "\"\"\"";
-		} else {
-			out += c;
-		}
-	}
-	out += "\"";
-	return out;
-}
-
-static std::vector<std::string_view> split_lines(std::string_view const &str)
-{
-	std::vector<std::string_view> ret;
-	char const *begin = str.data();
-	char const *end = begin + str.size();
-	char const *ptr = begin;
-	char const *left = ptr;
-	while (1) {
-		int c = 0;
-		if (ptr < end) {
-			c = (unsigned char)*ptr;
-		}
-		if (c == '\n' || c == '\r' || c == 0) {
-			char const *right = ptr;
-			if (c == '\n') {
-				ptr++;
-			} else if (c == '\r') {
-				ptr++;
-				if (ptr < end && *ptr == '\n') {
-					ptr++;
-				}
-			}
-			ret.emplace_back(left, right - left);
-			if (c == 0) break;
-			left = ptr;
-		} else {
-			ptr++;
-		}
-	}
-	return ret;
-}
 
 AiResult request(Option const &opt)
 {
@@ -252,24 +191,9 @@ int main2(int argc, char **argv)
 		return 1;
 	}
 
-	{
-		std::string path = opt.secret_config_dir / "aimodels.json";
-		auto models = GenerativeAI::ModelConf::load(nullptr, path.c_str());
-		if (models) {
-			QString guid;
-			{
-				QSettings s(QString::fromStdString(opt.config_file_path), QSettings::IniFormat);
-				s.beginGroup("AI");
-				guid = s.value("DefaultModelGUID").toString();
-				s.endGroup();
-			}
-			for (GenerativeAI::ModelConf const &mc : *models) {
-				if (mc.guid == guid) {
-					ai_modelconf = mc;
-					break;
-				}
-			}
-		}
+	if (!get_model_conf(opt.config_file_path, opt.secret_config_dir, &ai_modelconf)) {
+		fprintf(stderr, "Error: Failed to load AI model configuration from %s\n", (opt.secret_config_dir / "aimodels.json").c_str());
+		return 1;
 	}
 	
 	// ai_model.reasoning_effort_ = "low";
@@ -279,7 +203,9 @@ int main2(int argc, char **argv)
 		fprintf(stderr, "Error generating message: %s - %s\n", msg.error_status().c_str(), msg.error_message().c_str());
 		return 1;
 	}
-	if (!msg.d.content.empty()) puts(msg.d.content.c_str());
+	if (!msg.d.content.empty()) {
+		puts(msg.d.content.c_str());
+	}
 
 	return 0;
 }
@@ -415,10 +341,6 @@ int main(int argc, char **argv)
 	WebClient::initialize();
 	QCoreApplication a(argc, argv); // QNetworkAccessManager を利用するために必要
 	
-	if (0) {
-		return { };
-	}
-
 	std::string organization_name = "soramimi.jp";
 	std::string application_name = "chat";
 	std::string generic_config_dir = writable_generic_config_location();

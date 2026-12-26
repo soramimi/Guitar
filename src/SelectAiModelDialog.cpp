@@ -1,6 +1,5 @@
 
 #include "SelectAiModelDialog.h"
-
 #include "ApplicationGlobal.h"
 #include "ManageApiKeysDialog.h"
 #include "MySettings.h"
@@ -9,22 +8,22 @@
 #include "common/qmisc.h"
 #include "common/uuid.h"
 #include "ui_SelectAiModelDialog.h"
+#include <QClipboard>
 #include <QElapsedTimer>
-#include <QThread>
+#include <QFile>
 #include <QListWidgetItem>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
 #include <QProgressDialog>
+#include <QSaveFile>
+#include <QScopedValueRollback>
+#include <QSignalBlocker>
+#include <QThread>
 #include <ai/AiApiBridge.h>
 #include <ai/GenerativeAI.h>
 #include <common/jstream.h>
 #include <sys/stat.h>
-#include <QClipboard>
-#include <QScopedValueRollback>
-#include <QSignalBlocker>
-#include <QSaveFile>
-#include <QFile>
 
 using namespace GenerativeAI;
 
@@ -53,16 +52,17 @@ void setTextAndDeselect(QLineEdit *le, std::string const &text)
 std::vector<ProviderID> api_choices(ProviderID provider)
 {
 	switch (provider) {
-	// case ProviderID::OpenAI: return {ProviderID::OpenAI_responses, ProviderID::OpenAI_chat_completions};
 	case ProviderID::OpenAI_responses: case ProviderID::OpenAI_chat_completions:
-	case ProviderID::Anthropic: case ProviderID::Google: case ProviderID::Cloudflare: return {provider};
-	case ProviderID::Custom: return {ProviderID::OpenAI_responses, ProviderID::OpenAI_chat_completions, ProviderID::Anthropic, ProviderID::Google, ProviderID::Cloudflare};
-	default: return {ProviderID::OpenAI_responses, ProviderID::OpenAI_chat_completions, ProviderID::Anthropic};
+	case ProviderID::Anthropic: case ProviderID::Google: case ProviderID::Cloudflare:
+		return {provider};
+	case ProviderID::Custom:
+		return {ProviderID::OpenAI_responses, ProviderID::OpenAI_chat_completions, ProviderID::Anthropic, ProviderID::Google, ProviderID::Cloudflare};
+	default:
+		return {ProviderID::OpenAI_responses, ProviderID::OpenAI_chat_completions, ProviderID::Anthropic};
 	}
 }
 void set_api_type(ModelConf &conf, ProviderID type)
 {
-	// if (type == ProviderID::OpenAI) type = ProviderID::OpenAI_responses;
 	conf.api_type = api_type_name(type);
 	conf.model.api_compatibility_override = type;
 }
@@ -261,9 +261,10 @@ void SelectAiModelDialog::on_pushButton_load_preset_clicked()
 	ModelConf item;
 	item.model = dialog.selectedModel();
 	if (!item.model) return;
+	
 	item.name = item.model.model_name();
 	set_api_type(item, item.model.api_compatibility());
-	item.api_key_symbol = provider_info(item.model.provider_id())->env_name;
+	item.api_key_symbol = provider_info(item.model.provider_id())->default_env_name;
 	appendModel(std::move(item));
 	update_api_endpoint_url();
 }
@@ -314,12 +315,17 @@ void SelectAiModelDialog::on_comboBox_provider_currentIndexChanged(int index)
 		auto type = old.model.api_compatibility();
 		if (provider != ProviderID::Custom) {
 			type = conf->model.api_compatibility();
-			if (std::find(choices.begin(), choices.end(), type) == choices.end()) type = choices.front();
-			conf->api_key_symbol = provider_info(provider)->env_name;
+			if (std::find(choices.begin(), choices.end(), type) == choices.end()) {
+				type = choices.front();
+			}
+			conf->api_key_symbol = provider_info(provider)->default_env_name;
 		}
 		set_api_type(*conf, type);
-		if (provider == ProviderID::Custom) conf->model.set_endpoint_url(old.model.endpoint_url());
-		else update_api_endpoint_url();
+		if (provider == ProviderID::Custom) {
+			conf->model.set_endpoint_url(old.model.endpoint_url());
+		} else {
+			update_api_endpoint_url();
+		}
 	}
 	selectItem(ui->listWidget_items->currentRow());
 }
@@ -538,7 +544,9 @@ void SelectAiModelDialog::selectItem(int row)
 {
 	QScopedValueRollback<bool> rendering(m->rendering, true);
 	QSignalBlocker selection(ui->listWidget_items);
-	if (ui->listWidget_items->currentRow() != row) ui->listWidget_items->setCurrentRow(row);
+	if (ui->listWidget_items->currentRow() != row) {
+		ui->listWidget_items->setCurrentRow(row);
+	}
 	auto const *conf = modelconf(row);
 	enableSettingsFrame(conf != nullptr);
 	if (!conf) return;
@@ -548,9 +556,12 @@ void SelectAiModelDialog::selectItem(int row)
 	ui->comboBox_api_type->clear();
 	auto choices = api_choices(conf->model.provider_id());
 	auto type = conf->model.api_compatibility();
-	// if (type == ProviderID::OpenAI) type = ProviderID::OpenAI_responses;
-	if (std::find(choices.begin(), choices.end(), type) == choices.end()) choices.push_back(type);
-	for (auto api : choices) ui->comboBox_api_type->addItem(QString::fromStdString(api_type_name(api)), static_cast<int>(api));
+	if (std::find(choices.begin(), choices.end(), type) == choices.end()) {
+		choices.push_back(type);
+	}
+	for (auto api : choices) {
+		ui->comboBox_api_type->addItem(QString::fromStdString(api_type_name(api)), static_cast<int>(api));
+	}
 	ui->comboBox_api_type->setCurrentIndex(ui->comboBox_api_type->findData(static_cast<int>(type)));
 	setLineEditEndpointUrl(conf->model.endpoint_url());
 	ui->lineEdit_endpoint_url->setEnabled(is_endpoint_customizable(conf->model.provider_id()));
@@ -763,10 +774,13 @@ bool SelectAiModelDialog::load(QWidget *parent)
 	auto path = aimodels_json_path();
 	auto loaded = ModelConf::load(parent, path.toStdString().c_str());
 	if (!loaded && QFile::exists(path)) return false;
-	m->keys_loaded = false; m->keys = {};
+	m->keys_loaded = false;
+	m->keys = {};
 	if (!load_keys()) return false;
 	m->items = loaded ? *loaded : std::vector<ModelConf>{};
-	m->provider_drafts.clear(); m->api_key_map.clear(); m->load_ok = true;
+	m->provider_drafts.clear();
+	m->api_key_map.clear();
+	m->load_ok = true;
 	return true;
 }
 

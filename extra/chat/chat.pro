@@ -60,7 +60,8 @@ SOURCES += $$FILETYPEPLUGIN/gen/xxd_magic_mgc_zst.c \
 	../../src/inet/httpstatus.cpp \
 	../../src/inet/webclient.cpp \
 	../../subprojects/FileTypePlugin/src/FileType.cpp \
-	../../subprojects/FileTypePlugin/src/zs.cpp
+	../../subprojects/FileTypePlugin/src/zs.cpp \
+	../common/chatutil.cpp
 
 win32:CONFIG(release, debug|release):LIBS += $$FILETYPEPLUGIN/lib/file.lib $$FILETYPEPLUGIN/lib/oniguruma.lib
 win32:CONFIG(debug, debug|release):LIBS += $$FILETYPEPLUGIN/lib/filed.lib $$FILETYPEPLUGIN/lib/onigurumad.lib
@@ -117,6 +118,7 @@ HEADERS +=  \
 ../../subprojects/FileTypePlugin/src/zs.h \
     ../common/ConfigParser.h \
     ../common/LineReader.h \
+	../common/chatutil.h \
     ../common/rwfile.h \
     main.h
 
