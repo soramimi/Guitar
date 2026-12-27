@@ -48,21 +48,6 @@ struct Option {
 
 Option opt;
 
-// GenerativeAI::Credential get_ai_credential(GenerativeAI::ModelConf const &model)
-// {
-// 	GenerativeAI::Credential cred;
-// 	std::string env_name = model.api_key_symbol;
-// 	if (!env_name.empty()) {
-// 		char const *env = std::getenv(env_name.c_str());
-// 		if (env) {
-// 			cred.api_key = env;
-// 		} else {
-// 			// fprintf(stderr, "Warning: Environment variable %s is not set. API key for %s will be empty.\n", env_name.c_str(), model.model_name().c_str());
-// 		}
-// 	}
-// 	return cred;
-// }
-
 std::shared_ptr<AbstractInetClient> global_inet_client()
 {
 	std::shared_ptr<AbstractInetClient> http;
@@ -122,38 +107,6 @@ GitReturn git(std::string const &cmd)
 	GitReturn ret;
 	ret.exit_code = proc.get_exit_code();
 	ret.out_text = (misc::str)proc.stdout_bytes();
-	return ret;
-}
-
-static std::vector<std::string_view> split_lines(std::string_view const &str)
-{
-	std::vector<std::string_view> ret;
-	char const *begin = str.data();
-	char const *end = begin + str.size();
-	char const *ptr = begin;
-	char const *left = ptr;
-	while (1) {
-		int c = 0;
-		if (ptr < end) {
-			c = (unsigned char)*ptr;
-		}
-		if (c == '\n' || c == '\r' || c == 0) {
-			char const *right = ptr;
-			if (c == '\n') {
-				ptr++;
-			} else if (c == '\r') {
-				ptr++;
-				if (ptr < end && *ptr == '\n') {
-					ptr++;
-				}
-			}
-			ret.emplace_back(left, right - left);
-			if (c == 0) break;
-			left = ptr;
-		} else {
-			ptr++;
-		}
-	}
 	return ret;
 }
 
@@ -314,16 +267,6 @@ git = %s
 		fprintf(stderr, "error: No staged changes found. Please stage some changes before running this program.\n");
 		return 1;
 	}
-
-	// std::string model_name = opt.model_name;
-	// if (model_name.empty()) {
-	// 	model_name = GenerativeAI::Model::default_model();
-	// }
-	// ai_model = GenerativeAI::Model::from_name(model_name);
-	// if (!ai_model) {
-	// 	fprintf(stderr, "error: Invalid model name: %s\n", model_name.c_str());
-	// 	return 1;
-	// }
 
 	auto list = request(opt);
 	if (!list.empty()) {

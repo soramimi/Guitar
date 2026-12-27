@@ -71,6 +71,7 @@ SOURCES += \
     ../common/LineReader.cpp \
     ../common/rwfile.cpp \
     ../common/selectitem.cpp \
+    ../common/chatutil.cpp \
     main.cpp
 HEADERS +=  \
     ../../src/FileTypeDetector.h \
@@ -96,6 +97,7 @@ HEADERS +=  \
     ../../subprojects/FileTypePlugin/src/zs.h \
     ../common/ConfigParser.h \
     ../common/LineReader.h \
+    ../common/chatutil.h \
     ../common/rwfile.h \
     ../common/selectitem.h \
     main.h
