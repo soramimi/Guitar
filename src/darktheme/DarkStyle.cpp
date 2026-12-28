@@ -12,6 +12,8 @@
 #include <QProgressBar>
 #include <QSvgRenderer>
 #include <QTableWidget>
+#include <algorithm>
+#include <climits>
 #include "darkstylehelper.i"
 
 // #define THEME DarkStyle::Theme::Dark
@@ -99,16 +101,10 @@ QImage render_msdf_image(QImage const &msdfimage, QSize size)
 }
 
 
-struct TextureCacheItem {
-	QString key;
-	QPixmap pm;
-};
-
-QString pixmapkey(QString const &name, QString const &role, QSize const &size, QColor const &color)
+QString pixmapKey(const QString &name, const QString &role, const QSize &size, DarkStyle::Theme theme, const QColor &color)
 {
-	QString key = "%1:%2:%3:%4:%5";
-	key = key.arg(name).arg(role).arg(size.width()).arg(size.height()).arg(QString::asprintf("%02X%02X%02X", color.red(), color.green(), color.blue()));
-	return key;
+	return QStringLiteral("QtDarkStyle:%1:%2:%3:%4x%5:%6")
+		.arg(int(theme)).arg(name, role).arg(size.width()).arg(size.height()).arg(color.rgba());
 }
 
 QImage loadImage(QString const &path, QString const &role = QString())
@@ -231,7 +227,6 @@ public:
 struct DarkStyle::Private {
 	
 	QColor theme_color;
-	bool images_loaded = false;
 
 	ScrollBarTextures hsb;
 	ScrollBarTextures vsb;
@@ -248,8 +243,6 @@ struct DarkStyle::Private {
 	QImage progress_horz;
 	QImage progress_vert;
 
-	QImage check_msdf;
-
 	TraditionalWindowsStyleTreeControl legacy_windows;
 
 	bool dpi_scaling_enabled = true;
@@ -261,9 +254,7 @@ DarkStyle::DarkStyle(Theme theme, QColor theme_color)
 	: MyCommonStyle(theme)
 	, m(new Private)
 {
-// theme = Theme::Light;
-	// setTheme(theme);
-	setThemeColor(theme_color);
+	updateTheme(theme_color);
 }
 
 DarkStyle::~DarkStyle()
@@ -309,8 +300,9 @@ qreal DarkStyle::dpiScaled(qreal value, const QStyleOption *option) const
 
 void DarkStyle::setThemeColor(QColor const &color)
 {
-	m->theme_color = color;
-	m->images_loaded = false;
+	if (updateTheme(color) && QApplication::style() == this) {
+		QApplication::setPalette(m->palette);
+	}
 }
 
 QColor DarkStyle::themeColor() const
@@ -502,8 +494,6 @@ QImage DarkStyle::generateHoverImage(QImage const &source)
 
 void DarkStyle::loadImages()
 {
-	if (m->images_loaded) return;
-
 	m->button_normal         = loadColorizedImage(QLatin1String(":/darktheme/button/button_normal.png"), QLatin1String("normal"));
 	m->button_press          = loadColorizedImage(QLatin1String(":/darktheme/button/button_press.png"), QLatin1String("press"));
 
@@ -543,8 +533,6 @@ void DarkStyle::loadImages()
 		correct_image_level(&m->vsb.slider.im_pressed  , true, wl, ww, gamma);
 	}
 
-	m->check_msdf = loadImage(QLatin1String(":/themes/check.msdf.png"));
-
 	m->checkbox_checked_svg = std::make_shared<QSvgRenderer>(QLatin1String(":/themes/checkbox_checked.svg"));
 	m->checkbox_unchecked_svg = std::make_shared<QSvgRenderer>(QLatin1String(":/themes/checkbox_unchecked.svg"));
 	m->radiobutton_checked_svg = std::make_shared<QSvgRenderer>(QLatin1String(":/themes/radiobutton_checked.svg"));
@@ -553,15 +541,22 @@ void DarkStyle::loadImages()
 	if (!m->checkbox_unchecked_svg->isValid()) m->checkbox_unchecked_svg.reset();
 	if (!m->radiobutton_checked_svg->isValid()) m->radiobutton_checked_svg.reset();
 	if (!m->radiobutton_unchecked_svg->isValid()) m->radiobutton_unchecked_svg.reset();
-
-	m->images_loaded = true;
 }
 
 void DarkStyle::polish(QPalette &palette)
 {
-	if (!themeColor().isValid()) {
-		setThemeColor(Qt::white);
+	// QApplication::setPalette() からも呼ばれるため、ここでは再生成しない。
+	palette = m->palette;
+}
+
+bool DarkStyle::updateTheme(const QColor &color)
+{
+	const QColor next = color.isValid() ? color : QColor(Qt::white);
+	if (next == m->theme_color) {
+		return false;
 	}
+	m->theme_color = next;
+	QPalette &palette = m->palette;
 	if (theme() == Theme::Dark) {
 		palette = QPalette(themeColor(64));
 		palette.setColor(QPalette::All, QPalette::Window, themeColor(48));
@@ -597,33 +592,41 @@ void DarkStyle::polish(QPalette &palette)
 
 	palette.setColor(QPalette::Normal, QPalette::Highlight, selectionColor());
 
-	m->palette = palette;
 	loadImages();
+	return true;
 }
 
-QPixmap DarkStyle::pixmapFromImage(const QImage &image, QSize size) const
+QPixmap DarkStyle::pixmapFromImage(const QImage &image, QSize size, QSize ninePatchSize) const
 {
-	QString key = pixmapkey(image.text("name"), image.text("role"), size, themeColor());
+	if (image.isNull() || size.isEmpty()) {
+		return {};
+	}
+	QString key = pixmapKey(image.text("name"), image.text("role"), size, theme(), themeColor());
+	if (ninePatchSize.isValid()) {
+		key += QStringLiteral(":9patch:%1x%2").arg(ninePatchSize.width()).arg(ninePatchSize.height());
+	}
 
 	QPixmap pm;
 	if (QPixmapCache::find(key, &pm)) {
 		return pm;
 	}
 
-	TextureCacheItem t;
-	t.key = key;
-	t.pm = QPixmap::fromImage(image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
-	QPixmapCache::insert(key, t.pm);
-	return t.pm;
+	const QImage source = ninePatchSize.isValid()
+		? createImageFromNinePatchImage(image, ninePatchSize.width(), ninePatchSize.height())
+		: image;
+	if (source.isNull()) {
+		return {};
+	}
+	pm = QPixmap::fromImage(source.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+	QPixmapCache::insert(key, pm);
+	return pm;
 }
 
 void DarkStyle::drawNinePatchImage(QPainter *p, const QImage &image, const QRect &r, int w, int h) const
 {
-	QImage im = createImageFromNinePatchImage(image, w, h);
-	im.setText("name", image.text("name"));
-	im.setText("role", image.text("role"));
-	QPixmap pm = pixmapFromImage(im, r.size());
-	p->drawPixmap(r.x(), r.y(), pm);
+	if (w > 0 && h > 0) {
+		p->drawPixmap(r.topLeft(), pixmapFromImage(image, r.size(), QSize(w, h)));
+	}
 }
 
 void DarkStyle::drawGutter(QPainter *p, const QRect &r) const
@@ -867,10 +870,11 @@ void DarkStyle::drawToolButton(QPainter *p, const QStyleOption *option) const
 
 void DarkStyle::drawMenuBarBG(QPainter *p, const QStyleOption *option, QWidget const *widget) const
 {
+	const QRect bar = widget ? widget->rect() : option->rect;
 	int x = option->rect.x();
-	int y = widget->y();
+	int y = bar.y();
 	int w = option->rect.width();
-	int h = widget->height();
+	int h = bar.height();
 
 	QColor color_bg = option->palette.color(QPalette::Window);
 	auto [color_lite, color_dark] = buttonColor(QStyle::State_Raised);
@@ -882,6 +886,14 @@ void DarkStyle::drawMenuBarBG(QPainter *p, const QStyleOption *option, QWidget c
 	gradient.setColorAt(1, color_bg);
 	p->fillRect(x, y, w, h, gradient);
 	p->fillRect(x, y + h - 1, w, 1, option->palette.color(QPalette::Dark));
+}
+
+static QRect sliderRect(const QStyleOption *option, const QWidget *widget)
+{
+	if (option && option->rect.isValid()) {
+		return option->rect;
+	}
+	return widget ? widget->rect() : QRect();
 }
 
 int DarkStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const
@@ -919,10 +931,13 @@ int DarkStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const
 		}
 		val = 16;
 		break;
-	case PM_SliderLength:
-		val = std::min(widget->width(), widget->height());
-		return val; // Do not dpi-scale
-		//		break;
+	case PM_SliderLength: {
+		const QRect rect = sliderRect(option, widget);
+		if (!rect.isValid()) {
+			return Base::pixelMetric(metric, option, widget);
+		}
+		return std::min(rect.width(), rect.height()); // Do not dpi-scale
+	}
 	case PM_SliderThickness:
 		val = 15;
 		break;
@@ -1041,31 +1056,53 @@ QRect DarkStyle::indicatorRect(const QStyleOption *option, const QWidget *widget
 
 QRect DarkStyle::subElementRect(SubElement r, const QStyleOption *opt, const QWidget *widget) const
 {
-	return Base::subElementRect(r, opt, widget);
+	QRect rect = Base::subElementRect(r, opt, widget);
+	if (r == SE_HeaderLabel) {
+		const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(opt);
+		if (header && header->sortIndicator != QStyleOptionHeader::None) {
+			const QRect arrow = Base::subElementRect(SE_HeaderArrow, opt, widget);
+			const int gap = pixelMetric(PM_HeaderMargin, opt, widget);
+			if (!(header->state & State_Horizontal)) {
+				rect.setBottom(std::min(rect.bottom(), arrow.top() - gap - 1));
+			} else if (header->direction == Qt::RightToLeft) {
+				rect.setLeft(std::max(rect.left(), arrow.right() + gap + 1));
+			} else {
+				rect.setRight(std::min(rect.right(), arrow.left() - gap - 1));
+			}
+		}
+	}
+	return rect;
 }
 	
+static int sliderPosition(const QStyleOptionSlider &slider, int value, int span)
+{
+	const qint64 range = qint64(slider.maximum) - slider.minimum;
+	if (range <= INT_MAX) {
+		return QStyle::sliderPositionFromValue(slider.minimum, slider.maximum, value, span, slider.upsideDown);
+	}
+	// Qt 5 では int の範囲を超える差を正しく変換できない。
+	const qint64 offset = std::clamp(qint64(value) - slider.minimum, qint64(0), range);
+	const qint64 distance = slider.upsideDown ? range - offset : offset;
+	return int((distance * span + range / 2) / range);
+}
+
 QRect DarkStyle::subControlRect(ComplexControl cc, const QStyleOptionComplex *option, SubControl sc, const QWidget *widget) const
 {
 	if (cc == CC_Slider && sc == SC_SliderGroove) {
-		return widget->rect();
+		return sliderRect(option, widget);
 	}
 	if (cc == CC_Slider && sc == SC_SliderHandle) {
 		if (auto const *o = qstyleoption_cast<QStyleOptionSlider const *>(option)) {
-			QRect rect;
-			int extent = std::min(widget->width(), widget->height());
-			int span = pixelMetric(PM_SliderLength, o, widget);
-			bool horizontal = o->orientation == Qt::Horizontal;
-			int sliderPos = sliderPositionFromValue(o->minimum, o->maximum,
-													o->sliderPosition,
-													(horizontal ? o->rect.width()
-																: o->rect.height()) - span,
-													o->upsideDown);
-			if (horizontal) {
-				rect.setRect(o->rect.x() + sliderPos, o->rect.y(), span, extent);
-			} else {
-				rect.setRect(o->rect.x(), o->rect.y() + sliderPos, extent, span);
+			const QRect rect = sliderRect(o, widget);
+			if (!rect.isValid()) {
+				return {};
 			}
-			return rect;
+			const int span = pixelMetric(PM_SliderLength, o, widget);
+			const bool horizontal = o->orientation == Qt::Horizontal;
+			const int length = horizontal ? rect.width() : rect.height();
+			const int pos = sliderPosition(*o, o->sliderPosition, length - span);
+			const QPoint offset = horizontal ? QPoint(pos, 0) : QPoint(0, pos);
+			return QRect(rect.topLeft() + offset, QSize(span, span));
 		}
 	}
 	if (cc == CC_GroupBox) {
@@ -1194,6 +1231,9 @@ int DarkStyle::styleHint(QStyle::StyleHint hint, const QStyleOption *option, con
 		return 225; // default from GtkMenu
 
 	case SH_WindowFrame_Mask:
+		if (!option || !option->rect.isValid()) {
+			return 0;
+		}
 		if (QStyleHintReturnMask *mask = qstyleoption_cast<QStyleHintReturnMask *>(returnData)) {
 			//left rounded corner
 			mask->region = option->rect;
@@ -1209,6 +1249,7 @@ int DarkStyle::styleHint(QStyle::StyleHint hint, const QStyleOption *option, con
 			mask->region -= QRect(option->rect.right() , option->rect.top() + 3, 1, 2);
 			return 1;
 		}
+		break;
 	default:
 		break;
 	}
@@ -1220,25 +1261,15 @@ void DarkStyle::drawItemText(QPainter *painter, const QRect &rect, int flags, co
 	MyCommonStyle<QCommonStyle>::drawItemText(painter, rect, flags, pal, enabled, text, textRole);
 }
 
-void DarkStyle::drawItemViewText(QPainter *p, const QStyleOptionViewItem *option, const QRect &rect, bool abbreviation) const
+void DarkStyle::drawItemViewText(QPainter *p, const QStyleOptionViewItem *option, const QRect &rect) const
 {
+	if (rect.isEmpty()) {
+		return;
+	}
 	bool enabled = (option->state & State_Enabled);
 	p->save();
 	p->setFont(option->font);
-	QString text = option->text;
-	if (abbreviation) {
-		int n = text.size();
-		if (n > 1) {
-			QFontMetrics fm = p->fontMetrics();
-			int w = rect.width();
-			while (n > 1) {
-				if (fm.size(0, text).width() <= w) break;
-				n--;
-				text = text.mid(0, n);
-				text += "...";
-			}
-		}
-	}
+	const QString text = p->fontMetrics().elidedText(option->text, option->textElideMode, rect.width());
 	drawItemText(p, rect, option->displayAlignment, option->palette, enabled, text, QPalette::Text);
 	p->restore();
 }
@@ -1410,32 +1441,34 @@ void DarkStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *opti
 		return;
 	}
 	if (element == PE_PanelItemViewItem) {
-		{
-			drawPrimitive(PE_PanelItemViewRow, option, painter, widget);
-		}
-		auto DrawSelectionFrame = [&](QRect const &r){
-			bool focus = widget && widget->hasFocus();
-			drawSelectedItemFrame(painter, r, focus);
-		};
-		if (auto const *tableview = qobject_cast<QTableView const *>(widget)) {
-			QAbstractItemView::SelectionBehavior selection_behavior = tableview->selectionBehavior();
-			if (option->state & State_Selected) {
+		drawPrimitive(PE_PanelItemViewRow, option, painter, widget);
+		if (const auto *item = qstyleoption_cast<const QStyleOptionViewItem *>(option)) {
+			if (item->backgroundBrush.style() != Qt::NoBrush) {
 				painter->save();
-				painter->setClipRect(option->rect);
-				QRect r = widget->rect();
-				if (selection_behavior == QAbstractItemView::SelectionBehavior::SelectRows) {
-					r = QRect(r.x(), option->rect.y(), r.width(), option->rect.height());
-				} else if (selection_behavior == QAbstractItemView::SelectionBehavior::SelectColumns) {
-					r = QRect(option->rect.x(), r.y(), option->rect.y(), r.height());
-				}
-				DrawSelectionFrame(r);
+				painter->setBrushOrigin(item->rect.topLeft());
+				painter->fillRect(item->rect, item->backgroundBrush);
 				painter->restore();
 			}
-		} else {
-			if (option->state & State_Selected) {
-				DrawSelectionFrame(option->rect);
+		}
+		if (!(option->state & State_Selected) || option->rect.isEmpty()) {
+			return;
+		}
+
+		QRect frame = option->rect;
+		if (const auto *table = qobject_cast<const QTableView *>(widget)) {
+			const QRect viewport = table->viewport()->rect();
+			if (table->selectionBehavior() == QAbstractItemView::SelectRows) {
+				frame.setLeft(viewport.left());
+				frame.setRight(viewport.right());
+			} else if (table->selectionBehavior() == QAbstractItemView::SelectColumns) {
+				frame.setTop(viewport.top());
+				frame.setBottom(viewport.bottom());
 			}
 		}
+		painter->save();
+		painter->setClipRect(option->rect, Qt::IntersectClip);
+		drawSelectedItemFrame(painter, frame, widget && widget->hasFocus());
+		painter->restore();
 		return;
 	}
 	if (element == QStyle::PE_IndicatorBranch) {
@@ -1474,32 +1507,97 @@ void DarkStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *opti
 		return;
 	}
 #endif
-	auto DrawCheckBox = [this](QPainter *painter, PrimitiveElement element, QStyleOption const *option){
-		QRect rect = option->rect;
-		bool checked = option->state & (State_Sunken | State_On);
-		if (element == PE_IndicatorCheckBox) {
-			if (checked) {
-				if (m->checkbox_checked_svg) m->checkbox_checked_svg->render(painter, rect);
-			} else {
-				if (m->checkbox_unchecked_svg) m->checkbox_unchecked_svg->render(painter, rect);
-			}
-		} else if (element == PE_IndicatorRadioButton) {
-			if (checked) {
-				if (m->radiobutton_checked_svg) m->radiobutton_checked_svg->render(painter, rect);
-			} else {
-				if (m->radiobutton_unchecked_svg) m->radiobutton_unchecked_svg->render(painter, rect);
-			}
+	if (element == PE_IndicatorCheckBox || element == PE_IndicatorItemViewItemCheck) {
+		const QRect rect = option->rect;
+		if (rect.isEmpty()) {
+			return;
 		}
-	};
-	if (element == PE_IndicatorCheckBox || element == PE_IndicatorRadioButton) {
-		DrawCheckBox(painter, element, option);
+		const bool partial = option->state & State_NoChange;
+		const bool checked = option->state & State_On;
+		const auto &svg = checked && !partial ? m->checkbox_checked_svg : m->checkbox_unchecked_svg;
+		painter->save();
+		if (!(option->state & State_Enabled)) {
+			painter->setOpacity(painter->opacity() * 0.5);
+		} else if (option->state & State_Sunken) {
+			painter->setOpacity(painter->opacity() * 0.8);
+		}
+		if (svg) {
+			svg->render(painter, rect);
+		}
+		if (partial) {
+			const QSize size(qMax(1, rect.width() * 5 / 8), qMax(1, rect.height() / 5));
+			QRect dash(QPoint(), size);
+			dash.moveCenter(rect.center());
+			painter->fillRect(dash, selectionColor());
+		}
+		painter->restore();
+		return;
+	}
+	if (element == PE_IndicatorRadioButton) {
+		const bool checked = option->state & (State_Sunken | State_On);
+		const auto &svg = checked ? m->radiobutton_checked_svg : m->radiobutton_unchecked_svg;
+		if (svg) {
+			svg->render(painter, option->rect);
+		}
 		return;
 	}
 	Base::drawPrimitive(element, option, painter, widget);
 }
 
+static QRect progressFillRect(const QStyleOptionProgressBar &bar)
+{
+	const qint64 range = qint64(bar.maximum) - bar.minimum;
+	if (range <= 0 || bar.rect.isEmpty()) {
+		return {};
+	}
+	const qint64 value = std::clamp(qint64(bar.progress) - bar.minimum, qint64(0), range);
+	const bool horizontal = bar.state & QStyle::State_Horizontal;
+	QRect rect = bar.rect;
+	if (horizontal) {
+		rect.setWidth(int(rect.width() * value / range));
+		if (bar.invertedAppearance != (bar.direction == Qt::RightToLeft)) {
+			rect.moveRight(bar.rect.right());
+		}
+	} else {
+		rect.setHeight(int(rect.height() * value / range));
+		if (!bar.invertedAppearance) {
+			rect.moveBottom(bar.rect.bottom());
+		}
+	}
+	return rect;
+}
+
 void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPainter *p, const QWidget *widget) const
 {
+	if (ce == CE_PushButtonBevel || ce == CE_PushButtonLabel) {
+		if (const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option)) {
+			if (ce == CE_PushButtonBevel && !(button->features & QStyleOptionButton::Flat)) {
+				drawButton(p, button);
+			}
+			if (button->features & QStyleOptionButton::HasMenu) {
+				const QRect contents = subElementRect(SE_PushButtonContents, button, widget);
+				const int width = std::min(contents.width(), pixelMetric(PM_MenuButtonIndicator, button, widget));
+				QStyleOptionButton part = *button;
+				part.features &= ~QStyleOptionButton::HasMenu;
+				if (ce == CE_PushButtonBevel) {
+					part.rect = contents.adjusted(contents.width() - width, 0, 0, 0);
+					part.rect = visualRect(button->direction, contents, part.rect);
+					Base::drawPrimitive(PE_IndicatorArrowDown, &part, p, widget);
+				} else {
+					part.rect = visualRect(button->direction, contents, contents.adjusted(0, 0, -width, 0));
+					p->save();
+					p->setClipRect(part.rect, Qt::IntersectClip);
+					Base::drawControl(CE_PushButtonLabel, &part, p, widget);
+					p->restore();
+				}
+				return;
+			}
+		}
+		if (ce == CE_PushButtonBevel) {
+			return;
+		}
+	}
+
 	bool disabled = !(option->state & State_Enabled);
 #ifdef Q_OS_MAC
 	if (ce == CE_ToolBar) {
@@ -1584,10 +1682,6 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 			}
 
 			ir.translate(buttonShift);
-
-			if (o->features & QStyleOptionButton::HasMenu) {
-				ir = ir.adjusted(0, 0, -pixelMetric(PM_MenuButtonIndicator, o, widget), 0);
-			}
 
 			drawItemText(p, ir, tf, option->palette, (o->state & State_Enabled), o->text, QPalette::ButtonText);
 			return;
@@ -1742,25 +1836,6 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 					int h = r.height();
 					drawFrame(p, x, y, w, h, color, color);
 				}
-			}
-		}
-		return;
-	}
-	if (ce == CE_PushButtonBevel) {
-		if (auto const *o = qstyleoption_cast<QStyleOptionButton const *>(option)) {
-			if (o->features & QStyleOptionButton::Flat) {
-				// nop
-			} else {
-				drawButton(p, option);
-			}
-
-			if (o->features & QStyleOptionButton::HasMenu) {
-				int mbiw = 0, mbih = 0;
-				QRect r = subElementRect(SE_PushButtonContents, option, nullptr);
-				QStyleOptionButton newBtn = *o;
-				r = QRect(r.right() - mbiw - 2, option->rect.top() + (option->rect.height()/2) - (mbih/2), mbiw + 1, mbih + 1);
-				newBtn.rect = QStyle::visualRect(option->direction, option->rect, r);
-				drawPrimitive(PE_IndicatorArrowDown, &newBtn, p, widget);
 			}
 		}
 		return;
@@ -2161,6 +2236,41 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 #endif
 		return;
 	}
+	if (ce == CE_ProgressBarLabel) {
+		const auto *bar = qstyleoption_cast<const QStyleOptionProgressBar *>(option);
+		if (!bar || !bar->textVisible || bar->text.isEmpty()) {
+			return;
+		}
+		const QRect fill = progressFillRect(*bar);
+		auto drawLabel = [&](const QRegion &clip, const QColor &color) {
+			if (clip.isEmpty()) {
+				return;
+			}
+			p->save();
+			p->setClipRegion(clip, Qt::IntersectClip);
+			QRect rect = bar->rect;
+			if (!(bar->state & State_Horizontal)) {
+				p->translate(rect.topLeft());
+				if (bar->bottomToTop) {
+					p->translate(0, rect.height());
+					p->rotate(-90);
+				} else {
+					p->translate(rect.width(), 0);
+					p->rotate(90);
+				}
+				rect = QRect(QPoint(), rect.size().transposed());
+			}
+			const int flags = bar->textAlignment | Qt::AlignVCenter | Qt::TextSingleLine;
+			p->setPen(qGray(color.rgb()) > 127 ? QColor(0, 0, 0, 160) : QColor(255, 255, 255, 160));
+			p->drawText(rect.translated(0, 1), flags, bar->text);
+			p->setPen(color);
+			p->drawText(rect, flags, bar->text);
+			p->restore();
+		};
+		drawLabel(QRegion(bar->rect).subtracted(fill), bar->palette.color(QPalette::Text));
+		drawLabel(fill, Qt::white);
+		return;
+	}
 	if (ce == CE_ProgressBarGroove || ce == CE_ProgressBarContents) {
 		if (auto const *o = qstyleoption_cast<QStyleOptionProgressBar const *>(option)) {
 
@@ -2179,36 +2289,18 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 				image = &m->progress_vert;
 			}
 
+			const QRect area = ce == CE_ProgressBarContents ? progressFillRect(*o) : o->rect;
+			if (area.isEmpty()) {
+				return;
+			}
 			p->save();
-
-			int x = option->rect.x();
-			int y = option->rect.y();
-			int w = option->rect.width();
-			int h = option->rect.height();
 			if (ce == CE_ProgressBarContents) {
-				int len = o->progress - o->minimum;
-				int div = o->maximum - o->minimum;
-				bool inv = o->invertedAppearance;
-				if (horz) {
-					int v = div > 0 ? (w * len / div) : 0;
-					if (inv) {
-						x = x + w - v;
-					}
-					w = v;
-				} else {
-					int v = div > 0 ? (h * len / div) : 0;
-					if (!inv) {
-						y = y + h - v;
-					}
-					h = v;
-				}
-				QRect r(x, y, w, h);
-				p->setClipRect(r);
-				p->fillRect(option->rect, color);
+				p->setClipRect(area, Qt::IntersectClip);
+				p->fillRect(area, color);
 			}
 			QPixmap pm;
-			QSize size(w, h);
-			key = pixmapkey("progress_bar", key, size, themeColor());
+			const QSize size = area.size();
+			key = pixmapKey("progress_bar", key, size, theme(), themeColor());
 			if (!QPixmapCache::find(key, &pm)) {
 				QImage im = image->scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 				pm = QPixmap::fromImage(im);
@@ -2263,6 +2355,11 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 	if (ce == CE_HeaderLabel) {
 		if (auto const *o = qstyleoption_cast<QStyleOptionHeader const *>(option)) {
 			QRect rect = o->rect;
+			if (rect.isEmpty()) {
+				return;
+			}
+			p->save();
+			p->setClipRect(rect, Qt::IntersectClip);
 			if (!o->icon.isNull()) {
 				int iconExtent = pixelMetric(PM_SmallIconSize, option, widget);
 				QPixmap pixmap = o->icon.pixmap(QSize(iconExtent, iconExtent), (o->state & State_Enabled) ? QIcon::Normal : QIcon::Disabled);
@@ -2290,6 +2387,7 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 				leftmargin += 4;
 			}
 			drawItemText(p, rect.adjusted(leftmargin, 0, 0, 0), align, o->palette, (o->state & State_Enabled), o->text, QPalette::ButtonText);
+			p->restore();
 		}
 		return;
 	}
@@ -2371,7 +2469,7 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 	if (ce == CE_ItemViewItem) {
 		if (auto const *o = qstyleoption_cast<QStyleOptionViewItem const *>(option)) {
 			p->save();
-			p->setClipRect(o->rect);
+			p->setClipRect(o->rect, Qt::IntersectClip);
 
 			QRect checkRect = subElementRect(SE_ItemViewItemCheckIndicator, o, widget);
 			QRect iconRect = subElementRect(SE_ItemViewItemDecoration, o, widget);
@@ -2385,7 +2483,7 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 			if (o->features & QStyleOptionViewItem::HasCheckIndicator) {
 				QStyleOptionViewItem o2(*o);
 				o2.rect = checkRect;
-				o2.state = o2.state & ~QStyle::State_HasFocus;
+				o2.state &= ~(State_HasFocus | State_Off | State_NoChange | State_On);
 
 				switch (o->checkState) {
 				case Qt::Unchecked:
@@ -2426,17 +2524,12 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 					p->setPen(o->palette.color(cg, QPalette::Text));
 					p->drawRect(textRect.adjusted(0, 0, -1, -1));
 				}
-				drawItemViewText(p, o, textRect, true);
+				drawItemViewText(p, o, textRect);
 			}
 
 
 			p->restore();
 		}
-		return;
-	}
-	if (ce == CE_Header) {
-		drawControl(CE_HeaderSection, option, p, widget);
-		drawControl(CE_HeaderLabel, option, p, widget);
 		return;
 	}
 	if (ce == CE_TabBarTab) {
@@ -2452,6 +2545,7 @@ void DarkStyle::drawControl(ControlElement ce, const QStyleOption *option, QPain
 	if (ce == CE_ProgressBar) {
 		drawControl(CE_ProgressBarGroove, option, p, widget);
 		drawControl(CE_ProgressBarContents, option, p, widget);
+		drawControl(CE_ProgressBarLabel, option, p, widget);
 		return;
 	}
 	Base::drawControl(ce, option, p, widget);
@@ -2485,10 +2579,12 @@ void DarkStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex 
 					QStyleOptionButton btn;
 					btn.QStyleOption::operator=(*option);
 					btn.rect = option->rect.adjusted(-1, -1, 1, 1);
-					if (sub & SC_ComboBoxArrow) {
-						btn.features = QStyleOptionButton::HasMenu;
-					}
-					drawControl(QStyle::CE_PushButton, &btn, p, widget);
+					drawControl(CE_PushButtonBevel, &btn, p, widget);
+				}
+				if (sub & SC_ComboBoxArrow) {
+					QStyleOptionComboBox arrow = *o;
+					arrow.rect = subControlRect(CC_ComboBox, o, SC_ComboBoxArrow, widget);
+					Base::drawPrimitive(PE_IndicatorArrowDown, &arrow, p, widget);
 				}
 			}
 		}
@@ -2739,7 +2835,7 @@ void DarkStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex 
 
 			if ((option->subControls & SC_SliderGroove) && groove.isValid()) {
 				QRect rect(0, 0, groove.width(), groove.height());
-				QString key = pixmapkey("slider_groove", horizontal ? "horz" : "vert", rect.size(), themeColor());
+				QString key = pixmapKey("slider_groove", horizontal ? "horz" : "vert", rect.size(), theme(), themeColor());
 
 				QRectF grooveRect;
 				double r = std::min(groove.width(), groove.height()) / 2.0;
@@ -2786,11 +2882,12 @@ void DarkStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex 
 
 			if (option->subControls & SC_SliderTickmarks) {
 				int tickSize = pixelMetric(PM_SliderTickmarkOffset, option, widget);
-				int available = pixelMetric(PM_SliderSpaceAvailable, o, widget);
+				const int len = pixelMetric(PM_SliderLength, o, widget);
+				const int available = std::max(0, (horizontal ? o->rect.width() : o->rect.height()) - len);
 				int interval = o->tickInterval;
 				if (interval <= 0) {
 					interval = o->singleStep;
-					if (QStyle::sliderPositionFromValue(o->minimum, o->maximum, interval, available) - QStyle::sliderPositionFromValue(o->minimum, o->maximum, 0, available) < 3) {
+					if (qint64(interval) * available < 3 * (qint64(o->maximum) - o->minimum)) {
 						interval = o->pageStep;
 					}
 				}
@@ -2798,16 +2895,14 @@ void DarkStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex 
 					interval = 1;
 				}
 
-				int v = o->minimum;
-				int len = pixelMetric(PM_SliderLength, o, widget);
-				while (v <= o->maximum + 1) {
-					if (v == o->maximum + 1 && interval == 1) break;
-					const int v2 = qMin(v, o->maximum);
-					int pos = sliderPositionFromValue(o->minimum, o->maximum,
-													  v2, (horizontal
-														   ? o->rect.width()
-														   : o->rect.height()) - len,
-													  o->upsideDown) + len / 2;
+				const qint64 end = qint64(o->maximum) + (interval > 1 ? 1 : 0);
+				const qint64 count = (end - o->minimum) / interval;
+				// 目盛り間隔が 1 px 未満なら、両端を含めて各ピクセルに 1 本ずつ描く。
+				const qint64 steps = std::min<qint64>(count, available);
+				for (qint64 i = 0; i <= steps; ++i) {
+					const qint64 index = steps ? i * count / steps : 0;
+					const int v2 = int(std::min<qint64>(o->minimum + index * interval, o->maximum));
+					const int pos = sliderPosition(*o, v2, available) + len / 2;
 					int extra = 2 - ((v2 == o->minimum || v2 == o->maximum) ? 1 : 0);
 
 					if (horizontal) {
@@ -2829,10 +2924,6 @@ void DarkStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex 
 							p->drawLine(o->rect.right() - extra, pos, o->rect.right() - tickSize, pos);
 						}
 					}
-					// in the case where maximum is max int
-					int nextInterval = v + interval;
-					if (nextInterval < v) break;
-					v = nextInterval;
 				}
 			}
 			// draw handle
@@ -2841,7 +2932,7 @@ void DarkStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex 
 				// QRect r = handleRect.adjusted(1, 1, -1, -1);
 				QPainterPath path;
 				path.addEllipse(handleRect);
-				QString handlePixmapName = pixmapkey(QLatin1String("slider_handle"), "", handle.size(), themeColor());
+				QString handlePixmapName = pixmapKey(QLatin1String("slider_handle"), "", handle.size(), theme(), themeColor());
 				if (!QPixmapCache::find(handlePixmapName, &cache)) {
 					cache = QPixmap(handle.size());
 					cache.fill(Qt::transparent);

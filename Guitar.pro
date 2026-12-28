@@ -300,7 +300,6 @@ SOURCES += \
 	$$SRC/common/unicode_conversion.cpp \
 	$$SRC/common/urlencode.cpp \
 	$$SRC/darktheme/DarkStyle.cpp \
-	$$SRC/darktheme/LightStyle.cpp \
 	$$SRC/darktheme/MyCommonStyle.cpp \
 	$$SRC/darktheme/NinePatch.cpp \
 	$$SRC/darktheme/TraditionalWindowsStyleTreeControl.cpp \
@@ -523,7 +522,6 @@ HEADERS += \
 	$$SRC/common/unicode_conversion.h \
 	$$SRC/common/urlencode.h \
 	$$SRC/darktheme/DarkStyle.h \
-	$$SRC/darktheme/LightStyle.h \
 	$$SRC/darktheme/MyCommonStyle.h \
 	$$SRC/darktheme/NinePatch.h \
 	$$SRC/darktheme/TraditionalWindowsStyleTreeControl.h \

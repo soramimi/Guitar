@@ -1,18 +1,17 @@
 #include "DarkStyle.h"
 #include "DarkStylePlugin.h"
-#include "LightStyle.h"
 #include "TraditionalWindowsStyleTreeControl.h"
 
 #include <QApplication>
 
 QStyle *DarkStylePlugin::createLightStyle()
 {
-	return new LightStyle();
+	return new DarkStyle(DarkStyle::Theme::Light);
 }
 
 QStyle *DarkStylePlugin::createDarkStyle()
 {
-	return new DarkStyle();
+	return new DarkStyle(DarkStyle::Theme::Dark);
 }
 
 void DarkStylePlugin::applyDarkStyle(QApplication *app)
