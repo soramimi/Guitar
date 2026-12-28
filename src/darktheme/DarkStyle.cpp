@@ -816,6 +816,7 @@ void DarkStyle::drawToolButton(QPainter *p, const QStyleOption *option) const
 		int y = option->rect.y();
 		int w = option->rect.width();
 		int h = option->rect.height();
+		// qDebug() << QString::asprintf("%08x", option->state);
 		if (option->state & State_Enabled) {
 			auto [button_lite_color, button_dark_color] = buttonColor(option->state);
 			QLinearGradient gr(QPointF(x, y), QPointF(x, y + h));
@@ -826,6 +827,14 @@ void DarkStyle::drawToolButton(QPainter *p, const QStyleOption *option) const
 		} else {
 			QColor color = option->palette.color(QPalette::Window);
 			p->fillRect(x, y, w, h, color);
+		}
+		if (option->state & State_On) {
+			QColor color = selectionColor();
+			p->setPen(QPen(color, 2));
+			p->setBrush(Qt::NoBrush);
+			double margin = 1;
+			QRect rect(x, y, w, h);
+			p->drawRoundedRect(((QRectF)rect).adjusted(margin, margin, -margin, -margin), 3, 3);
 		}
 	}
 
@@ -2533,8 +2542,9 @@ void DarkStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex 
 			QStyleOptionToolButton label = *o;
 			label.state = bflags;
 			int fw = 2;
-			if (!autoRaise)
+			if (!autoRaise) {
 				label.state &= ~State_Sunken;
+			}
 			label.rect = button.adjusted(fw, fw, -fw, -fw);
 			drawControl(CE_ToolButtonLabel, &label, p, widget);
 
