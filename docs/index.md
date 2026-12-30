@@ -1,1 +1,0 @@
-# Guitar - Git GUI Client

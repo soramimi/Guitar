@@ -108,3 +108,4 @@ moc_predefs.h
 /subprojects/IncrementalSearchPlugin/mecab/mecab-ipadic/Makefile
 /subprojects/IncrementalSearchPlugin/mecab/mecab-jumandic/Makefile
 docker/home/.config/soramimi.jp/Guitar/log/Guitar.log
+.obsidian/
