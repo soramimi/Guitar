@@ -9,11 +9,11 @@ build-all: clean filetypeplugin incrementalsearchplugin
 build-all5: clean filetypeplugin5 incrementalsearchplugin5
 	cd /Guitar && QMAKE=qmake ruby scripts/make_all.rb
 
-build: clean filetypeplugin incrementalsearchplugin
+build: clean filetypeplugin incrementalsearchplugin darkstyleplugin
 	cd /Guitar ; ruby prepare.rb
 	mkdir /Guitar/_build && cd /Guitar/_build && qmake6 "CONFIG+=release" /Guitar/Guitar.pro && make -j8
 
-build5: clean filetypeplugin5 incrementalsearchplugin5
+build5: clean filetypeplugin5 incrementalsearchplugin5 darkstyleplugin5
 	cd /Guitar ; ruby prepare.rb
 	mkdir /Guitar/_build && cd /Guitar/_build && qmake "CONFIG+=release" /Guitar/Guitar.pro && make -j8
 
@@ -28,6 +28,12 @@ incrementalsearchplugin:
 
 incrementalsearchplugin5:
 	cd /Guitar/subprojects/IncrementalSearchPlugin/ && QMAKE=qmake bash build-gcc.sh
+
+darkstyleplugin:
+	bash /Guitar/scripts/gcc_make_darkstyleplugin.sh
+
+darkstyleplugin5:
+	QMAKE=qmake bash /Guitar/scripts/gcc_make_darkstyleplugin.sh
 
 deb: build
 	cd /Guitar/packaging/deb && ruby mk-deb.rb

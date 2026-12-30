@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 cd "$work"
 
 install -Dm755 "$root/_bin/Guitar" AppDir/usr/bin/Guitar
-for plugin in libfiletypeplugin.so libincrementalsearchplugin.so; do
+for plugin in libfiletypeplugin.so libincrementalsearchplugin.so libdarkstyleplugin.so; do
     install -Dm644 "$root/lib/soramimi.jp/$plugin" "AppDir/usr/lib/soramimi.jp/$plugin"
 done
 strip AppDir/usr/bin/Guitar AppDir/usr/lib/soramimi.jp/*.so

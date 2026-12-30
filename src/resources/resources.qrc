@@ -1,19 +1,6 @@
 <RCC>
     <qresource prefix="/">
         <file>Guitar.ico</file>
-        <file>darktheme/button/button_normal.png</file>
-        <file>darktheme/button/button_press.png</file>
-        <file>darktheme/graphcolor.png</file>
-        <file>darktheme/hsb/hsb_add_line.png</file>
-        <file>darktheme/hsb/hsb_page_bg.png</file>
-        <file>darktheme/hsb/hsb_slider.png</file>
-        <file>darktheme/hsb/hsb_sub_line.png</file>
-        <file>darktheme/progress/horz.png</file>
-        <file>darktheme/progress/vert.png</file>
-        <file>darktheme/vsb/vsb_add_line.png</file>
-        <file>darktheme/vsb/vsb_page_bg.png</file>
-        <file>darktheme/vsb/vsb_slider.png</file>
-        <file>darktheme/vsb/vsb_sub_line.png</file>
         <file>image/Guitar.svg</file>
         <file>image/about.png</file>
         <file>image/add.svg</file>
@@ -29,7 +16,7 @@
         <file>image/fetch.svg</file>
         <file>image/file.png</file>
         <file>image/folder.png</file>
-        <file>image/graphcolor.png</file>
+        <file>image/graphcolor-light.png</file>
         <file>image/guitar.png</file>
         <file>image/maximize.png</file>
         <file>image/menu.png</file>
@@ -70,5 +57,6 @@
         <file>themes/checkbox_unchecked.svg</file>
         <file>themes/radiobutton_checked.svg</file>
         <file>themes/radiobutton_unchecked.svg</file>
+        <file>image/graphcolor-dark.png</file>
     </qresource>
 </RCC>

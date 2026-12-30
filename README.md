@@ -72,6 +72,8 @@ It provides an intuitive graphical interface for everyday Git workflows on Windo
 
 ## Build yourself
 
+Guitar uses [QtDarkStyle](https://github.com/soramimi/QtDarkStyle) as a Git submodule at `subprojects/QtDarkStyle`. It provides the required DarkStylePlugin. Use `git clone --recurse-submodules` for a new clone or run `git submodule update --init --recursive` from an existing checkout. The guides below include instructions for HTTPS users without GitHub SSH access.
+
 ### Ubuntu
 
 * https://soramimi.github.io/Guitar/build-on-ubuntu.html

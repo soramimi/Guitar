@@ -3,7 +3,8 @@
 # Detects the current platform (Windows/Linux) and builds all components:
 #   1. FileTypePlugin subproject
 #   2. IncrementalSearchPlugin subproject
-#   3. Guitar main application
+#   3. QtDarkStyle plugin
+#   4. Guitar main application
 # MacOS is no longer supported.
 #
 # Usage: ruby make_all.rb
@@ -12,6 +13,8 @@
 
 require 'fileutils'
 require_relative 'nightly_deploy'
+
+$stdout.sync = true
 
 # Resolve key directory paths relative to this script.
 $project_dir = File.realpath("#{__dir__}/..")
@@ -85,12 +88,19 @@ if not $make_release then
 end
 
 # Run a shell command and abort the entire build if it fails.
-def run(cmd)
-	printf "--------\n> %s\n--------\n", cmd
-	r = system cmd
-	if !r then
-		abort "FATAL: " + cmd
-	end
+def run(*command)
+	label = command.join(" ")
+	puts "--------\n> #{label}\n--------"
+	started = system(*command)
+	return if started
+	abort "FATAL: Could not start #{label} in #{Dir.pwd}" if started.nil?
+
+	status = $?
+	code = status.exitstatus || 1
+	warn "FATAL: #{label} failed in #{Dir.pwd} (#{status})"
+	exit code
+rescue SystemCallError => e
+	abort "FATAL: #{label}: #{e.message}"
 end
 
 # Run a build script from the scripts directory.
@@ -105,6 +115,16 @@ def make_subproject_with_gcc(subproject_name)
 	Dir.chdir($project_dir + "/subprojects/#{subproject_name}") {
 		run "bash build-gcc.sh"
 	}
+end
+
+# Build the DarkStylePlugin subproject for the current platform.
+def make_darkstyleplugin()
+	if $is_win then
+		run_script("win_make_darkstyleplugin.bat")
+	end
+	if $is_gcc then
+		run_script("bash gcc_make_darkstyleplugin.sh")
+	end
 end
 
 # Build the FileTypePlugin subproject for the current platform.
@@ -140,7 +160,11 @@ end
 def make_installer()
 	if $is_win then
 		version = [$version_a, $version_b, $version_c, $version_d].join(".")
-		run "\"#{$innosetup}\" \"#{$project_dir}/scripts/Guitar.iss\" /DProjectRoot=\"#{$project_dir}\" /DMyAppVersion=\"#{version}\" /O\"#{$release_dir}\" /F\"#{$win_installer_name}\""
+		installer = File.join($release_dir, $win_installer_exe)
+		File.delete(installer) if File.exist?(installer)
+		run $innosetup, "#{$project_dir}/scripts/Guitar.iss", "/DProjectRoot=#{$project_dir}",
+			"/DMyAppVersion=#{version}", "/O#{$release_dir}", "/F#{$win_installer_name}"
+		abort "FATAL: Missing or empty installer: #{installer}" unless File.file?(installer) && File.size?(installer)
 	end
 	if $is_gcc then
 		puts "Linux installer not implemented yet."
@@ -153,21 +177,26 @@ end
 
 # Remove all build output directories to start fresh.
 def clean()
-	FileUtils.rm_rf($bin_dir)
-	FileUtils.rm_rf($lib_dir)
-	FileUtils.rm_rf($project_dir + "/_build")
+	[$bin_dir, $lib_dir, File.join($project_dir, "_build")].each do |path|
+		FileUtils.rm_r(path) if File.exist?(path) || File.symlink?(path)
+	end
 end
 
 # Entry point: clean, then build all components in dependency order.
 def main()
+	abort "No build configuration enabled" if !ENV["NO_RELEASE"].to_s.empty? && !ENV["NO_DEBUG"].to_s.empty?
 	abort "Deployment is only supported on Windows" if $deploy && !$is_win
 	clean()
+	make_darkstyleplugin()
 	make_filetypeplugin()
 	make_incrementalsearchplugin()
 	make_guitar_app()
-	FileUtils.rm_f(File.join($release_dir, $win_installer_exe)) if $is_win
 	make_installer()
 	deploy() if $deploy
 end
 
-main()
+begin
+	main()
+rescue StandardError => e
+	abort "FATAL: #{e.message} (#{e.backtrace.first})"
+end

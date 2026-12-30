@@ -6,6 +6,7 @@
 // #include "AvatarLoader.h"
 #include "GitTypes.h"
 #include <inet/webclient.h>
+#include <subprojects/QtDarkStyle/DarkStyleInterface.h>
 #include <subprojects/FileTypePlugin/src/FileType.h>
 #include <subprojects/IncrementalSearchPlugin/src/IncrementalSearchFilter.h>
 
@@ -131,6 +132,8 @@ public:
 	// constexpr static std::string_view prefix_empty = "() ";
 	
 	std::shared_ptr<AbstractInetClient> inet_client();
+	
+	std::shared_ptr<DarkStyle> darkstyle;
 	
 	std::shared_ptr<IncrementalSearch> incremental_search;
 	IncrementalSearchFilter makeIncrementalSearchFilter(const std::string &filtertext);

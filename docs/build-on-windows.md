@@ -2,12 +2,13 @@
 
 This guide explains how to build Guitar on Windows using Visual Studio (MSVC) and Qt.
 
-Guitar consists of three projects, all of which must be built:
+Build the main application and all three required plugins.
 
 | Project | Location |
 |---|---|
 | FileTypePlugin (libmagic based file type detection) | `subprojects/FileTypePlugin` |
 | IncrementalSearchPlugin (MeCab based incremental search) | `subprojects/IncrementalSearchPlugin` |
+| DarkStylePlugin (theme rendering) | `subprojects/QtDarkStyle` |
 | Guitar (main application) | repository root |
 
 All outputs are placed in `_bin`.
@@ -30,9 +31,23 @@ All outputs are placed in `_bin`.
 
 ## Clone the Repository
 
+Use `--recurse-submodules` to fetch the required QtDarkStyle submodule into `subprojects/QtDarkStyle`. The submodule URL in `.gitmodules` uses SSH, so this command requires GitHub SSH access.
+
 ```cmd
-git clone https://github.com/soramimi/Guitar.git
+git clone --recurse-submodules https://github.com/soramimi/Guitar.git
 cd Guitar
+```
+
+For an existing clone, run this command from the Guitar repository root.
+
+```cmd
+git submodule update --init --recursive
+```
+
+If you use HTTPS without SSH keys, clone Guitar without `--recurse-submodules` and run the following command from the repository root. It also works for an existing clone and applies the URL rewrite only to this command.
+
+```cmd
+git -c "url.https://github.com/.insteadOf=git@github.com:" submodule update --init --recursive
 ```
 
 ## Configure Tool Paths
@@ -59,9 +74,10 @@ This script cleans `_bin`, `lib` and `_build`, runs `prepare.rb`, and then build
 
 1. FileTypePlugin (`scripts\win_make_filetypeplugin.bat`)
 2. IncrementalSearchPlugin (`scripts\win_make_incrementalsearchplugin.bat`)
-3. Guitar (`scripts\win_make_guitar_app.bat`), which also extracts `misc\win32tools.zip` (helper tools and runtime DLLs such as libsodium, OpenSSL, zlib and zstd) into `_bin` and runs `windeployqt`
+3. DarkStylePlugin (`scripts\win_make_darkstyleplugin.bat`)
+4. Guitar (`scripts\win_make_guitar_app.bat`), which also extracts `misc\win32tools.zip` (helper tools and runtime DLLs such as libsodium, OpenSSL, zlib and zstd) into `_bin` and runs `windeployqt`
 
-Each batch file calls `vcvars64.bat` by itself, so a Developer Command Prompt is not required.
+When running the batch files manually, use a Visual Studio x64 Developer Command Prompt with Qt’s `qmake` and `jom` on `PATH`.
 
 Only the release configuration is built by default. To also build the debug configuration, set `$make_debug = true` in `scripts\make_all.rb`.
 
@@ -82,6 +98,7 @@ ruby prepare.rb
 set NO_DEBUG=1
 scripts\win_make_filetypeplugin.bat
 scripts\win_make_incrementalsearchplugin.bat
+scripts\win_make_darkstyleplugin.bat
 scripts\win_make_guitar_app.bat
 ```
 

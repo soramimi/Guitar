@@ -1,0 +1,3 @@
+[submodule "subprojects/QtDarkStyle"]
+	path = subprojects/QtDarkStyle
+	url = https://github.com/soramimi/QtDarkStyle.git

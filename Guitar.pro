@@ -299,10 +299,6 @@ SOURCES += \
 	$$SRC/common/realpath.cpp \
 	$$SRC/common/unicode_conversion.cpp \
 	$$SRC/common/urlencode.cpp \
-	$$SRC/darktheme/DarkStyle.cpp \
-	$$SRC/darktheme/MyCommonStyle.cpp \
-	$$SRC/darktheme/NinePatch.cpp \
-	$$SRC/darktheme/TraditionalWindowsStyleTreeControl.cpp \
 	$$SRC/gpg.cpp \
 	$$SRC/gzip.cpp \
 	$$SRC/inet/inetclient.cpp \
@@ -521,10 +517,6 @@ HEADERS += \
 	$$SRC/common/strformat.h \
 	$$SRC/common/unicode_conversion.h \
 	$$SRC/common/urlencode.h \
-	$$SRC/darktheme/DarkStyle.h \
-	$$SRC/darktheme/MyCommonStyle.h \
-	$$SRC/darktheme/NinePatch.h \
-	$$SRC/darktheme/TraditionalWindowsStyleTreeControl.h \
 	$$SRC/dtl/Diff.hpp \
 	$$SRC/dtl/Diff3.hpp \
 	$$SRC/dtl/Lcs.hpp \

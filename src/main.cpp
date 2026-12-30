@@ -188,20 +188,22 @@ int main(int argc, char *argv[])
 	
 	// load plugins
 	{
-		QString fileTypeError, searchError;
+		QString fileTypeError, searchError, darkStyleError;
 		global->file_type_detector = loadPlugin<FileType, FileTypeInterface>("filetypeplugin", &fileTypeError);
 		global->incremental_search = loadPlugin<IncrementalSearch, IncrementalSearchInterface>("incrementalsearchplugin", &searchError);
-		if (!global->file_type_detector || !global->incremental_search) {
+		global->darkstyle = loadPlugin<DarkStyle, DarkStyleInterface>("darkstyleplugin", &darkStyleError);
+		if (!global->file_type_detector || !global->incremental_search || !global->darkstyle) {
 			QStringList errors;
 			if (!fileTypeError.isEmpty()) errors.append(fileTypeError);
 			if (!searchError.isEmpty()) errors.append(searchError);
+			if (!darkStyleError.isEmpty()) errors.append(darkStyleError);
 			QMessageBox::critical(nullptr, "Guitar", "Required plugins could not be initialized.\n\n" + errors.join("\n"));
 			WebClient::cleanup();
 			Logger::stop();
 			return 1;
 		}
+		
 		global->onepassword = loadPlugin<OnePassword, OnePasswordInterface>("onepasswordplugin");
-
 		if (!global->onepassword) {
 			logprintf(LOG_DEFAULT, "OnePasswordPlugin is not loaded. This may cause some features to not work properly.");
 			// exit(1); // これは必須ではないので、ロードできなくても続行する
@@ -226,20 +228,17 @@ int main(int argc, char *argv[])
 	qRegisterMetaType<StatusInfo>("StatusInfo");
 
 	{
+		Q_ASSERT(global->darkstyle);
 		MySettings s;
 		s.beginGroup("UI");
 		global->language_id = s.value("Language").toString();
 		global->theme_id = s.value("Theme").toString();
 		if (global->theme_id.compare("dark", Qt::CaseInsensitive) == 0) {
 			global->theme = createDarkTheme();
-			a.setStyle(global->theme->newStyle());
-			a.setPalette(a.style()->standardPalette());
+			global->darkstyle->applyDarkStyle(&a);
 		} else {
 			global->theme = createLightTheme();
-			a.setStyle(global->theme->newStyle());
-// #ifndef Q_OS_WIN
-			a.setPalette(a.style()->standardPalette());
-// #endif
+			global->darkstyle->applyLightStyle(&a);
 		}
 		s.endGroup();
 	}

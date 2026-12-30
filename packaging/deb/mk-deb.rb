@@ -34,6 +34,7 @@ FileUtils.mkpath($dstdir + "/usr/lib/soramimi.jp")
 FileUtils.install("#{$project_root}/_bin/Guitar", $dstdir + "/usr/bin/", mode: 0o755)
 FileUtils.install("#{$project_root}/lib/soramimi.jp/libfiletypeplugin.so", $dstdir + "/usr/lib/soramimi.jp/", mode: 0o644)
 FileUtils.install("#{$project_root}/lib/soramimi.jp/libincrementalsearchplugin.so", $dstdir + "/usr/lib/soramimi.jp/", mode: 0o644)
+FileUtils.install("#{$project_root}/lib/soramimi.jp/libdarkstyleplugin.so", $dstdir + "/usr/lib/soramimi.jp/", mode: 0o644)
 system "strip #{$dstdir}/usr/bin/Guitar"
 abort "Could not install desktop files" unless system("sh", "../install-desktop.sh", $dstdir, "--deb")
 

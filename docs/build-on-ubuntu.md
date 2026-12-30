@@ -2,12 +2,13 @@
 
 This guide explains how to build Guitar on Ubuntu and other Debian-based Linux distributions.
 
-Guitar consists of three projects, all of which must be built:
+Build the main application and all three required plugins.
 
 | Project | Location | Output |
 |---|---|---|
 | FileTypePlugin (libmagic based file type detection) | `subprojects/FileTypePlugin` | `lib/soramimi.jp/` |
 | IncrementalSearchPlugin (MeCab based incremental search) | `subprojects/IncrementalSearchPlugin` | `lib/soramimi.jp/` |
+| DarkStylePlugin (theme rendering) | `subprojects/QtDarkStyle` | `lib/soramimi.jp/` |
 | Guitar (main application) | repository root | `_bin/Guitar` |
 
 ## Prerequisites
@@ -28,9 +29,23 @@ sudo apt install \
 
 ## Clone the Repository
 
+Use `--recurse-submodules` to fetch the required QtDarkStyle submodule into `subprojects/QtDarkStyle`. The submodule URL in `.gitmodules` uses SSH, so this command requires GitHub SSH access.
+
 ```bash
-git clone https://github.com/soramimi/Guitar.git
+git clone --recurse-submodules https://github.com/soramimi/Guitar.git
 cd Guitar
+```
+
+For an existing clone, run this command from the Guitar repository root.
+
+```bash
+git submodule update --init --recursive
+```
+
+If you use HTTPS without SSH keys, clone Guitar without `--recurse-submodules` and run the following command from the repository root. It also works for an existing clone and applies the URL rewrite only to this command.
+
+```bash
+git -c "url.https://github.com/.insteadOf=git@github.com:" submodule update --init --recursive
 ```
 
 ## Build Everything (Recommended)
@@ -45,7 +60,8 @@ This script cleans `_bin`, `lib` and `_build`, runs `prepare.rb` (generates `ver
 
 1. FileTypePlugin (`subprojects/FileTypePlugin/build-gcc.sh`)
 2. IncrementalSearchPlugin (`subprojects/IncrementalSearchPlugin/build-gcc.sh`)
-3. Guitar (`scripts/gcc_make_guitar_app.sh`)
+3. DarkStylePlugin (`scripts/gcc_make_darkstyleplugin.sh`)
+4. Guitar (`scripts/gcc_make_guitar_app.sh`)
 
 Only the release configuration is built by default. To also build the debug configuration, set `$make_debug = true` in `scripts/make_all.rb`.
 
@@ -94,7 +110,15 @@ cd ../..
 
 The script first builds the bundled MeCab with `--enable-utf8-only`. It converts IPADIC to UTF-8 and uses the resulting `mecab/mecab/src/mecab-dict-index` to generate both the full dictionary and the reading-only dictionary. It then compresses the reading-only dictionary and embeds it in the plugin.
 
-### 4. Build Guitar
+### 4. Build DarkStylePlugin
+
+```bash
+NO_DEBUG=1 bash scripts/gcc_make_darkstyleplugin.sh
+```
+
+The script copies `libdarkstyleplugin.so` from `subprojects/QtDarkStyle/_bin/` to `lib/soramimi.jp/`.
+
+### 5. Build Guitar
 
 ```bash
 NO_DEBUG=1 bash scripts/gcc_make_guitar_app.sh
@@ -104,11 +128,11 @@ The build is done in `_build/` and the executable is written to `_bin/`.
 
 ## Build a Debian package
 
-After building Guitar and both plugins, run the following from the repository root in the same build environment.
+After building Guitar and all three plugins, run the following from the repository root in the same build environment.
 
 ```bash
 ruby packaging/deb/mk-deb.rb
 dpkg-deb -f "packaging/deb/$(ruby packaging/deb/debname.rb)" Depends
 ```
 
-The packaging script runs `dpkg-shlibdeps` from `dpkg-dev` (installed by `build-essential`) on Guitar and both plugins. It uses the build system's package metadata to determine shared library dependencies and adds `qt6-qpa-plugins`, `git` and `desktop-file-utils` explicitly.
+The packaging script runs `dpkg-shlibdeps` from `dpkg-dev` (installed by `build-essential`) on Guitar and all three plugins. It uses the build system's package metadata to determine shared library dependencies and adds `qt6-qpa-plugins`, `git` and `desktop-file-utils` explicitly.
