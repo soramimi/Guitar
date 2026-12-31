@@ -2,9 +2,9 @@ UID := `id -u`
 GID := `id -g`
 UNAME := `id -un`
 GNAME := `id -gn`
-NAME := ubuntu-guitar-env-${UNAME}
+NAME ?= ubuntu-guitar-env-${UNAME}
 HOMEDIR := /home/${UNAME}
-SSHPORT := 65522
+SSHPORT :=
 PASSWORD :=
 
 PROJNAME := Guitar
@@ -14,6 +14,13 @@ PROJHOME := `realpath ../../${PROJNAME}`
 
 SSHD =
 COMMAND =
+EXPOSE_SSH =
+
+ifeq (${SSHPORT},)
+else
+	EXPOSE_SSH = -p ${SSHPORT}:${SSHPORT}
+endif
+
 ifeq (${PASSWORD},)
 	COMMAND = sleep
 else
@@ -58,7 +65,7 @@ build-force:
 up: home home/.bashrc home/.profile 
 	echo ${UNAME}:${PASSWORD} >./home/.password
 	echo CONTAINER_NAME=${NAME} >./home/.container.sh
-	docker run --device /dev/fuse --privileged --name ${NAME} -d -p ${SSHPORT}:${SSHPORT} -v ${PROJHOME}:/${PROJNAME} -v ./home:${HOMEDIR} -e UNAME=${UNAME} -e GNAME=${GNAME} -e UID=${UID} -e GID=${GID} -e HOMEDIR=${HOMEDIR} -e CONTAINER_NAME=${NAME} -e COMMAND=${COMMAND} ${SSHD} ${NAME}
+	docker run --device /dev/fuse --privileged --name ${NAME} -d ${EXPOSE_SSH} -v ${PROJHOME}:/${PROJNAME} -v ./home:${HOMEDIR} -e UNAME=${UNAME} -e GNAME=${GNAME} -e UID=${UID} -e GID=${GID} -e HOMEDIR=${HOMEDIR} -e CONTAINER_NAME=${NAME} -e COMMAND=${COMMAND} ${SSHD} ${NAME}
 
 run: down home home/.bashrc home/.profile 
 	echo ${RUN} >home/run.sh
