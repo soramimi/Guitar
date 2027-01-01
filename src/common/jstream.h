@@ -1,5 +1,5 @@
 // Jstream - Header-only Streaming pull-based JSON Parser and Generator
-// Copyright (C) 2026 S.Fuchita (soramimi)
+// Copyright (C) 2027 S.Fuchita (soramimi)
 // This software is distributed under the MIT license.
 
 #ifndef JSTREAM_H_
@@ -774,11 +774,6 @@ private:
 		d.end = end;
 	}
 
-	void parse(std::string_view sv)
-	{
-		parse(sv.data(), sv.data() + sv.size());
-	}
-	
 	void parse(char const *ptr, int len = -1)
 	{
 		if (len < 0) {
@@ -968,23 +963,23 @@ private:
 						}
 					}
 				}
-		} else if (d.allow_unquoted_key) {
-			auto n = parse_symbol(d.ptr, d.end, &d.string);
-			if (n == 0 || d.ptr + n == d.end) {
-				not_enough_input = true;
-				break;
-			}
-			if (n > 0) {
-				d.ptr += n;
-				skip_space();
-				if (d.ptr < d.end && *d.ptr == ':') {
-					d.ptr++;
-					d.key = d.string;
-					push_state(Key);
-					return true;
+			} else if (d.allow_unquoted_key) {
+				auto n = parse_symbol(d.ptr, d.end, &d.string);
+				if (n == 0 || d.ptr + n == d.end) {
+					not_enough_input = true;
+					break;
+				}
+				if (n > 0) {
+					d.ptr += n;
+					skip_space();
+					if (d.ptr < d.end && *d.ptr == ':') {
+						d.ptr++;
+						d.key = d.string;
+						push_state(Key);
+						return true;
+					}
 				}
 			}
-		}
 			if (!has_error()) {
 				push_error("syntax error");
 			}
@@ -1013,10 +1008,6 @@ private:
 	}
 public:
 	Reader() = default;
-	explicit Reader(std::string_view sv)
-	{
-		parse(sv);
-	}
 	explicit Reader(std::string &&s)
 	{
 		d.temporary_input = std::move(s);
@@ -1057,6 +1048,12 @@ public:
 	Reader(std::function<void ()> fn_input_calback)
 	{
 		parse(fn_input_calback);
+	}
+	
+	void parse(std::string_view sv, std::function<bool ()> handler)
+	{
+		parse(sv.data(), sv.size());
+		while (next() && handler());
 	}
 	
 	void input(std::string_view in)

@@ -1253,12 +1253,13 @@ AiResult AiApiBridge::request(GenerativeAI::EndPoint::Type eptype, std::string c
 
 				std::string error_message;
 				{
-					jstream::Reader reader(response_json);
-					while (reader.next()) {
+					jstream::Reader reader;
+					reader.parse(response_json, [&](){
 						if (reader.match("{error{message")) {
 							error_message = reader.string();
 						}
-					}
+						return true;
+					});
 				}
 				if (!error_message.empty()) {
 					msg += '\n';
@@ -1339,7 +1340,8 @@ static AiResult::Model read_list_model(jstream::Reader &reader, ModelListFormat 
 
 static bool read_model_page(std::string_view json, ModelListFormat format, AiResult::Models &models, std::string &cursor)
 {
-	jstream::Reader reader(json);
+	jstream::Reader reader(json.data(), json.data() + json.size());
+	
 	if (!reader.next() || !reader.is_start_object()) return false;
 
 	const bool gemini = format == ModelListFormat::Gemini;
